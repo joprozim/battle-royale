@@ -81,6 +81,13 @@ let vehicles = [];      // buggies estacionados nas estradas
 let drivingCar = null;  // veículo que o jogador está dirigindo (ou null)
 let nearCar = null;     // veículo perto do jogador (para mostrar o botão)
 const vehicleBtn = document.getElementById('btn-vehicle');
+let lastVehicleToggle = 0;
+if (vehicleBtn) vehicleBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); onAction('vehicle');
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' && !e.repeat) onAction('vehicle');
+});
 let dropSoundT = 0;
 
 const input = new Input(canvas, onAction);
@@ -1212,6 +1219,9 @@ function nearestVehicle(x, z, maxDist) {
 }
 
 function toggleVehicle() {
+  const now = performance.now();
+  if (now - lastVehicleToggle < 300) return; // evita toggle duplo (tecla E + botão)
+  lastVehicleToggle = now;
   if (drivingCar) {
     const car = drivingCar;
     car.speed = 0;
@@ -1230,7 +1240,7 @@ function toggleVehicle() {
     hud.centerMessage('🚶 Você desceu do carro', 1.2);
     return;
   }
-  const car = nearestVehicle(player.pos.x, player.pos.z, 3.8);
+  const car = nearestVehicle(player.pos.x, player.pos.z, 4.6);
   if (!car) return;
   drivingCar = car;
   car.speed = 0;
@@ -1486,7 +1496,7 @@ function animate() {
           vehicleBtn.style.display = 'flex';
           vehicleBtn.textContent = '🚪 SAIR';
         } else if (player.dropState === 'landed') {
-          nearCar = nearestVehicle(player.pos.x, player.pos.z, 3.8);
+          nearCar = nearestVehicle(player.pos.x, player.pos.z, 4.6);
           vehicleBtn.style.display = nearCar ? 'flex' : 'none';
           vehicleBtn.textContent = '🚗 DIRIGIR';
         } else {
