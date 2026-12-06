@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js';
-import { MAP_SIZE } from './config.js';
+import { seededRng } from './utils.js?v=2.0.1';
+import { MAP_SIZE } from './config.js?v=2.0.1';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 

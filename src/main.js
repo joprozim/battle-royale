@@ -1,16 +1,16 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS } from './config.js';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight } from './utils.js';
-import { buildWorld } from './world.js';
-import { makeCharacter } from './character.js';
-import { createVehicles, syncVehicle } from './vehicles.js';
-import { buildLobby, LOBBY_POS } from './lobby.js';
-import { Input } from './input.js';
-import { Hud } from './hud.js';
-import { unlockAudio, sfx } from './audio.js';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS } from './config.js?v=2.0.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight } from './utils.js?v=2.0.1';
+import { buildWorld } from './world.js?v=2.0.1';
+import { makeCharacter } from './character.js?v=2.0.1';
+import { createVehicles, syncVehicle } from './vehicles.js?v=2.0.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=2.0.1';
+import { Input } from './input.js?v=2.0.1';
+import { Hud } from './hud.js?v=2.0.1';
+import { unlockAudio, sfx } from './audio.js?v=2.0.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.0.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.0.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -27,6 +27,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1700);
 const world = buildWorld(scene);
 const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
+saveShop(shopState); // trava a migração 1.4->2.0 (bônus de 60.000 uma vez só)
 const passState = loadPass(); // passe de batalha + estatísticas
 const lobby = buildLobby(scene, getSkin(shopState.equipada)); // lobby 3D com a skin equipada
 lobby.setEmote(passState.emote);
