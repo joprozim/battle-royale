@@ -67,7 +67,7 @@ export class Input {
       if (!this.active) return;
       const map = {
         Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'weapon1', Digit2: 'weapon2',
-        KeyF: 'barrier', KeyH: 'heal', Digit4: 'heal',
+        KeyF: 'barrier', KeyH: 'heal', Digit4: 'heal', KeyE: 'vehicle',
       };
       if (map[e.code]) this.onAction(map[e.code]);
     });

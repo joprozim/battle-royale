@@ -39,7 +39,34 @@ function noise(dur, vol = 0.18, freq = 1800) {
   src.start();
 }
 
+// Motor do veículo: oscilador contínuo com ganho baixo (começa/para fácil).
+let engineOsc = null, engineGain = null, engineFilter = null;
+function engineStart() {
+  if (!ctx || engineOsc) return;
+  engineOsc = ctx.createOscillator();
+  engineOsc.type = 'sawtooth';
+  engineOsc.frequency.value = 55;
+  engineFilter = ctx.createBiquadFilter();
+  engineFilter.type = 'lowpass';
+  engineFilter.frequency.value = 320;
+  engineGain = ctx.createGain();
+  engineGain.gain.value = 0.045;
+  engineOsc.connect(engineFilter).connect(engineGain).connect(ctx.destination);
+  engineOsc.start();
+}
+function engineSet(rpm) { // rpm 0..1
+  if (!engineOsc) return;
+  engineOsc.frequency.value = 55 + rpm * 95;
+  engineFilter.frequency.value = 320 + rpm * 520;
+}
+function engineStop() {
+  if (!engineOsc) return;
+  try { engineOsc.stop(); } catch { /* já parado */ }
+  engineOsc = null; engineGain = null; engineFilter = null;
+}
+
 export const sfx = {
+  engineStart, engineSet, engineStop,
   shot: () => noise(0.09, 0.16, 2600),
   shotFar: () => noise(0.07, 0.05, 900),
   hit: () => tone(880, 0.06, 'sine', 0.10),

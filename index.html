@@ -55,27 +55,73 @@
     <button id="btn-swap" class="tbtn small" data-action="swap" aria-label="Trocar arma">⇄</button>
     <button id="btn-barrier" class="tbtn small" data-action="barrier" aria-label="Placa de espuma">🟧</button>
     <button id="btn-heal" class="tbtn small" data-action="heal" aria-label="Curar">✚</button>
+    <button id="btn-vehicle" class="tbtn" data-action="vehicle" aria-label="Entrar ou sair do veículo" style="display:none">🚗</button>
   </div>
 </div>
 
 <div id="menu">
-  <div class="menu-card">
-    <div class="logo">🟧</div>
-    <h1>ILHA LARANJA</h1>
-    <p class="subtitle">Battle Royale no navegador · 50 jogadores na partida</p>
-    <p class="desc">Pule de paraquedas do avião sobre a ilha gigante, pegue armas (tem sniper e submetralhadora!), placas de espuma e o airdrop, fuja da zona que encolhe e seja o último dos 50 de pé!</p>
-    <button id="btn-play">▶ JOGAR</button>
-    <div class="controls-help">
-      <div><b>PC:</b> WASD mover · mouse mirar · clique atirar · Shift correr · Espaço pular do avião / pular · R recarregar · Q trocar arma · F placa · H curar</div>
-      <div><b>Celular:</b> joystick esquerdo para mover · <b>segure o botão 🔥 e arraste o mesmo dedo para mirar atirando</b> (pode arrastar para fora do botão e para cima) · arrastar a tela também mira · botão 🔥 lateral esquerdo opcional para jogar com 3 dedos · 🟧 placa de espuma · ✚ curar</div>
-      <div class="sens-row"><label for="sens-range">Sensibilidade da mira (celular)</label><input id="sens-range" type="range" min="60" max="160" step="5" value="100"></div>
-      <div class="legend">Loot: <span class="dot" style="background:#ffd23f"></span>arma/munição
-        <span class="dot" style="background:#ffffff"></span>cura
-        <span class="dot" style="background:#ff7b1c"></span>placa
-        <span class="dot" style="background:#3fa7ff"></span>colete</div>
+  <!-- Lobby 3D: personagem na plataforma atrás desta UI -->
+  <div id="lobby-top">
+    <div id="profile-card">
+      <div id="profile-avatar">🟧</div>
+      <div id="profile-info">
+        <div id="profile-name">gamerzim</div>
+        <div id="profile-level"><span>Nv. 12</span><div id="level-bar"><div></div></div></div>
+      </div>
     </div>
-    <p class="foot">Versão 1.1 · avião e paraquedas, 50 jogadores, FPS otimizado · vire o celular de lado para jogar melhor</p>
+    <div id="lobby-title">ILHA <span>LARANJA</span></div>
+    <div id="currency-row">
+      <div class="currency">🪙 <b>12.500</b></div>
+      <div class="currency">🟧 <b>320</b></div>
+    </div>
   </div>
+
+  <nav id="lobby-side">
+    <button class="side-btn" data-panel="how"><span>🎮</span>Como jogar</button>
+    <button class="side-btn" data-panel="vehicles"><span>🚗</span>Veículos</button>
+    <button class="side-btn" data-panel="island"><span>🏝️</span>A ilha</button>
+    <button class="side-btn" data-panel="settings"><span>⚙️</span>Ajustes</button>
+  </nav>
+
+  <div id="lobby-panel">
+    <button id="panel-close" aria-label="Fechar">✕</button>
+    <section id="panel-how" class="panel-section hidden">
+      <h2>🎮 Como jogar</h2>
+      <p>Pule de paraquedas do avião, pegue armas e placas de espuma, fuja da zona que encolhe e seja o último dos <b>50 jogadores</b> de pé!</p>
+      <div class="controls-help">
+        <div><b>PC:</b> WASD mover · mouse mirar · clique atirar · Shift correr · Espaço pular do avião · E entrar/sair do carro · R recarregar · Q trocar arma · F placa · H curar</div>
+        <div><b>Celular:</b> joystick esquerdo para mover · <b>segure o botão 🔥 e arraste o mesmo dedo para mirar atirando</b> · arrastar a tela também mira · 🟧 placa de espuma · ✚ curar · 🚗 dirigir</div>
+        <div class="legend">Loot: <span class="dot" style="background:#ffd23f"></span>arma/munição
+          <span class="dot" style="background:#ffffff"></span>cura
+          <span class="dot" style="background:#ff7b1c"></span>placa
+          <span class="dot" style="background:#3fa7ff"></span>colete</div>
+      </div>
+    </section>
+    <section id="panel-vehicles" class="panel-section hidden">
+      <h2>🚗 Veículos</h2>
+      <p>Tem <b>buggy dirigível</b> estacionado nas estradas da ilha (quadradinhos amarelos no minimapa).</p>
+      <p>Chegue perto e aperte <b>E</b> ou o botão <b>🚗 DIRIGIR</b>. Acelera com W/joystick, vira com A/D e chega a uns 83 km/h. Carro parado vira cobertura!</p>
+    </section>
+    <section id="panel-island" class="panel-section hidden">
+      <h2>🏝️ A ilha</h2>
+      <p>Mapa gigante de <b>640×640 m</b>: 12 vilarejos, farol, torre de observação, estradas e praia em volta.</p>
+      <p>6 armas (tem sniper e submetralhadora!), <b>airdrop</b> 2x por partida e zona encolhendo em fases. Último vivo vence! 🏆</p>
+    </section>
+    <section id="panel-settings" class="panel-section hidden">
+      <h2>⚙️ Ajustes</h2>
+      <div class="sens-row"><label for="sens-range">Sensibilidade da mira (celular)</label><input id="sens-range" type="range" min="60" max="160" step="5" value="100"></div>
+      <p class="panel-tip">Vire o celular de lado para jogar melhor. Se o FPS cair, a qualidade se ajusta sozinha.</p>
+    </section>
+  </div>
+
+  <div id="lobby-bottom">
+    <div id="mode-card">
+      <div id="mode-name">🏆 BATTLE ROYALE</div>
+      <div id="mode-detail">Ilha Laranja · 50 jogadores · solo contra bots</div>
+    </div>
+    <button id="btn-play">▶ JOGAR</button>
+  </div>
+  <div id="lobby-version">Versão 1.2 · lobby 3D e veículos</div>
 </div>
 
 <div id="end-screen" class="hidden">

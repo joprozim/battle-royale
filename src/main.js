@@ -4,6 +4,8 @@ import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_
 import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight } from './utils.js';
 import { buildWorld } from './world.js';
 import { makeCharacter } from './character.js';
+import { createVehicles, syncVehicle } from './vehicles.js';
+import { buildLobby, LOBBY_POS } from './lobby.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { unlockAudio, sfx } from './audio.js';
@@ -22,6 +24,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1150);
 const world = buildWorld(scene);
+const lobby = buildLobby(scene); // lobby 3D (personagem na plataforma da praia)
 const hud = new Hud();
 
 const dynamicGroup = new THREE.Group();
@@ -74,6 +77,10 @@ let camYaw = 0, camPitch = 0.32;
 let prevFiring = false;
 let menuAngle = 0;
 let plane = null; // rota/estado do avião da abertura
+let vehicles = [];      // buggies estacionados nas estradas
+let drivingCar = null;  // veículo que o jogador está dirigindo (ou null)
+let nearCar = null;     // veículo perto do jogador (para mostrar o botão)
+const vehicleBtn = document.getElementById('btn-vehicle');
 let dropSoundT = 0;
 
 const input = new Input(canvas, onAction);
@@ -99,7 +106,7 @@ function refreshColliders() {
   }
 }
 const _nearColliders = [];
-function collidersNear(x, z, r = 2) {
+function collidersNear(x, z, r = 2, excludeCar = null) {
   _nearColliders.length = 0;
   const cx1 = Math.floor((x - r) / GRID_CELL), cx2 = Math.floor((x + r) / GRID_CELL);
   const cz1 = Math.floor((z - r) / GRID_CELL), cz2 = Math.floor((z + r) / GRID_CELL);
@@ -107,6 +114,13 @@ function collidersNear(x, z, r = 2) {
     for (let cz = cz1; cz <= cz2; cz++) {
       const arr = colliderGrid.get(cx + ',' + cz);
       if (arr) for (const c of arr) if (!_nearColliders.includes(c)) _nearColliders.push(c);
+    }
+  }
+  // Carros são poucos (10): entra o colisor de quem estiver perto.
+  for (const car of vehicles) {
+    if (car === excludeCar) continue;
+    if (Math.hypot(car.x - x, car.z - z) < r + 3.4 && !_nearColliders.includes(car.collider)) {
+      _nearColliders.push(car.collider);
     }
   }
   return _nearColliders;
@@ -271,7 +285,9 @@ function jumpFromPlane(c) {
   c.parts.group.position.copy(c.pos);
   c.parts.group.rotation.x = -0.95; // deitado no ar
   if (c.isPlayer) {
-    hud.setDrop('', false);
+    if (drivingCar) { drivingCar.speed = 0; drivingCar = null; }
+  sfx.engineStop();
+  hud.setDrop('', false);
     sfx.wind();
     hud.centerMessage('🪂 Você pulou! Mire onde quer pousar', 2.2);
   }
@@ -488,6 +504,9 @@ function resetMatch() {
   }
 
   spawnLoot();
+  if (drivingCar) { sfx.engineStop(); drivingCar = null; }
+  nearCar = null;
+  vehicles = createVehicles(dynamicGroup); // buggies nas estradas
   setupDrop(); // todo mundo começa no avião e pula de paraquedas
 
   zone = {
@@ -506,6 +525,7 @@ function startMatch() {
   gameState = 'playing';
   input.active = true;
   document.getElementById('menu').classList.add('hidden');
+  lobby.setVisible(false);
   document.getElementById('end-screen').classList.add('hidden');
   hud.show();
   hud.centerMessage('✈️ 50 jogadores no avião! Pule quando quiser!', 2.6);
@@ -554,6 +574,8 @@ function onAction(action) {
     return;
   }
   if (player.dropState !== 'landed') return; // caindo: sem atirar/usar item
+  if (action === 'vehicle') { toggleVehicle(); return; }
+  if (drivingCar) return; // dirigindo: sem atirar, curar, placa ou pular
   if (action === 'jump') tryJump(player);
   else if (action === 'reload') startReload(player);
   else if (action === 'swap') swapWeapon(player);
@@ -631,6 +653,11 @@ function damage(target, amount, attacker, headshot = false) {
 }
 
 function kill(target, attacker, headshot = false) {
+  if (target.isPlayer && drivingCar) {
+    drivingCar.speed = 0; drivingCar = null;
+    sfx.engineStop();
+    target.parts.group.visible = true;
+  }
   target.alive = false;
   target.hp = 0;
   target.parts.group.rotation.x = -Math.PI / 2; // cai no chão
@@ -1168,6 +1195,104 @@ function applyAimAssist(dt) {
 }
 
 // ---------- Jogador e câmera ----------
+// ---------- Veículos (buggy) ----------
+const CAR_MAX_SPEED = 23;   // ~83 km/h
+const CAR_MAX_REVERSE = 7;
+const CAR_ACCEL = 15;
+const CAR_BRAKE = 26;
+const _carPos = { x: 0, z: 0 };
+
+function nearestVehicle(x, z, maxDist) {
+  let best = null, bestD = maxDist;
+  for (const car of vehicles) {
+    const d = Math.hypot(car.x - x, car.z - z);
+    if (d < bestD) { bestD = d; best = car; }
+  }
+  return best;
+}
+
+function toggleVehicle() {
+  if (drivingCar) {
+    const car = drivingCar;
+    car.speed = 0;
+    drivingCar = null;
+    sfx.engineStop();
+    // Sai pela lateral direita do carro e resolve qualquer colisão
+    player.pos.set(
+      car.x + Math.cos(car.yaw) * 2.4,
+      0,
+      car.z - Math.sin(car.yaw) * 2.4,
+    );
+    resolveCollisions(player.pos, 0.42, 0, collidersNear(player.pos.x, player.pos.z, 3));
+    player.yaw = car.yaw;
+    player.parts.group.visible = true;
+    sfx.land();
+    hud.centerMessage('🚶 Você desceu do carro', 1.2);
+    return;
+  }
+  const car = nearestVehicle(player.pos.x, player.pos.z, 3.8);
+  if (!car) return;
+  drivingCar = car;
+  car.speed = 0;
+  player.pos.set(car.x, 0, car.z);
+  player.yaw = car.yaw;
+  player.velY = 0;
+  player.parts.group.visible = false; // "dentro" do buggy
+  sfx.engineStart();
+  hud.centerMessage('🚗 Dirigindo! WASD/joystick acelera e vira · E sai', 2.2);
+}
+
+function updateDriving(mv, dt) {
+  const car = drivingCar;
+  // Aceleração / freio / ré
+  if (mv.y > 0.05) {
+    car.speed += CAR_ACCEL * mv.y * dt;
+  } else if (mv.y < -0.05) {
+    car.speed += (car.speed > 0.5 ? -CAR_BRAKE : -CAR_ACCEL * 0.7) * -mv.y * dt;
+  } else {
+    car.speed -= car.speed * 0.7 * dt; // arrasto natural
+    if (Math.abs(car.speed) < 0.05) car.speed = 0;
+  }
+  car.speed = clamp(car.speed, -CAR_MAX_REVERSE, CAR_MAX_SPEED);
+  // Direção: A/D ou joystick inclinado; só vira andando
+  const steer = clamp(mv.x, -1, 1);
+  car.steer = lerp(car.steer, steer, Math.min(1, dt * 8));
+  const turnAuthority = clamp(Math.abs(car.speed) / 9, 0, 1) * (car.speed < 0 ? -1 : 1);
+  car.yaw -= car.steer * 1.65 * turnAuthority * dt;
+  // Move e colide com o mundo (grade espacial, sem o próprio carro)
+  const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
+  const oldX = car.x, oldZ = car.z;
+  car.x += fx * car.speed * dt;
+  car.z += fz * car.speed * dt;
+  const rr = Math.hypot(car.x, car.z);
+  if (rr > MAP_RADIUS - 2) {
+    car.x *= (MAP_RADIUS - 2) / rr;
+    car.z *= (MAP_RADIUS - 2) / rr;
+    car.speed *= 0.5;
+  }
+  _carPos.x = car.x; _carPos.z = car.z;
+  resolveCollisions(_carPos, 1.7, 0, collidersNear(car.x, car.z, 4, car));
+  if (_carPos.x !== car.x || _carPos.z !== car.z) {
+    car.x = _carPos.x; car.z = _carPos.z;
+    car.speed *= 0.35; // bateu: perde velocidade
+  }
+  syncVehicle(car);
+  // Rodas giram com a velocidade; dianteiras viram com a direção
+  const spin = car.speed * dt / 0.42;
+  for (const w of Object.values(car.wheels)) w.rotation.x += spin;
+  car.wheels.fl.rotation.y = car.wheels.fr.rotation.y = -car.steer * 0.45;
+  // Jogador "é" o carro para zona, dano, bots e câmera
+  player.pos.set(car.x, 0, car.z);
+  player.yaw = car.yaw;
+  sfx.engineSet(Math.abs(car.speed) / CAR_MAX_SPEED);
+  // Câmera alinha atrás do carro quando ele está andando
+  if (Math.abs(car.speed) > 1.2) {
+    let d = ((car.yaw - camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    camYaw += d * Math.min(1, dt * 3.5);
+  }
+  void oldX; void oldZ;
+}
+
 function updatePlayer(dt) {
   tickTimers(player, dt);
   const look = input.consumeLook();
@@ -1186,16 +1311,20 @@ function updatePlayer(dt) {
   speed *= Math.max(mv.magnitude, mv.magnitude > 0 ? 0.45 : 0);
 
   const firingNow = input.firing && player.alive;
-  if (firingNow || mv.magnitude > 0.1) player.yaw = camYaw;
-  moveCombatant(player, dirX, dirZ, speed, dt);
-
-  const def = weaponDef(player);
-  const wantsFire = firingNow && (def.automatica || !prevFiring);
-  if (wantsFire) playerShoot();
-  prevFiring = firingNow;
+  if (drivingCar) {
+    updateDriving(mv, dt);
+    prevFiring = false;
+  } else {
+    if (firingNow || mv.magnitude > 0.1) player.yaw = camYaw;
+    moveCombatant(player, dirX, dirZ, speed, dt);
+    const def = weaponDef(player);
+    const wantsFire = firingNow && (def.automatica || !prevFiring);
+    if (wantsFire) playerShoot();
+    prevFiring = firingNow;
+  }
 
   // Câmera atrás do ombro, com colisão simples
-  const head = new THREE.Vector3(player.pos.x, player.pos.y + 1.72, player.pos.z);
+  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? 2.1 : 1.72), player.pos.z);
   const back = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
@@ -1203,8 +1332,8 @@ function updatePlayer(dt) {
   );
   const right = new THREE.Vector3(cos, 0, -sin);
   const desired = head.clone()
-    .addScaledVector(back, 5.4)
-    .addScaledVector(right, 0.95)
+    .addScaledVector(back, drivingCar ? 9.5 : 5.4)
+    .addScaledVector(right, drivingCar ? 0 : 0.95)
     .add(new THREE.Vector3(0, 0.55, 0));
   const toCam = desired.clone().sub(head);
   const camDist = toCam.length();
@@ -1275,9 +1404,16 @@ function animate() {
   }
 
   if (gameState === 'menu') {
-    menuAngle += dt * 0.05;
-    camera.position.set(Math.cos(menuAngle) * 165, 72, Math.sin(menuAngle) * 165);
-    camera.lookAt(0, 4, 0);
+    menuAngle += dt;
+    lobby.update(dt);
+    const portrait = camera.aspect < 0.9;
+    const dist = portrait ? 16.5 : 12;
+    camera.position.set(
+      LOBBY_POS.x + Math.sin(menuAngle * 0.16) * 2.4,
+      portrait ? 3.6 : 3.1,
+      LOBBY_POS.z + dist,
+    );
+    camera.lookAt(LOBBY_POS.x, 1.9, LOBBY_POS.z);
   } else if (gameState === 'playing' || gameState === 'ended') {
     if (gameState === 'playing') {
       updatePlane(dt);
@@ -1344,6 +1480,19 @@ function animate() {
         firing: input.firing && player.alive && player.dropState === 'landed',
       }, hudAcc);
       hudAcc = 0;
+      // Botão de veículo: aparece perto de um buggy ou enquanto dirige
+      if (vehicleBtn) {
+        if (drivingCar) {
+          vehicleBtn.style.display = 'flex';
+          vehicleBtn.textContent = '🚪 SAIR';
+        } else if (player.dropState === 'landed') {
+          nearCar = nearestVehicle(player.pos.x, player.pos.z, 3.8);
+          vehicleBtn.style.display = nearCar ? 'flex' : 'none';
+          vehicleBtn.textContent = '🚗 DIRIGIR';
+        } else {
+          vehicleBtn.style.display = 'none';
+        }
+      }
       }
       if (minimapAcc >= 0.085) {
       minimapAcc = 0;
@@ -1356,7 +1505,8 @@ function animate() {
       plane && !plane.gone ? {
         x1: plane.startX, z1: plane.startZ, x2: plane.endX, z2: plane.endZ,
         x: plane.x, z: plane.z, active: player.dropState === 'plane',
-      } : null);
+      } : null,
+      vehicles.length ? vehicles : null);
       }
     }
   }
@@ -1374,6 +1524,23 @@ window.addEventListener('resize', onResize);
 onResize();
 
 document.getElementById('btn-play').addEventListener('click', startMatch);
+// Botões laterais do lobby: abrem/fecham o painel de informações.
+const lobbyPanel = document.getElementById('lobby-panel');
+for (const btn of document.querySelectorAll('[data-panel]')) {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.panel;
+    const section = document.getElementById('panel-' + id);
+    const wasOpen = lobbyPanel.classList.contains('open') && section && !section.classList.contains('hidden');
+    for (const sec of lobbyPanel.querySelectorAll('.panel-section')) sec.classList.add('hidden');
+    if (section) section.classList.remove('hidden');
+    lobbyPanel.classList.toggle('open', !wasOpen);
+    for (const b of document.querySelectorAll('[data-panel]')) b.classList.toggle('active', !wasOpen && b === btn);
+  });
+}
+document.getElementById('panel-close')?.addEventListener('click', () => {
+  lobbyPanel.classList.remove('open');
+  for (const b of document.querySelectorAll('[data-panel]')) b.classList.remove('active');
+});
 document.getElementById('btn-again').addEventListener('click', startMatch);
 const btnDrop = document.getElementById('btn-drop');
 btnDrop.addEventListener('pointerdown', (e) => {

@@ -1,0 +1,152 @@
+// Lobby 3D da Ilha Laranja: personagem em destaque numa plataforma na
+// praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
+// Visual próprio, montado com primitivas (sem assets externos).
+import * as THREE from 'three';
+import { makeCharacter } from './character.js';
+import { makeBuggyMesh } from './vehicles.js';
+
+const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
+export const LOBBY_POS = { x: 0, z: 268 };
+
+export function buildLobby(scene) {
+  const g = new THREE.Group();
+  g.position.set(LOBBY_POS.x, 0, LOBBY_POS.z);
+  scene.add(g);
+
+  // Céu de pôr do sol (só no lobby; escondido na partida)
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(900, 24, 14),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'varying vec3 vP;void main(){float h=clamp(normalize(vP).y*1.6+.18,0.,1.);vec3 c=mix(vec3(1.,.62,.34),vec3(.36,.55,.95),h);c=mix(c,vec3(.16,.28,.62),smoothstep(.5,1.,h));gl_FragColor=vec4(c,1.);}',
+    }),
+  );
+  dome.position.set(0, 0, -120);
+  g.add(dome);
+
+  // Plataforma circular com anel laranja brilhante
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.5, 36), mat(0x24404f));
+  platform.position.y = 0.25;
+  platform.receiveShadow = true;
+  g.add(platform);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(3.35, 0.09, 8, 48),
+    new THREE.MeshBasicMaterial({ color: 0xff8c2e }),
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.52;
+  g.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(3.3, 36), mat(0x2e5468));
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.51;
+  disc.receiveShadow = true;
+  g.add(disc);
+
+  // Personagem do jogador em destaque (idle: balança e acena)
+  const hero = makeCharacter(0xff7b1c, true);
+  hero.group.scale.setScalar(1.55);
+  hero.group.position.y = 0.5;
+  hero.group.rotation.y = Math.PI; // de frente para a câmera (+Z)
+  g.add(hero.group);
+
+  // Buggy estacionado ao lado da plataforma
+  const buggy = makeBuggyMesh(0xff7b1c);
+  buggy.group.position.set(-5.6, 0.05, 1.6);
+  buggy.group.rotation.y = 0.7;
+  g.add(buggy.group);
+
+  // Caixas de loot decorativas do outro lado
+  for (const [x, z, s, ry] of [[4.9, 0.6, 1.1, 0.4], [5.9, 1.7, 0.8, -0.3], [5.2, 0.7, 0.75, 0.9]]) {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat(0x8a6a42));
+    crate.position.set(x, s / 2 + (s < 0.8 ? 1.1 : 0), z);
+    crate.rotation.y = ry;
+    crate.castShadow = true;
+    g.add(crate);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(s * 1.04, 0.1, s * 1.04), mat(0xff7b1c));
+    lid.position.copy(crate.position);
+    lid.position.y += s / 2;
+    lid.rotation.y = ry;
+    g.add(lid);
+  }
+
+  // Bandeiras laranjas em mastros
+  const flags = [];
+  for (const x of [-7.5, 7.5]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6.4, 6), mat(0xd8dee2));
+    pole.position.set(x, 3.2, -2.5);
+    g.add(pole);
+    const flag = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 1.05),
+      new THREE.MeshLambertMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
+    );
+    flag.position.set(x + (x < 0 ? 0.98 : -0.98), 5.7, -2.5);
+    g.add(flag);
+    flags.push(flag);
+  }
+
+  // Palmeiras simples
+  for (const [x, z, lean] of [[-9.5, -4, 0.16], [9.8, -3, -0.13], [-12, 3, 0.1]]) {
+    const palm = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 5.6, 7), mat(0x8a6a42));
+    trunk.position.y = 2.8;
+    trunk.rotation.z = lean;
+    trunk.castShadow = true;
+    palm.add(trunk);
+    for (let i = 0; i < 6; i++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.32, 3.1, 5), mat(0x3f9e4d));
+      const a = (i / 6) * Math.PI * 2;
+      leaf.position.set(Math.cos(a) * 1.25 - lean * 5.4, 5.9, Math.sin(a) * 1.25);
+      leaf.rotation.z = Math.cos(a) * 1.15;
+      leaf.rotation.x = -Math.sin(a) * 1.15;
+      palm.add(leaf);
+    }
+    palm.position.set(x, 0, z);
+    g.add(palm);
+  }
+
+  // Paraquedas decorativo aberto atrás da plataforma
+  const chute = new THREE.Mesh(
+    new THREE.SphereGeometry(2.6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2.4),
+    new THREE.MeshLambertMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
+  );
+  chute.position.set(3.8, 6.4, -6.5);
+  g.add(chute);
+
+  // Aviãozinho voando em círculo ao fundo
+  const plane = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 9, 10), mat(0xf4f6f8));
+  body.rotation.z = Math.PI / 2;
+  plane.add(body);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 11), mat(0xff7b1c));
+  plane.add(wing);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 0.18), mat(0xff7b1c));
+  tail.position.set(-4.4, 1, 0);
+  plane.add(tail);
+  g.add(plane);
+
+  // Luz quente do pôr do sol sobre a plataforma
+  const warm = new THREE.PointLight(0xffb36b, 900, 60, 1.8);
+  warm.position.set(6, 9, 10);
+  g.add(warm);
+
+  let t = 0;
+  return {
+    group: g,
+    setVisible(v) { g.visible = v; },
+    update(dt) {
+      t += dt;
+      hero.group.position.y = 0.5 + Math.abs(Math.sin(t * 2.2)) * 0.07;
+      hero.group.rotation.y = Math.PI + Math.sin(t * 0.55) * 0.32;
+      hero.armL.rotation.z = 2.5 + Math.sin(t * 5) * 0.45; // acenando
+      ring.rotation.z = t * 0.4;
+      flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 3 + i * 2) * 0.35; });
+      chute.position.y = 6.4 + Math.sin(t * 0.9) * 0.35;
+      chute.rotation.z = Math.sin(t * 0.7) * 0.08;
+      const a = t * 0.07;
+      plane.position.set(Math.cos(a) * 130, 52 + Math.sin(t * 0.5) * 3, -70 + Math.sin(a) * 60);
+      plane.rotation.y = -a;
+      plane.rotation.z = 0.18;
+    },
+  };
+}

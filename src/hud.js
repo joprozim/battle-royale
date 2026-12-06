@@ -115,7 +115,7 @@ export class Hud {
     setTimeout(() => { this.els.vignette.style.opacity = '0'; }, 130);
   }
 
-  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null) {
+  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null, vehicles = null) {
     const c = this.els.minimap;
     const ctx = c.getContext('2d');
     const S = c.width;
@@ -174,6 +174,17 @@ export class Hud {
         ctx.font = '15px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('✈️', ax, ay + 5);
+      }
+    }
+    // Veículos estacionados / dirigidos
+    if (vehicles) {
+      ctx.fillStyle = '#ffd23f';
+      ctx.strokeStyle = '#7a4d00';
+      ctx.lineWidth = 1.2;
+      for (const v of vehicles) {
+        const [vx, vy] = toMap(v.x, v.z);
+        ctx.fillRect(vx - 3.5, vy - 3.5, 7, 7);
+        ctx.strokeRect(vx - 3.5, vy - 3.5, 7, 7);
       }
     }
     // Jogador (seta na direção da câmera)
