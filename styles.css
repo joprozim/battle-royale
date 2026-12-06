@@ -221,3 +221,95 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
 #boss-fill { height:100%; width:100%; background:linear-gradient(90deg,#e03c31,#ff7b1c,#ffd23f); transition:width .18s; }
 #btn-crouch { right:calc(222px + env(safe-area-inset-right)); bottom:calc(34px + env(safe-area-inset-bottom)); }
 #weapon-name.gold-weapon { color:#ffd23f; text-shadow:0 0 10px rgba(255,190,0,.9), 0 2px 4px rgba(0,0,0,.7); }
+
+/* ---------- 2.4: HUD uniforme por resolução/orientação ----------
+   A escala real é calculada em hud.js (classifyHudViewport) e gravada nas
+   variáveis abaixo; os valores aqui são só o reserva antes do JS rodar.
+   Safe-area (notch) continua via env() em cada canto. */
+:root {
+  --hud-scale: 1;
+  --btn-size: clamp(46px, 12.5vmin, 68px);
+  --fire-size: clamp(62px, 16.5vmin, 92px);
+  --item-size: clamp(38px, 10.25vmin, 56px);
+  --joy-size: clamp(96px, 27vmin, 132px);
+  --minimap-size: clamp(88px, 24vmin, 150px);
+  --hud-gap: 9px;
+  --hud-edge: 10px;
+}
+#hud { font-size: calc(14px * var(--hud-scale)); }
+
+/* Topo compacto: vivos/zona/feed sem empilhar gigante */
+#top-left { top: calc(var(--hud-edge) + env(safe-area-inset-top)); left: calc(var(--hud-edge) + env(safe-area-inset-left)); gap: 4px; max-width: 42vw; }
+#alive-box, #zone-box { border-radius: 9px; padding: 4px 9px; font-size: calc(13px * var(--hud-scale)); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; }
+#feed { gap: 3px; font-size: calc(11.5px * var(--hud-scale)); max-width: 38vw; }
+#feed div { border-radius: 7px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38vw; }
+#feed div:nth-child(n+4) { display: none; }
+#minimap { top: calc(var(--hud-edge) + env(safe-area-inset-top)); right: calc(var(--hud-edge) + env(safe-area-inset-right)); width: var(--minimap-size); height: var(--minimap-size); border-radius: 12px; }
+
+/* Vida fina + inventário em UMA linha de ícones */
+#bottom-left { left: calc(12px + env(safe-area-inset-left)); bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom)); width: min(250px, 34vw); }
+#shield-wrap { height: 5px; margin-bottom: 3px; }
+#hp-wrap { height: 15px; border-radius: 7px; }
+#hp-text { font-size: 11px; }
+#items-line { margin-top: 4px; display: flex; flex-wrap: nowrap; align-items: center; gap: 9px; white-space: nowrap; font-size: calc(12.5px * var(--hud-scale)); border-radius: 8px; padding: 3px 9px; width: fit-content; max-width: 100%; overflow: hidden; }
+.item-stat { display: inline-flex; align-items: center; gap: 2px; }
+.item-stat b { font-weight: 900; }
+
+/* Arma/munição menor */
+#bottom-right { right: calc(var(--hud-edge) + env(safe-area-inset-right)); bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom)); border-radius: 11px; padding: 5px 10px; max-width: 34vw; }
+#weapon-name { font-size: calc(12.5px * var(--hud-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ammo { font-size: calc(22px * var(--hud-scale)); }
+#ammo span { font-size: calc(13px * var(--hud-scale)); }
+#reload-text { font-size: 11px; }
+body.touch #bottom-right { top: calc(var(--hud-edge) + env(safe-area-inset-top) + var(--minimap-size) + 6px); bottom: auto; }
+
+/* Botões: UM tamanho base para ação, atirar maior, itens menores iguais */
+#touch-ui { pointer-events: none; }
+#joystick { left: calc(var(--hud-edge) + env(safe-area-inset-left)); bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom)); width: var(--joy-size); height: var(--joy-size); }
+#joystick-knob { width: 44%; height: 44%; }
+.tbtn { position: relative; right: auto; bottom: auto; left: auto; top: auto; flex: 0 0 auto;
+  width: var(--btn-size); height: var(--btn-size); font-size: calc(var(--btn-size) * .42);
+  border-width: 1.5px; background: rgba(8,30,44,.48); line-height: 1; padding: 0; }
+.tbtn.big { width: var(--fire-size); height: var(--fire-size); font-size: calc(var(--fire-size) * .46); right: auto; bottom: auto; background: rgba(200,60,20,.5); }
+.tbtn.small, .tbtn.item-btn { width: var(--item-size); height: var(--item-size); font-size: calc(var(--item-size) * .44); }
+#btn-aim { width: var(--btn-size); height: var(--btn-size); font-size: calc(var(--btn-size) * .42); right: auto; bottom: auto; }
+.tbtn.empty { opacity: .32; filter: grayscale(.7); }
+.fire-btn.pressed { transform: scale(1.04); }
+
+/* Grade organizada no canto inferior direito, sem sobreposição */
+#action-cluster { position: absolute; pointer-events: none;
+  right: calc(var(--hud-edge) + env(safe-area-inset-right));
+  bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: var(--btn-size) var(--btn-size) var(--fire-size);
+  grid-template-rows: var(--btn-size) var(--fire-size);
+  gap: var(--hud-gap); align-items: end; justify-items: end; }
+#item-row { position: absolute; pointer-events: none;
+  right: calc(var(--hud-edge) + env(safe-area-inset-right));
+  bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom) + var(--fire-size) + var(--btn-size) + var(--hud-gap) * 2);
+  display: flex; gap: var(--hud-gap); justify-content: flex-end; }
+#btn-fire-left { position: absolute; width: var(--btn-size); height: var(--btn-size);
+  font-size: calc(var(--btn-size) * .42);
+  left: calc(var(--hud-edge) + env(safe-area-inset-left));
+  top: auto; bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom) + var(--joy-size) + var(--hud-gap));
+  background: rgba(200,60,20,.46); }
+
+/* Vida/inventário fora do caminho dos botões e do personagem */
+body.touch.hud-landscape #bottom-left { left: 50%; transform: translateX(-50%); width: min(238px, 30vw); }
+body.touch.hud-landscape #items-line { margin-left: auto; margin-right: auto; }
+body.touch.hud-portrait #bottom-left { left: 50%; transform: translateX(-50%); width: min(320px, 84vw);
+  bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom) + var(--fire-size) + var(--btn-size) + var(--item-size) + var(--hud-gap) * 3 + 8px); }
+body.touch.hud-portrait #items-line { margin-left: auto; margin-right: auto; }
+body.touch:not(.hud-phone) #bottom-left { left: calc(var(--hud-edge) + env(safe-area-inset-left) + var(--joy-size) + 18px); transform: none; width: min(260px, 32vw); }
+
+/* Contextuais e avisos compactos, centro livre */
+#btn-vehicle { right: auto; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom) + 52px);
+  font-size: calc(13px * var(--hud-scale)); padding: 9px 15px; white-space: nowrap; }
+body.touch.hud-portrait #btn-vehicle { bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom) + var(--fire-size) + var(--btn-size) + var(--item-size) + var(--hud-gap) * 3 + 58px); }
+#boss-bar { top: calc(var(--hud-edge) + env(safe-area-inset-top) + 46px); width: min(360px, 62vw); }
+#boss-name { font-size: calc(13px * var(--hud-scale)); }
+#boss-track { height: 10px; }
+#drop-box { top: calc(var(--hud-edge) + env(safe-area-inset-top) + 4px); padding: 6px 14px; font-size: calc(14px * var(--hud-scale)); max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+#btn-drop { bottom: calc(16vmin + env(safe-area-inset-bottom)); padding: calc(13px * var(--hud-scale)) calc(34px * var(--hud-scale)); font-size: calc(22px * var(--hud-scale)); }
+#toast { bottom: 27%; padding: 6px 13px; font-size: calc(13px * var(--hud-scale)); max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+#center-msg { top: 16%; font-size: clamp(18px, 4vmin, 32px); max-width: 92vw; }

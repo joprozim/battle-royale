@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=2.3">
+<link rel="stylesheet" href="styles.css?v=2.4">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -32,7 +32,7 @@
   <div id="bottom-left">
     <div id="shield-wrap"><div id="shield-bar"></div></div>
     <div id="hp-wrap"><div id="hp-bar"></div><span id="hp-text">100</span></div>
-    <div id="items-line">🧰 Curas: <b id="heals">1</b> &nbsp; 🩺 Kit: <b id="big-heals">0</b> &nbsp; 🟧 Placas: <b id="barriers">2</b> &nbsp; 💨 Fumaça: <b id="smokes">1</b> &nbsp; ⚡ Energético: <b id="energy">0</b></div>
+    <div id="items-line" aria-label="Itens"><span class="item-stat" title="Curas">🧰<b id="heals">1</b></span><span class="item-stat" title="Kit médico">🩺<b id="big-heals">0</b></span><span class="item-stat" title="Placas">🟧<b id="barriers">2</b></span><span class="item-stat" title="Fumaça">💨<b id="smokes">1</b></span><span class="item-stat" title="Energético">⚡<b id="energy">0</b></span></div>
   </div>
 
   <div id="bottom-right">
@@ -51,17 +51,21 @@
   <!-- Controles touch -->
   <div id="touch-ui">
     <div id="joystick"><div id="joystick-knob"></div></div>
-    <button id="btn-fire" class="tbtn big fire-btn" aria-label="Atirar (segure e arraste para mirar)">🔥</button>
     <button id="btn-fire-left" class="tbtn fire-btn" aria-label="Atirar com a esquerda (segure e arraste para mirar)">🔥</button>
-    <button id="btn-jump" class="tbtn" data-action="jump" aria-label="Pular">⬆️</button>
-    <button id="btn-reload" class="tbtn small" data-action="reload" aria-label="Recarregar">↻</button>
-    <button id="btn-swap" class="tbtn small" data-action="swap" aria-label="Trocar arma">⇄</button>
-    <button id="btn-barrier" class="tbtn small" data-action="barrier" aria-label="Placa de espuma">🟧</button>
-    <button id="btn-heal" class="tbtn small" data-action="heal" aria-label="Curar">✚</button>
-    <button id="btn-aim" class="tbtn" aria-label="Mirar (segure)">🎯</button>
-    <button id="btn-smoke" class="tbtn small" data-action="smoke" aria-label="Granada de fumaça">💨</button>
-    <button id="btn-energy" class="tbtn small" data-action="energy" aria-label="Energético (correr rápido)">⚡</button>
-    <button id="btn-crouch" class="tbtn small" data-action="crouch" aria-label="Agachar">🧎</button>
+    <div id="item-row" aria-label="Itens rápidos">
+      <button id="btn-heal" class="tbtn item-btn" data-action="heal" aria-label="Curar">✚</button>
+      <button id="btn-barrier" class="tbtn item-btn" data-action="barrier" aria-label="Placa de espuma">🟧</button>
+      <button id="btn-smoke" class="tbtn item-btn" data-action="smoke" aria-label="Granada de fumaça">💨</button>
+      <button id="btn-energy" class="tbtn item-btn" data-action="energy" aria-label="Energético (correr rápido)">⚡</button>
+    </div>
+    <div id="action-cluster" aria-label="Ações">
+      <button id="btn-swap" class="tbtn" data-action="swap" aria-label="Trocar arma">⇄</button>
+      <button id="btn-reload" class="tbtn" data-action="reload" aria-label="Recarregar">↻</button>
+      <button id="btn-aim" class="tbtn" aria-label="Mirar (segure)">🎯</button>
+      <button id="btn-crouch" class="tbtn" data-action="crouch" aria-label="Agachar">🧎</button>
+      <button id="btn-jump" class="tbtn" data-action="jump" aria-label="Pular">⬆️</button>
+      <button id="btn-fire" class="tbtn big fire-btn" aria-label="Atirar (segure e arraste para mirar)">🔥</button>
+    </div>
   </div>
 </div>
 
@@ -147,7 +151,7 @@
     </div>
     <button id="btn-play">▶ JOGAR</button>
   </div>
-  <div id="lobby-version">Versão 2.3 · personagem maior e câmera perto</div>
+  <div id="lobby-version">Versão 2.4 · HUD organizada por resolução</div>
 </div>
 
 <div id="end-screen" class="hidden">
@@ -163,6 +167,6 @@
 
 <div id="loading" class="hidden">Carregando a ilha…</div>
 
-<script type="module" src="src/main.js?v=2.3"></script>
+<script type="module" src="src/main.js?v=2.4"></script>
 </body>
 </html>

@@ -1,7 +1,65 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS } from './config.js?v=2.3';
+import { MAP_RADIUS } from './config.js?v=2.4';
 
 const $ = (id) => document.getElementById(id);
+const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
+
+// 2.4: identifica a tela (resolução CSS, orientação, densidade e tipo de
+// ponteiro) e devolve uma escala única para a HUD inteira. Função pura para
+// poder ser simulada fora do navegador nas faixas principais de aparelho.
+export function classifyHudViewport(width, height, dpr = 1, coarsePointer = false) {
+  const w = Math.max(1, Math.round(width || 1));
+  const h = Math.max(1, Math.round(height || 1));
+  const shortSide = Math.min(w, h);
+  const longSide = Math.max(w, h);
+  const portrait = h >= w;
+  let category = 'desktop';
+  if (shortSide <= 430) category = 'phone-small';
+  else if (shortSide <= 600) category = 'phone-large';
+  else if (shortSide <= 900 || coarsePointer) category = 'tablet';
+  // Botões uniformes: ação ~12,5% do lado curto; atirar um pouco maior;
+  // itens um pouco menores, mas todos iguais entre si.
+  const button = Math.round(clampHud(shortSide * 0.125, 46, 68));
+  const fireButton = Math.round(clampHud(shortSide * 0.165, 62, 92));
+  const itemButton = Math.round(button * 0.82);
+  const joystick = Math.round(clampHud(shortSide * 0.27, 96, 132));
+  const minimap = category === 'desktop'
+    ? 150
+    : Math.round(clampHud(shortSide * (portrait ? 0.28 : 0.24), 88, 132));
+  return {
+    width: w, height: h, dpr: Math.max(1, dpr || 1), coarsePointer: !!coarsePointer,
+    shortSide, longSide, portrait,
+    orientation: portrait ? 'portrait' : 'landscape',
+    category, button, fireButton, itemButton, joystick, minimap,
+    gap: Math.max(7, Math.round(button * 0.18)),
+    scale: Number((button / 56).toFixed(3)),
+  };
+}
+
+function applyHudLayout() {
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+  const layout = classifyHudViewport(
+    window.visualViewport?.width || window.innerWidth,
+    window.visualViewport?.height || window.innerHeight,
+    window.devicePixelRatio || 1,
+    coarse,
+  );
+  const root = document.documentElement;
+  root.dataset.hudSize = layout.category;
+  root.dataset.hudOrientation = layout.orientation;
+  root.dataset.hudViewport = `${layout.width}x${layout.height}@${layout.dpr}`;
+  root.style.setProperty('--hud-scale', String(layout.scale));
+  root.style.setProperty('--btn-size', `${layout.button}px`);
+  root.style.setProperty('--fire-size', `${layout.fireButton}px`);
+  root.style.setProperty('--item-size', `${layout.itemButton}px`);
+  root.style.setProperty('--joy-size', `${layout.joystick}px`);
+  root.style.setProperty('--minimap-size', `${layout.minimap}px`);
+  root.style.setProperty('--hud-gap', `${layout.gap}px`);
+  document.body.classList.toggle('hud-portrait', layout.portrait);
+  document.body.classList.toggle('hud-landscape', !layout.portrait);
+  document.body.classList.toggle('hud-phone', layout.category.startsWith('phone'));
+  return layout;
+}
 
 export class Hud {
   constructor() {
@@ -17,7 +75,15 @@ export class Hud {
       scope: $('scope'), smokes: $('smokes'),
       minimap: $('minimap'), dmgLayer: $('damage-numbers'),
       bossBar: $('boss-bar'), bossName: $('boss-name'), bossFill: $('boss-fill'),
+      btnHeal: $('btn-heal'), btnBarrier: $('btn-barrier'),
+      btnSmoke: $('btn-smoke'), btnEnergy: $('btn-energy'),
     };
+    // 2.4: escala da HUD conforme a tela; recalcula ao girar/redimensionar.
+    this.layout = applyHudLayout();
+    const relayout = () => { this.layout = applyHudLayout(); };
+    window.addEventListener('resize', relayout, { passive: true });
+    window.addEventListener('orientationchange', relayout, { passive: true });
+    window.visualViewport?.addEventListener('resize', relayout, { passive: true });
     this.toastTimer = 0;
     this.centerTimer = 0;
     this.hitTimer = 0;
@@ -72,6 +138,11 @@ export class Hud {
     if (e.smokes) e.smokes.textContent = state.smokes ?? 0;
     if (e.bigHeals) e.bigHeals.textContent = state.bigHeals ?? 0;
     if (e.energy) e.energy.textContent = state.energy ?? 0;
+    // Itens zerados ficam apagados (continuam no lugar, sem bagunçar a grade).
+    e.btnHeal?.classList.toggle('empty', (state.heals ?? 0) + (state.bigHeals ?? 0) <= 0);
+    e.btnBarrier?.classList.toggle('empty', (state.barriers ?? 0) <= 0);
+    e.btnSmoke?.classList.toggle('empty', (state.smokes ?? 0) <= 0);
+    e.btnEnergy?.classList.toggle('empty', (state.energy ?? 0) <= 0);
 
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
