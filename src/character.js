@@ -6,6 +6,7 @@
 export const CHAR_HEIGHT = 1.90;
 export const CHAR_SCALE = 0.95;
 import * as THREE from 'three';
+import { getTexture } from './textures.js?v=2.2';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
@@ -88,14 +89,16 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     brilho: 0,
   };
 
+  // 2.2: roupas texturizadas (tecido na camisa/calça, camuflagem no
+  // colete/mochila) — textura clara tingida pela cor da skin/bot.
   const mats = {
-    camisa: new THREE.MeshLambertMaterial({ color: look.camisa }),
-    calca: new THREE.MeshLambertMaterial({ color: look.calca }),
+    camisa: new THREE.MeshLambertMaterial({ color: look.camisa, map: getTexture('fabric') }),
+    calca: new THREE.MeshLambertMaterial({ color: look.calca, map: getTexture('fabric') }),
     pele: new THREE.MeshLambertMaterial({ color: look.pele ?? 0xf2c49b }),
     bone: new THREE.MeshLambertMaterial({ color: look.bone }),
     cabelo: new THREE.MeshLambertMaterial({ color: look.cabelo }),
-    mochila: new THREE.MeshLambertMaterial({ color: look.mochila }),
-    colete: new THREE.MeshLambertMaterial({ color: look.colete }),
+    mochila: new THREE.MeshLambertMaterial({ color: look.mochila, map: getTexture('camo') }),
+    colete: new THREE.MeshLambertMaterial({ color: look.colete, map: getTexture('camo') }),
     tenis: new THREE.MeshLambertMaterial({ color: look.tenis }),
     arma: new THREE.MeshLambertMaterial({ color: look.arma }),
     escuro: new THREE.MeshLambertMaterial({ color: 0x1c1c20 }),
@@ -134,6 +137,11 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(group, eyeGeo, mats.escuro, -0.1, 1.74, -0.21);
   add(group, eyeGeo, mats.escuro, 0.1, 1.74, -0.21);
   add(group, mouthGeo, mats.escuro, 0, 1.58, -0.21);
+  // 2.2: óculos escuros (jogador sempre; ~40% dos bots, determinístico)
+  if (isPlayer || r2 < 0.4) {
+    add(group, new THREE.BoxGeometry(0.38, 0.1, 0.05),
+      new THREE.MeshBasicMaterial({ color: 0x101418 }), 0, 1.74, -0.22);
+  }
 
   // Estilos de cabeça (só um visível; topo em ~2,00 m do modelo base)
   const estilos = {};
@@ -206,8 +214,9 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     group.add(nameSprite);
   }
 
-  // 2.0: detalhes extras só no jogador/lobby (bots leves p/ FPS com 99)
-  if (isPlayer) {
+  // 2.0: detalhes extras no jogador/lobby; 2.2 estende luvas/joelheiras
+  // para metade dos bots (poucas peças, FPS preservado).
+  if (isPlayer || r1 < 0.5) {
     const gloveGeo = new THREE.BoxGeometry(0.19, 0.14, 0.19);
     add(armL, gloveGeo, mats.escuro, 0, -0.66, 0);
     add(armR, gloveGeo, mats.escuro, 0, -0.66, 0);
@@ -216,7 +225,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     add(legR, kneeGeo, mats.colete, 0, -0.42, -0.17);
     add(group, new THREE.BoxGeometry(0.7, 0.1, 0.46), mats.bone, 0, 1.46, 0); // faixa do peito
   }
-  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, hpSprite, nameSprite };
+  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, hpSprite, nameSprite, baseScale: CHAR_SCALE * visualScale };
   if (skin) applySkinToCharacter(parts, skin);
   return parts;
 }

@@ -19,11 +19,11 @@ export const distXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // Colisor AABB: {minX,maxX,minZ,maxZ,top}
 // Empurra um círculo (x,z,raio) para fora das caixas mais altas que os pés.
-export function resolveCollisions(pos, radius, feetY, colliders) {
+export function resolveCollisions(pos, radius, feetY, colliders, height = 1.7) {
   for (const c of colliders) {
     if (c.floor) continue; // laje de prédio: só sustenta, não empurra
     if (feetY > c.top - 0.35) continue; // está em cima / pulando por cima
-    if (c.bottom && feetY + 1.7 < c.bottom) continue; // lintel/janela acima da cabeça
+    if (c.bottom && feetY + height < c.bottom) continue; // lintel/janela acima da cabeça (agachado passa mais baixo)
     const nx = clamp(pos.x, c.minX, c.maxX);
     const nz = clamp(pos.z, c.minZ, c.maxZ);
     const dx = pos.x - nx, dz = pos.z - nz;
@@ -102,4 +102,35 @@ export function hasLineOfSight(a, b, colliders) {
     if (t < len - 0.6) return false;
   }
   return true;
+}
+
+// Menor distância entre dois segmentos 3D (a1-a2 e b1-b2), com os
+// parâmetros t (no 1º segmento) e u (no 2º) do ponto mais próximo.
+// 2.2: é o coração da mira que atira sozinha — raio da mira x corpo
+// INTEIRO do inimigo (cabeça, tronco e pernas), não só um ponto.
+export function segmentSegmentClosest(a1, a2, b1, b2) {
+  const d1 = { x: a2.x - a1.x, y: a2.y - a1.y, z: a2.z - a1.z };
+  const d2 = { x: b2.x - b1.x, y: b2.y - b1.y, z: b2.z - b1.z };
+  const r = { x: a1.x - b1.x, y: a1.y - b1.y, z: a1.z - b1.z };
+  const a = d1.x * d1.x + d1.y * d1.y + d1.z * d1.z;
+  const e = d2.x * d2.x + d2.y * d2.y + d2.z * d2.z;
+  const f = d2.x * r.x + d2.y * r.y + d2.z * r.z;
+  let t, u;
+  if (a <= 1e-9 && e <= 1e-9) { t = 0; u = 0; }
+  else if (a <= 1e-9) { t = 0; u = clamp(f / e, 0, 1); }
+  else {
+    const c = d1.x * r.x + d1.y * r.y + d1.z * r.z;
+    if (e <= 1e-9) { u = 0; t = clamp(-c / a, 0, 1); }
+    else {
+      const b = d1.x * d2.x + d1.y * d2.y + d1.z * d2.z;
+      const denom = a * e - b * b;
+      t = denom > 1e-9 ? clamp((b * f - c * e) / denom, 0, 1) : 0;
+      u = (b * t + f) / e;
+      if (u < 0) { u = 0; t = clamp(-c / a, 0, 1); }
+      else if (u > 1) { u = 1; t = clamp((b - c) / a, 0, 1); }
+    }
+  }
+  const pa = { x: a1.x + d1.x * t, y: a1.y + d1.y * t, z: a1.z + d1.z * t };
+  const pb = { x: b1.x + d2.x * u, y: b1.y + d2.y * u, z: b1.z + d2.z * u };
+  return { dist: Math.hypot(pa.x - pb.x, pa.y - pb.y, pa.z - pb.z), t, u, pointA: pa, pointB: pb };
 }

@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS } from './config.js?v=2.1';
+import { MAP_RADIUS } from './config.js?v=2.2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,6 +16,7 @@ export class Hud {
       crosshair: $('crosshair'), dropBox: $('drop-box'), btnDrop: $('btn-drop'),
       scope: $('scope'), smokes: $('smokes'),
       minimap: $('minimap'), dmgLayer: $('damage-numbers'),
+      bossBar: $('boss-bar'), bossName: $('boss-name'), bossFill: $('boss-fill'),
     };
     this.toastTimer = 0;
     this.centerTimer = 0;
@@ -46,10 +47,20 @@ export class Hud {
     e.hpBar.style.width = `${hp}%`;
     e.hpBar.classList.toggle('low', hp <= 35);
     e.hpText.textContent = hp;
-    e.shieldBar.style.width = `${Math.max(0, Math.min(100, state.shield * 2))}%`;
+    e.shieldBar.style.width = `${Math.max(0, Math.min(100, state.shield * (100 / 60)))}%`; // colete 60 (buff 2.2)
     e.heals.textContent = state.heals;
     e.barriers.textContent = state.barriers;
     e.weaponName.textContent = state.weaponName;
+    e.weaponName.classList.toggle('gold-weapon', !!state.weaponGold); // 👑 arma de ouro
+    // Barra de vida do boss próximo (2.2)
+    if (e.bossBar) {
+      const boss = state.boss || null;
+      e.bossBar.classList.toggle('hidden', !boss);
+      if (boss) {
+        e.bossName.textContent = boss.name;
+        e.bossFill.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
+      }
+    }
     e.mag.textContent = state.mag;
     e.reserve.textContent = `/ ${state.reserve}`;
     e.reloadText.classList.toggle('hidden', !state.reloading);
@@ -121,7 +132,7 @@ export class Hud {
     setTimeout(() => { this.els.vignette.style.opacity = '0'; }, 130);
   }
 
-  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null, vehicles = null) {
+  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null, vehicles = null, bosses = null) {
     const c = this.els.minimap;
     const ctx = c.getContext('2d');
     const S = c.width;
@@ -192,6 +203,16 @@ export class Hud {
         ctx.fillStyle = v.tipo === 'moto' ? '#ff2bd6' : v.tipo === 'picape' ? '#21e6ff' : '#ffd23f';
         ctx.fillRect(vx - 3.5, vy - 3.5, 7, 7);
         ctx.strokeRect(vx - 3.5, vy - 3.5, 7, 7);
+      }
+    }
+    // Bosses vivos (👑 no minimapa — 2.2)
+    if (bosses) {
+      ctx.font = '16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (const b of bosses) {
+        if (!b.alive) continue;
+        const [bx, by] = toMap(b.pos.x, b.pos.z);
+        ctx.fillText('👑', bx, by + 6);
       }
     }
     // Jogador (seta na direção da câmera)

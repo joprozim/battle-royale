@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=2.1">
+<link rel="stylesheet" href="styles.css?v=2.2">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -27,6 +27,7 @@
   </div>
 
   <canvas id="minimap" width="150" height="150"></canvas>
+  <div id="boss-bar" class="hidden"><div id="boss-name">👑 BOSS</div><div id="boss-track"><div id="boss-fill"></div></div></div>
 
   <div id="bottom-left">
     <div id="shield-wrap"><div id="shield-bar"></div></div>
@@ -60,6 +61,7 @@
     <button id="btn-aim" class="tbtn" aria-label="Mirar (segure)">🎯</button>
     <button id="btn-smoke" class="tbtn small" data-action="smoke" aria-label="Granada de fumaça">💨</button>
     <button id="btn-energy" class="tbtn small" data-action="energy" aria-label="Energético (correr rápido)">⚡</button>
+    <button id="btn-crouch" class="tbtn small" data-action="crouch" aria-label="Agachar">🧎</button>
   </div>
 </div>
 
@@ -111,8 +113,8 @@
       <h2>🎮 Como jogar</h2>
       <p>Pule de paraquedas do avião, pegue armas e placas de espuma, fuja da zona que encolhe e seja o último dos <b>100 jogadores</b> de pé! A maioria das casas dá pra <b>entrar</b> — tem loot lá dentro!</p>
       <div class="controls-help">
-        <div><b>PC:</b> WASD mover · mouse mirar · <b>segure o clique para atirar</b> · <b>botão direito = mira com zoom</b> (luneta na sniper!) e <b>mirando no inimigo ela atira sozinha</b> 🎯 · Shift correr · Espaço pular · E veículo · R recarregar · Q trocar arma · F placa · H curar · G fumaça · T energético</div>
-        <div><b>Celular:</b> joystick para mover · <b>segure 🔥 e arraste para mirar atirando</b> · <b>segure 🎯 para mira com zoom — mirando no inimigo, atira sozinho!</b> · 🟧 placa · ✚ curar · 💨 fumaça · ⚡ energético · 🚗 dirigir</div>
+        <div><b>PC:</b> WASD mover · mouse mirar · <b>segure o clique para atirar</b> · <b>botão direito = mira com zoom</b> (luneta na sniper!) e <b>mirando no inimigo ela atira sozinha</b> 🎯 · Shift correr · Espaço pular · <b>C agachar</b> · E veículo · R recarregar · Q trocar arma · F placa · H curar · G fumaça · T energético</div>
+        <div><b>Celular:</b> joystick para mover · <b>segure 🔥 e arraste para mirar atirando</b> · <b>segure 🎯 para mira com zoom — mirando em qualquer parte do inimigo, atira sozinho!</b> · 🧎 agachar · 🟧 placa · ✚ curar · 💨 fumaça · ⚡ energético · 🚗 dirigir</div>
         <div class="legend">Loot: <span class="dot" style="background:#ffd23f"></span>arma/munição
           <span class="dot" style="background:#ffffff"></span>cura
           <span class="dot" style="background:#ff7b1c"></span>placa
@@ -127,7 +129,8 @@
     <section id="panel-island" class="panel-section hidden">
       <h2>🏝️ A ilha</h2>
       <p>Mapa <b>Ainda maior: 1400×1400 m</b> para <b>100 jogadores</b>! 24 bairros, <b>prédios de 2 andares</b> e casas que dá pra <b>entrar</b> (loot nos dois andares!), Praça da Fonte, Mercado Laranja, píer, farol e torre.</p>
-      <p><b>11 armas automáticas com mira de zoom</b> (novas: Giratória 🌀 e Rifle de Plasma ⚡), <b>mira que atira sozinha</b>, kit médico, energético, muita munição, granada de fumaça, <b>airdrop 3x</b> e zona em fases. Último vivo vence! 🏆</p>
+      <p><b>11 armas automáticas com mira de zoom</b>, kit médico, energético, muita munição, granada de fumaça, <b>airdrop 3x</b> e zona em fases. Último vivo vence! 🏆</p>
+      <p>👑 <b>3 BOSSES</b> por partida (coroa no minimapa): robôs gigantes que dropam <b>armas de OURO ultra mega raras</b>! Dá pra <b>agachar</b> (C ou 🧎), mexer a câmera no avião arrastando a tela e mirar em qualquer parte do inimigo pra atirar sozinho.</p>
     </section>
     <section id="panel-settings" class="panel-section hidden">
       <h2>⚙️ Ajustes</h2>
@@ -144,7 +147,7 @@
     </div>
     <button id="btn-play">▶ JOGAR</button>
   </div>
-  <div id="lobby-version">Versão 2.1 · mapa 1400, prédios, texturas novas, armas novas e mira que atira sozinha</div>
+  <div id="lobby-version">Versão 2.2 · bosses, armas de ouro, agachar e câmera no avião</div>
 </div>
 
 <div id="end-screen" class="hidden">
@@ -160,6 +163,6 @@
 
 <div id="loading" class="hidden">Carregando a ilha…</div>
 
-<script type="module" src="src/main.js?v=2.1"></script>
+<script type="module" src="src/main.js?v=2.2"></script>
 </body>
 </html>

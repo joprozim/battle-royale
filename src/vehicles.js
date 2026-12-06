@@ -3,6 +3,7 @@
 // Só o jogador dirige; bots não dirigem.
 // Convenção de yaw igual à dos personagens: frente = (-sin(yaw), -cos(yaw)).
 import * as THREE from 'three';
+import { getTexture } from './textures.js?v=2.2';
 
 const CAR_COLORS = [0xff7b1c, 0x21e6ff, 0xff2bd6, 0xffd23f, 0x8dff9a, 0xff5252, 0x4ce4ff, 0xf4f6f8, 0x9b59b6, 0x2ecc71];
 
@@ -64,7 +65,7 @@ function makeWheel(r = 0.42, w = 0.32) {
 export function makeBuggyMesh(color) {
   const g = new THREE.Group();
   g.scale.setScalar(BUGGY_SCALE);
-  const bodyMat = mat(color);
+  const bodyMat = mat(color, { map: getTexture('metal') }); // 2.2: metal texturizado
   // Chassi (comprimento no eixo Z, frente para -Z)
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.62, 4.2), bodyMat);
   body.position.y = 0.68;
@@ -119,7 +120,7 @@ export function makeBuggyMesh(color) {
 
 export function makeMotoMesh(color) {
   const g = new THREE.Group();
-  const bodyMat = mat(color);
+  const bodyMat = mat(color, { map: getTexture('metal') }); // 2.2: metal texturizado
   const tank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 1.15), bodyMat);
   tank.position.set(0, 0.82, -0.15); tank.castShadow = true; g.add(tank);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.95), mat(0x1c2733));
@@ -145,7 +146,7 @@ export function makeMotoMesh(color) {
 
 export function makePicapeMesh(color) {
   const g = new THREE.Group();
-  const bodyMat = mat(color);
+  const bodyMat = mat(color, { map: getTexture('metal') }); // 2.2: metal texturizado
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 5.6), bodyMat);
   body.position.y = 0.85; body.castShadow = true; g.add(body);
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.0, 2.1), bodyMat);

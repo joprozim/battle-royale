@@ -78,6 +78,8 @@ function shotFor(id) {
     case 'giratoria': noise(0.04, 0.10, 1900); break;
     case 'plasma': tone(1500, 0.14, 'sawtooth', 0.07, 320); noise(0.06, 0.05, 4200); break;
     case 'granadas': tone(160, 0.18, 'triangle', 0.18, 60); noise(0.12, 0.14, 700); break;
+    case 'ourofuzil': noise(0.09, 0.18, 2800); tone(1568, 0.12, 'sine', 0.07, 1046); break; // brilho dourado
+    case 'ourosniper': noise(0.3, 0.24, 3800); tone(2093, 0.2, 'sine', 0.08, 784); break;
     default: noise(0.09, 0.16, 2600); // pistola
   }
 }
@@ -97,7 +99,9 @@ export const sfx = {
   zone: () => tone(440, 0.4, 'sine', 0.10, 330),
   win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.28, 'triangle', 0.14), i * 160)),
   plane: () => { noise(1.3, 0.09, 420); tone(74, 1.2, 'sawtooth', 0.045, 66); },
-  wind: () => noise(0.85, 0.11, 950),
+  wind: (fast = false) => noise(fast ? 0.7 : 0.85, fast ? 0.17 : 0.11, fast ? 1500 : 950), // 2.2: vento forte na queda livre
+  bossRoar: () => { tone(82, 0.7, 'sawtooth', 0.16, 55); tone(123, 0.6, 'square', 0.08, 73); },
+  bossDown: () => { noise(0.7, 0.28, 420); [392, 523, 659, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.14), i * 140)); },
   chute: () => { noise(0.35, 0.15, 1500); tone(392, 0.22, 'triangle', 0.09, 587); },
   land: () => tone(150, 0.16, 'triangle', 0.13, 80),
   lose: () => [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.32, 'triangle', 0.13), i * 200)),

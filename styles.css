@@ -213,3 +213,11 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
 .pass-lvl { font-size:12px; font-weight:900; color:#ffd9a8; }
 .pass-card.claimable .pass-lvl { color:#ffd23f; }
 .pass-reward { font-size:13.5px; font-weight:800; line-height:1.25; margin-top:2px; }
+
+/* 2.2: barra do boss, botão agachar e arma de ouro */
+#boss-bar { position:absolute; left:50%; top:calc(108px + env(safe-area-inset-top)); transform:translateX(-50%); width:min(420px,72vw); text-align:center; pointer-events:none; }
+#boss-name { font-size:15px; font-weight:900; color:#ffd23f; text-shadow:0 2px 6px rgba(0,0,0,.8); margin-bottom:3px; }
+#boss-track { height:14px; border:2px solid rgba(255,210,63,.85); border-radius:999px; background:rgba(0,0,0,.55); overflow:hidden; }
+#boss-fill { height:100%; width:100%; background:linear-gradient(90deg,#e03c31,#ff7b1c,#ffd23f); transition:width .18s; }
+#btn-crouch { right:calc(222px + env(safe-area-inset-right)); bottom:calc(34px + env(safe-area-inset-bottom)); }
+#weapon-name.gold-weapon { color:#ffd23f; text-shadow:0 0 10px rgba(255,190,0,.9), 0 2px 4px rgba(0,0,0,.7); }

@@ -1,6 +1,5 @@
-// Balanceamento central do Ilha Laranja — versão 2.0 (melhoria gigante:
-// 100 players, mapa muito maior, casas enteráveis, mira ADS, novos
-// veículos e passe de batalha de 100 níveis).
+// Balanceamento central do Ilha Laranja — 2.2: buffs gerais, bosses com
+// armas de ouro ultra raras e sistema de agachar (sobre a base 2.0/2.1).
 export const MAP_SIZE = 1400;         // ilha jogável de 1400 x 1400 m (2.1)
 export const MAP_RADIUS = 655;        // limite de movimento a partir do centro
 export const BOT_COUNT = 99;          // 99 bots + você = 100 jogadores
@@ -11,20 +10,35 @@ export const PLAYER_HP = 100;
 // Pistola, escopeta, besta e sniper são automáticas lentas pelo balanceamento.
 // cor = cor do tracer; icone aparece no nome da arma na HUD.
 export const WEAPONS = {
-  pistola:  { nome: 'Pistola',           icone: '🔫', dano: 11, cadencia: 0.24, pente: 12, recarga: 1.1, dispersao: 0.012, alcance: 90,  automatica: true, nivel: 1, cor: 0xffe28a, mira: 1.35 },
-  leve:     { nome: 'Metralhadora leve', icone: '🔥', dano: 7,  cadencia: 0.09, pente: 30, recarga: 1.6, dispersao: 0.030, alcance: 75,  automatica: true, nivel: 2, cor: 0xffc46b, mira: 1.5 },
-  sub:      { nome: 'Submetralhadora',   icone: '💨', dano: 6,  cadencia: 0.065,pente: 36, recarga: 1.5, dispersao: 0.042, alcance: 55,  automatica: true, nivel: 2, cor: 0xffe28a, mira: 1.45 },
-  rifle:    { nome: 'Rifle automático',  icone: '🎯', dano: 14, cadencia: 0.16, pente: 24, recarga: 1.8, dispersao: 0.016, alcance: 140, automatica: true, nivel: 3, cor: 0xffd23f, mira: 1.9 },
-  escopeta: { nome: 'Escopeta',          icone: '💥', dano: 7,  cadencia: 0.85, pente: 6,  recarga: 2.2, dispersao: 0.055, alcance: 38,  automatica: true, nivel: 2, cor: 0xffb37a, projeteis: 6, mira: 1.4 },
-  sniper:   { nome: 'Sniper',            icone: '🔭', dano: 55, cadencia: 1.45, pente: 5,  recarga: 2.6, dispersao: 0.002, alcance: 230, automatica: true, nivel: 4, cor: 0xbfe9ff, mira: 3.4 },
+  pistola:  { nome: 'Pistola',           icone: '🔫', dano: 13, cadencia: 0.21, pente: 12, recarga: 0.95, dispersao: 0.011, alcance: 100,  automatica: true, nivel: 1, cor: 0xffe28a, mira: 1.35 },
+  leve:     { nome: 'Metralhadora leve', icone: '🔥', dano: 8,  cadencia: 0.09, pente: 30, recarga: 1.45, dispersao: 0.030, alcance: 75,  automatica: true, nivel: 2, cor: 0xffc46b, mira: 1.5 },
+  sub:      { nome: 'Submetralhadora',   icone: '💨', dano: 7,  cadencia: 0.065,pente: 36, recarga: 1.35, dispersao: 0.038, alcance: 62,  automatica: true, nivel: 2, cor: 0xffe28a, mira: 1.45 },
+  rifle:    { nome: 'Rifle automático',  icone: '🎯', dano: 15, cadencia: 0.16, pente: 24, recarga: 1.65, dispersao: 0.016, alcance: 140, automatica: true, nivel: 3, cor: 0xffd23f, mira: 1.9 },
+  escopeta: { nome: 'Escopeta',          icone: '💥', dano: 8,  cadencia: 0.78, pente: 6,  recarga: 2.0, dispersao: 0.052, alcance: 44,  automatica: true, nivel: 2, cor: 0xffb37a, projeteis: 6, mira: 1.4 },
+  sniper:   { nome: 'Sniper',            icone: '🔭', dano: 60, cadencia: 1.35, pente: 5,  recarga: 2.4, dispersao: 0.002, alcance: 230, automatica: true, nivel: 4, cor: 0xbfe9ff, mira: 3.4 },
   // Novas armas da 1.4
-  pesado:   { nome: 'Fuzil Pesado',      icone: '🦏', dano: 21, cadencia: 0.24, pente: 20, recarga: 2.0, dispersao: 0.014, alcance: 165, automatica: true, nivel: 3, cor: 0xff9a3d, mira: 2.1 },
-  besta:    { nome: 'Besta Silenciosa',  icone: '🏹', dano: 42, cadencia: 0.85, pente: 6,  recarga: 1.9, dispersao: 0.003, alcance: 135, automatica: true, nivel: 3, cor: 0xd8f7c3, silenciosa: true, mira: 2.4 },
-  granadas: { nome: 'Lança-Granadas',    icone: '🧨', dano: 34, cadencia: 1.15, pente: 4,  recarga: 2.8, dispersao: 0.020, alcance: 95,  automatica: true, nivel: 4, cor: 0xff6b4a, explosivo: { raio: 5.5 }, mira: 1.5 },
+  pesado:   { nome: 'Fuzil Pesado',      icone: '🦏', dano: 23, cadencia: 0.24, pente: 20, recarga: 1.85, dispersao: 0.014, alcance: 165, automatica: true, nivel: 3, cor: 0xff9a3d, mira: 2.1 },
+  besta:    { nome: 'Besta Silenciosa',  icone: '🏹', dano: 48, cadencia: 0.75, pente: 6,  recarga: 1.7, dispersao: 0.003, alcance: 135, automatica: true, nivel: 3, cor: 0xd8f7c3, silenciosa: true, mira: 2.4 },
+  granadas: { nome: 'Lança-Granadas',    icone: '🧨', dano: 38, cadencia: 1.1, pente: 4,  recarga: 2.6, dispersao: 0.019, alcance: 100,  automatica: true, nivel: 4, cor: 0xff6b4a, explosivo: { raio: 6 }, mira: 1.5 },
   // Novas armas da 2.1
-  giratoria:{ nome: 'Giratória',         icone: '🌀', dano: 5,  cadencia: 0.05, pente: 80, recarga: 3.2, dispersao: 0.045, alcance: 80,  automatica: true, nivel: 3, cor: 0xff8a5c, mira: 1.45 },
-  plasma:   { nome: 'Rifle de Plasma',   icone: '⚡', dano: 26, cadencia: 0.32, pente: 16, recarga: 2.1, dispersao: 0.006, alcance: 175, automatica: true, nivel: 4, cor: 0x21e6ff, mira: 2.3 },
+  giratoria:{ nome: 'Giratória',         icone: '🌀', dano: 5,  cadencia: 0.045, pente: 80, recarga: 2.9, dispersao: 0.040, alcance: 80,  automatica: true, nivel: 3, cor: 0xff8a5c, mira: 1.45 },
+  plasma:   { nome: 'Rifle de Plasma',   icone: '⚡', dano: 28, cadencia: 0.30, pente: 16, recarga: 1.95, dispersao: 0.006, alcance: 175, automatica: true, nivel: 4, cor: 0x21e6ff, mira: 2.3 },
+  // 2.2: armas ULTRA MEGA RARAS de OURO — só dropam de boss (nunca no loot
+  // comum nem no airdrop). Dano/cadência acima de qualquer arma normal.
+  ourofuzil:  { nome: 'Fuzil de Ouro',   icone: '👑', dano: 24, cadencia: 0.11, pente: 36, recarga: 1.5, dispersao: 0.008, alcance: 175, automatica: true, nivel: 6, cor: 0xffd23f, mira: 2.2, ouro: true },
+  ourosniper: { nome: 'Sniper de Ouro',  icone: '👑', dano: 95, cadencia: 1.05, pente: 6,  recarga: 2.2, dispersao: 0.0015, alcance: 280, automatica: true, nivel: 6, cor: 0xffe98a, mira: 4.0, ouro: true },
 };
+
+// 2.2: agachar — altura efetiva do corpo/hitbox e bônus de precisão.
+export const CROUCH_HEIGHT = 1.15;   // m (de pé: ~1,90 m)
+export const STAND_HEIGHT = 1.90;
+export const CROUCH_SPEED_MULT = 0.45;
+export const CROUCH_SPREAD_MULT = 0.65; // 35% menos dispersão agachado
+
+// 2.2: bosses (não contam nos 100 vivos; dropam arma de ouro).
+export const BOSS_COUNT = 3;
+export const BOSS_HP = 950;
+export const BOSS_HEIGHT = 3.5;
 
 // Zona: espera -> encolhe até o raio, com dano por segundo fora dela.
 // Tempos maiores porque o mapa 1.0 é bem maior.

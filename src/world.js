@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=2.1';
-import { MAP_SIZE } from './config.js?v=2.1';
+import { seededRng } from './utils.js?v=2.2';
+import { MAP_SIZE } from './config.js?v=2.2';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 
@@ -53,6 +53,20 @@ const TEX = {
     speckle(c, z, ['rgba(110,75,40,.16)'], 120, 1, 2.4);
   }),
   concrete: makeTexture((c, z) => { c.fillStyle = '#b9bec4'; c.fillRect(0, 0, z, z); speckle(c, z, ['#a7adb5', '#c9ced4', '#969da6'], 500, 0.8, 2.6); }),
+  // 2.2: texturizar o resto do mapa (metal, pedra, folha, tecido listrado)
+  metal: makeTexture((c, z) => {
+    c.fillStyle = '#dfe5ea'; c.fillRect(0, 0, z, z);
+    for (let i = 0; i < z; i += 3) { c.fillStyle = i % 6 ? 'rgba(255,255,255,.18)' : 'rgba(90,105,120,.16)'; c.fillRect(0, i, z, 1); }
+    c.fillStyle = 'rgba(70,85,100,.5)';
+    for (const [x, y] of [[10, 10], [z - 10, 10], [10, z - 10], [z - 10, z - 10]]) { c.beginPath(); c.arc(x, y, 3.4, 0, Math.PI * 2); c.fill(); }
+  }),
+  stone: makeTexture((c, z) => { c.fillStyle = '#aeb8c2'; c.fillRect(0, 0, z, z); speckle(c, z, ['#98a4b0', '#c2ccd6', '#8794a2', '#d3dbe3'], 800, 1, 4); }),
+  leaf: makeTexture((c, z) => { c.fillStyle = '#e6f2e2'; c.fillRect(0, 0, z, z); speckle(c, z, ['#b9d8ae', '#8fbf82', '#d2e8c8', '#6fae63'], 1100, 1, 3.2); }),
+  stripes: makeTexture((c, z) => {
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, z, z);
+    c.fillStyle = 'rgba(0,0,0,.16)';
+    for (let x = 0; x < z; x += 24) c.fillRect(x, 0, 12, z);
+  }),
 };
 
 function instanced(geo, material, transforms, colors = null) {
@@ -267,10 +281,10 @@ export function buildWorld(scene) {
   });
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wall }), houseWalls, wallColors));
   scene.add(instanced(new THREE.ConeGeometry(1, 1, 4), mat(0xffffff, { map: TEX.roof }), houseRoofs, roofColors));
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x9a8f7d), houseFoundations));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.concrete }), houseFoundations));
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), houseFloors));
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x6b4423), openDoors));
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), furniture, furnitureColors));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), openDoors));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), furniture, furnitureColors));
   const glassMesh = instanced(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45 }), houseGlass);
   glassMesh.castShadow = false;
@@ -383,8 +397,8 @@ export function buildWorld(scene) {
     canopyColors.push([0x2e7d32, 0x388e3c, 0x43a047, 0x558b2f][Math.floor(rng() * 4)]);
     colliders.push({ minX: x - 0.42, maxX: x + 0.42, minZ: z - 0.42, maxZ: z + 0.42, top: 2.7 * s });
   }
-  scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.65, 1, 7), mat(0x7a5230), trunks));
-  scene.add(instanced(new THREE.ConeGeometry(1, 1, 9), mat(0xffffff), canopies, canopyColors));
+  scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.65, 1, 7), mat(0xffffff, { map: TEX.wood }), trunks));
+  scene.add(instanced(new THREE.ConeGeometry(1, 1, 9), mat(0xffffff, { map: TEX.leaf }), canopies, canopyColors));
 
   // ---- Caixas e barris (cobertura baixa) ----
   const crates = [], barrels = [];
@@ -408,7 +422,7 @@ export function buildWorld(scene) {
     colliders.push({ minX: x - 0.55, maxX: x + 0.55, minZ: z - 0.55, maxZ: z + 0.55, top: 1.55 });
   }
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), crates));
-  scene.add(instanced(new THREE.CylinderGeometry(0.72, 0.72, 1, 10), mat(0x3f6d8e), barrels));
+  scene.add(instanced(new THREE.CylinderGeometry(0.72, 0.72, 1, 10), mat(0x3f6d8e, { map: TEX.metal }), barrels));
 
   // ---- Pedras ----
   const rocks = [];
@@ -420,7 +434,7 @@ export function buildWorld(scene) {
     rocks.push({ x, y: s * 0.42, z, ry: rng() * Math.PI, sx: s, sy: s * 0.85, sz: s });
     colliders.push({ minX: x - s * 0.62, maxX: x + s * 0.62, minZ: z - s * 0.62, maxZ: z + s * 0.62, top: s * 0.85 });
   }
-  scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(0x8d99a6), rocks));
+  scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(0xffffff, { map: TEX.stone }), rocks));
 
   // Pontos de loot espalhados pelo campo
   for (let i = 0; i < 230; i++) {
@@ -457,12 +471,12 @@ export function buildWorld(scene) {
 
   // ---- 1.4: pontos novos do mapa (praça, mercado, píer, postes, placas) ----
   // Praça da Fonte (36, 36): disco, fonte com colisor, bancos e postes.
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(17, 28), mat(0xd9c9a3));
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(17, 28), mat(0xffffff, { map: TEX.concrete }));
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.set(36, 0.06, 36);
   plaza.receiveShadow = true;
   scene.add(plaza);
-  const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 1.1, 18), mat(0x9a8f7d));
+  const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 1.1, 18), mat(0xffffff, { map: TEX.stone }));
   fountainBase.position.set(36, 0.55, 36);
   fountainBase.castShadow = true;
   scene.add(fountainBase);
@@ -485,7 +499,7 @@ export function buildWorld(scene) {
     benches.push({ x: bx, y: 0.55, z: bz, ry, sx: 3.2, sy: 0.5, sz: 1.0 });
     colliders.push({ minX: bx - 1.4, maxX: bx + 1.4, minZ: bz - 0.7, maxZ: bz + 0.7, top: 0.8 });
   }
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x8a6a42), benches));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), benches));
   lootPoints.push({ x: 36, z: 28 }, { x: 28, z: 44 }, { x: 44, z: 44 }, { x: 44, z: 28 });
 
   // Mercado Laranja (-42, 58): barracas com toldo colorido e balcão (colisor).
@@ -500,8 +514,8 @@ export function buildWorld(scene) {
     colliders.push({ minX: sx - 2.6, maxX: sx + 2.6, minZ: sz - 1.3, maxZ: sz + 1.3, top: 1.3 });
     lootPoints.push({ x: sx, z: sz + 3.4 });
   }
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xb07a45), stallCounters));
-  const awnings = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), stallAwnings, awningColors);
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), stallCounters));
+  const awnings = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.stripes }), stallAwnings, awningColors);
   awnings.castShadow = true;
   scene.add(awnings);
   const marketSign = new THREE.Mesh(new THREE.BoxGeometry(10, 1.6, 0.3), mat(0xff7b1c));
@@ -511,7 +525,7 @@ export function buildWorld(scene) {
   lootPoints.push({ x: -42, z: 58 }, { x: -42, z: 44 });
 
   // Píer na praia sul (195, 448 -> 486): deck baixo andável com loot.
-  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(8, 0.4, 46), mat(0x9a7348));
+  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(8, 0.4, 46), mat(0xffffff, { map: TEX.wood }));
   pierDeck.position.set(255, 0.2, 612);
   pierDeck.receiveShadow = true;
   pierDeck.castShadow = true;
@@ -522,7 +536,7 @@ export function buildWorld(scene) {
     pierPosts.push({ x: 251.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
     pierPosts.push({ x: 258.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
   }
-  scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 7), mat(0x6b4a2b), pierPosts));
+  scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 7), mat(0xffffff, { map: TEX.wood }), pierPosts));
   lootPoints.push({ x: 255, z: 630 }, { x: 255, z: 618 }, { x: 252, z: 624 });
 
   // Postes de luz ao longo das estradas principais (fora da pista).
@@ -575,7 +589,7 @@ export function buildWorld(scene) {
     bushes.push({ x, y: s * 0.45, z, sx: s, sy: s * 0.75, sz: s });
     bushColors.push([0x2e7d32, 0x43a047, 0x66bb6a, 0x558b2f][Math.floor(rng() * 4)]);
   }
-  scene.add(instanced(new THREE.SphereGeometry(1, 8, 6), mat(0xffffff), bushes, bushColors));
+  scene.add(instanced(new THREE.SphereGeometry(1, 8, 6), mat(0xffffff, { map: TEX.leaf }), bushes, bushColors));
   const flowers = [], flowerColors = [];
   for (let i = 0; i < 560; i++) {
     const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 616;
@@ -599,9 +613,30 @@ export function buildWorld(scene) {
     palmTops.push({ x: x - lean * 6.0, y: 6.5, z, sx: 2.6, sy: 1.1, sz: 2.6 });
     colliders.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45, top: 6.2 });
   }
-  scene.add(instanced(new THREE.CylinderGeometry(0.42, 0.62, 1, 7), mat(0x8a6a42), palmTrunks));
-  scene.add(instanced(new THREE.ConeGeometry(1, 1, 8), mat(0x3f9e4d), palmTops));
+  scene.add(instanced(new THREE.CylinderGeometry(0.42, 0.62, 1, 7), mat(0xffffff, { map: TEX.wood }), palmTrunks));
+  scene.add(instanced(new THREE.ConeGeometry(1, 1, 8), mat(0x3f9e4d, { map: TEX.leaf }), palmTops));
 
 
-  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount };
+  // ---- 2.2: cercas de madeira nos bairros (visual + cobertura baixa) ----
+  const fencePanels = [], fencePosts = [];
+  for (const v of villages) {
+    const fx0 = v.x + (rng() - 0.5) * 40, fz0 = v.z + (rng() - 0.5) * 40;
+    const horizontal = rng() < 0.5;
+    const len = 14 + Math.floor(rng() * 4) * 4;
+    if (Math.hypot(fx0, fz0) > 600 || Math.abs(fx0) < 12 || Math.abs(fz0) < 12) continue;
+    for (let t = -len / 2; t <= len / 2; t += 4) {
+      if (Math.abs(t) < 2.5) continue; // vão de passagem no meio
+      const px = horizontal ? fx0 + t : fx0;
+      const pz = horizontal ? fz0 : fz0 + t;
+      fencePanels.push({ x: px, y: 0.55, z: pz, ry: horizontal ? 0 : Math.PI / 2, sx: 3.9, sy: 1.1, sz: 0.14 });
+      colliders.push(horizontal
+        ? { minX: px - 1.95, maxX: px + 1.95, minZ: pz - 0.12, maxZ: pz + 0.12, top: 1.1 }
+        : { minX: px - 0.12, maxX: px + 0.12, minZ: pz - 1.95, maxZ: pz + 1.95, top: 1.1 });
+      fencePosts.push({ x: px + (horizontal ? 1.95 : 0), y: 0.7, z: pz + (horizontal ? 0 : 1.95), sx: 0.24, sy: 1.4, sz: 0.24 });
+    }
+  }
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), fencePanels));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x8a6a42, { map: TEX.wood }), fencePosts));
+
+  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length };
 }
