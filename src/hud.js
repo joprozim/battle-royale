@@ -14,7 +14,7 @@ export class Hud {
       reloadText: $('reload-text'), toast: $('toast'), centerMsg: $('center-msg'),
       hitmarker: $('hitmarker'), vignette: $('damage-vignette'),
       crosshair: $('crosshair'),
-      minimap: $('minimap'),
+      minimap: $('minimap'), dmgLayer: $('damage-numbers'),
     };
     this.toastTimer = 0;
     this.centerTimer = 0;
@@ -69,6 +69,19 @@ export class Hud {
     this.centerTimer = seconds;
   }
 
+  // Número de dano flutuante perto da mira.
+  damageNumber(amount, headshot = false) {
+    if (!this.els.dmgLayer) return;
+    const div = document.createElement('div');
+    div.className = 'dmg-number' + (headshot ? ' headshot' : '');
+    div.textContent = Math.round(amount);
+    div.style.left = `calc(50% + ${Math.round((Math.random() - 0.5) * 90)}px)`;
+    div.style.top = `calc(46% + ${Math.round((Math.random() - 0.5) * 40)}px)`;
+    this.els.dmgLayer.appendChild(div);
+    setTimeout(() => div.remove(), 750);
+    while (this.els.dmgLayer.children.length > 8) this.els.dmgLayer.firstChild.remove();
+  }
+
   feed(text) {
     const div = document.createElement('div');
     div.textContent = text;
@@ -89,7 +102,7 @@ export class Hud {
     setTimeout(() => { this.els.vignette.style.opacity = '0'; }, 130);
   }
 
-  drawMinimap(player, yaw, zone, shots) {
+  drawMinimap(player, yaw, zone, shots, airdrop = null) {
     const c = this.els.minimap;
     const ctx = c.getContext('2d');
     const S = c.width;
@@ -124,6 +137,15 @@ export class Hud {
       ctx.beginPath();
       ctx.arc(sx, sy, 3, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // Airdrop
+    if (airdrop) {
+      const [ax, ay] = toMap(airdrop.x, airdrop.z);
+      ctx.fillStyle = '#ffd23f';
+      ctx.strokeStyle = '#7a4d00';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(ax - 5, ay - 5, 10, 10);
+      ctx.strokeRect(ax - 5, ay - 5, 10, 10);
     }
     // Jogador (seta na direção da câmera)
     const [px, py] = toMap(player.x, player.z);
