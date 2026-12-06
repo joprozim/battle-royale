@@ -1,6 +1,6 @@
 # 🟧 Ilha Laranja — Battle Royale
 
-Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 1.0:** você cai numa ilha low-poly gigante contra **49 bots (50 jogadores)**, pega armas e placas de espuma, disputa o airdrop, foge da zona que encolhe e tenta ser o último de pé.
+Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 1.1:** você pula de paraquedas de um avião sobre uma ilha low-poly gigante contra **49 bots (50 jogadores)**, pega armas e placas de espuma, disputa o airdrop, foge da zona que encolhe e tenta ser o último de pé.
 
 > Identidade, nome, mapa e visual próprios. Inspirado apenas nas mecânicas genéricas do gênero battle royale.
 
@@ -23,7 +23,7 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 | Mouse | Mirar (clique em JOGAR captura o mouse; Esc libera) |
 | Clique esquerdo | Atirar |
 | Shift | Correr |
-| Espaço | Pular |
+| Espaço | Pular do avião / pular |
 | R | Recarregar |
 | Q ou 1/2 | Trocar de arma |
 | F | Colocar placa de espuma (cobertura) |
@@ -39,7 +39,8 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 
 ## 🏝️ Como funciona a partida
 
-- **50 combatentes** (você + 49 bots com nomes) espalhados numa ilha de 640×640 m com 12 vilarejos, farol, torre de observação, estradas, árvores, caixas e pedras.
+- **Avião e paraquedas:** a partida começa num avião cruzando a ilha em rota aleatória (linha tracejada no minimapa). Pule quando quiser (botão 🪂 / Espaço), controle a queda livre com WASD/joystick e o paraquedas abre sozinho na altura segura. Os bots também saltam espalhados pela rota.
+- **50 combatentes** (você + 49 bots com nomes) numa ilha de 640×640 m com 12 vilarejos, farol, torre de observação, estradas, árvores, caixas e pedras.
 - **Loot** espalhado pelo mapa (pega ao passar perto): armas, munição, cura, placas de espuma e colete.
   - 🟨 amarelo = arma/munição · ⬜ branco = cura · 🟧 laranja = placa · 🟦 azul = colete
 - **6 armas genéricas:** pistola, metralhadora leve, submetralhadora, rifle automático, escopeta e sniper (rara) — 2 espaços, recarga e munição reserva.
@@ -54,11 +55,10 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 - [Three.js](https://threejs.org/) (WebGL) via CDN com import map — sem etapa de build.
 - JavaScript em módulos ES (`src/`): `config`, `world` (mapa), `character`, `input`, `hud`, `audio` (sons sintetizados) e `main` (partida/bots/combate).
 - HUD em HTML/CSS, minimapa em canvas 2D, colisão própria simples (círculo × caixas).
-- Desempenho mobile: pixel ratio limitado, sombras enxutas, objetos instanciados, qualidade adaptativa e bots distantes atualizados em ritmo menor.
+- Desempenho mobile: grade espacial de colisores/loot, personagens e loot distantes fora do desenho, sombra só de perto, HUD/minimapa em ritmo menor, pixel ratio e sombras adaptativos conforme o FPS (contador opcional com `?fps=1` na URL), objetos instanciados e bots distantes atualizados em ritmo menor.
 
 ## 🚧 Próximos passos possíveis
 
-- Salto de paraquedas escolhendo o ponto de pouso
 - Mais armas, granadas e veículos
 - Modelos/animação mais caprichados
 - Multiplayer real (exige servidor; hoje é solo contra bots)
