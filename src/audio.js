@@ -50,5 +50,9 @@ export const sfx = {
   heal: () => tone(520, 0.35, 'sine', 0.09, 780),
   zone: () => tone(440, 0.4, 'sine', 0.10, 330),
   win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.28, 'triangle', 0.14), i * 160)),
+  plane: () => { noise(1.3, 0.09, 420); tone(74, 1.2, 'sawtooth', 0.045, 66); },
+  wind: () => noise(0.85, 0.11, 950),
+  chute: () => { noise(0.35, 0.15, 1500); tone(392, 0.22, 'triangle', 0.09, 587); },
+  land: () => tone(150, 0.16, 'triangle', 0.13, 80),
   lose: () => [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.32, 'triangle', 0.13), i * 200)),
 };
