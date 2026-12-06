@@ -13,6 +13,7 @@ export class Hud {
       weaponName: $('weapon-name'), mag: $('mag'), reserve: $('reserve'),
       reloadText: $('reload-text'), toast: $('toast'), centerMsg: $('center-msg'),
       hitmarker: $('hitmarker'), vignette: $('damage-vignette'),
+      crosshair: $('crosshair'),
       minimap: $('minimap'),
     };
     this.toastTimer = 0;
@@ -40,6 +41,7 @@ export class Hud {
     e.reloadText.classList.toggle('hidden', !state.reloading);
     e.zoneText.textContent = state.zoneText;
     e.zoneBox.classList.toggle('warn', state.zoneWarn);
+    e.crosshair.classList.toggle('firing', !!state.firing);
 
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;

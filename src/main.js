@@ -690,13 +690,45 @@ function updateBot(bot, dt) {
   }
 }
 
+// Assistência de mira suave (só celular, só enquanto atira): puxa a mira
+// devagar para o tronco do bot mais próximo do centro da tela. Não trava,
+// não mira na cabeça e some se o jogador arrastar para longe.
+function applyAimAssist(dt) {
+  const head = { x: player.pos.x, y: player.pos.y + 1.72, z: player.pos.z };
+  let best = null;
+  for (const bot of bots) {
+    if (!bot.alive) continue;
+    const chest = { x: bot.pos.x, y: bot.pos.y + 1.15, z: bot.pos.z };
+    const dx = chest.x - head.x, dy = chest.y - head.y, dz = chest.z - head.z;
+    const horiz = Math.hypot(dx, dz);
+    if (horiz < 3 || horiz > 75) continue;
+    const wantYaw = Math.atan2(-dx, -dz);
+    let yawDiff = wantYaw - camYaw;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    // +0.10 compensa o deslocamento vertical da câmera sobre o ombro.
+    const wantPitch = Math.atan2(-dy, horiz) + 0.10;
+    const pitchDiff = wantPitch - camPitch;
+    const angle = Math.hypot(yawDiff, pitchDiff);
+    if (angle > 0.16 || angle < 0.008) continue;
+    if (!hasLineOfSight(head, chest, allColliders)) continue;
+    if (!best || angle < best.angle) best = { angle, yawDiff, pitchDiff };
+  }
+  if (!best) return;
+  const step = Math.min(best.angle, best.angle * 5 * dt, 1.0 * dt);
+  const k = step / best.angle;
+  camYaw += best.yawDiff * k;
+  camPitch = clamp(camPitch + best.pitchDiff * k, -0.85, 1.05);
+}
+
 // ---------- Jogador e câmera ----------
 function updatePlayer(dt) {
   tickTimers(player, dt);
   const look = input.consumeLook();
-  const sens = input.isTouch ? 0.0038 : 0.0023;
+  const sens = input.isTouch ? 0.0039 : 0.0023;
   camYaw -= look.dx * sens;
-  camPitch = clamp(camPitch + look.dy * sens, -0.55, 1.05);
+  camPitch = clamp(camPitch + look.dy * sens, -0.85, 1.05);
+  if (input.isTouch && input.firing && player.alive) applyAimAssist(dt);
 
   const mv = input.moveVector();
   const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
@@ -812,6 +844,7 @@ function animate() {
         mag: w.mag, reserve: player.reserve[w.id],
         reloading: player.reloadT > 0,
         zoneText: zt.text, zoneWarn: zt.warn,
+        firing: input.firing && player.alive,
       }, dt);
       hud.drawMinimap(player.pos, camYaw, {
         x: zone.x, z: zone.z, r: zone.r,
@@ -844,6 +877,10 @@ window.ILHA = {
   get playerHp() { return player ? player.hp : 0; },
   get player() { return player; },
   get bots() { return bots; },
+  get camYaw() { return camYaw; },
+  get camPitch() { return camPitch; },
+  get firing() { return input.firing; },
+  input,
 };
 
 animate();

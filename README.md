@@ -30,9 +30,11 @@ Protótipo jogável de battle royale 3D em terceira pessoa, feito do zero para r
 | H | Usar cura |
 
 **Celular** (paisagem recomendado; retrato também funciona)
-- Joystick esquerdo: mover (empurrar até a borda corre)
-- Arrastar o lado direito da tela: mirar
-- Botão 🔥: atirar (arrastar nele também mira)
+- Joystick esquerdo: mover (empurrar até a borda corre) — funciona ao mesmo tempo que atira/mira
+- **Botão 🔥 direito: segure para atirar sem parar e arraste o mesmo dedo para mirar atirando** (inclusive arrastando para fora do botão e para cima, para acompanhar o inimigo)
+- Botão 🔥 **lateral esquerdo** (acima do joystick): mesmo comportamento, opcional para jogar com 3 dedos
+- Arrastar a tela com outro dedo também ajusta a mira, sem cancelar o tiro nem o movimento
+- Assistência de mira suave enquanto atira no celular; sensibilidade ajustável no menu inicial
 - Botões ⬆️ pular · ↻ recarregar · ⇄ trocar arma · 🟧 placa de espuma · ✚ curar
 
 ## 🏝️ Como funciona a partida

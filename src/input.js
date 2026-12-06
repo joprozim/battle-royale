@@ -1,5 +1,14 @@
 // Entrada unificada: teclado/mouse no PC e toque no celular.
+//
+// Toque: cada dedo é rastreado pelo seu pointerId num mapa, com um papel
+// (joystick, olhar ou atirar). Os eventos de mover/soltar são ouvidos no
+// window — não no botão — então segurar o botão de atirar e arrastar o dedo
+// para fora dele continua atirando e girando a mira, ao mesmo tempo em que
+// outro dedo usa o joystick e um terceiro ajusta a mira arrastando a tela.
 import { clamp } from './utils.js';
+
+const LOOK_FACTOR = 2.4;  // multiplicador do arrasto de olhar no celular
+const FIRE_FACTOR = 2.3;  // idem arrastando com o dedo no botão de atirar
 
 export class Input {
   constructor(canvas, onAction) {
@@ -10,14 +19,44 @@ export class Input {
     this.lookDY = 0;
     this.firing = false;
     this.fireHeld = false;
+    this.mouseFiring = false;
     this.joyX = 0;   // -1..1 (direita)
     this.joyY = 0;   // -1..1 (frente)
+    this.pointers = new Map(); // pointerId -> { role, lastX, lastY, el }
     this.isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
     if (this.isTouch) document.body.classList.add('touch');
     this.active = false;
+    // Sensibilidade da mira touch (ajustável no menu, salva no aparelho).
+    this.touchSens = 1;
+    try {
+      const saved = parseFloat(localStorage.getItem('ilha-sens'));
+      if (saved >= 0.6 && saved <= 1.6) this.touchSens = saved;
+    } catch { /* sem localStorage: usa o padrão */ }
     this.bindKeyboard();
     this.bindMouse();
     this.bindTouch();
+    this.bindSensSlider();
+  }
+
+  bindSensSlider() {
+    const slider = document.getElementById('sens-range');
+    if (!slider) return;
+    slider.value = String(Math.round(this.touchSens * 100));
+    slider.addEventListener('input', () => {
+      this.touchSens = clamp(parseInt(slider.value, 10) / 100 || 1, 0.6, 1.6);
+      try { localStorage.setItem('ilha-sens', String(this.touchSens)); } catch { /* ignora */ }
+    });
+  }
+
+  syncFiring() {
+    let firing = this.mouseFiring;
+    if (!firing) {
+      for (const p of this.pointers.values()) {
+        if (p.role === 'fire') { firing = true; break; }
+      }
+    }
+    this.firing = firing;
+    this.fireHeld = firing;
   }
 
   bindKeyboard() {
@@ -33,7 +72,14 @@ export class Input {
       if (map[e.code]) this.onAction(map[e.code]);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => { this.keys.clear(); this.firing = false; });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.mouseFiring = false;
+      this.pointers.clear();
+      this.joyX = 0; this.joyY = 0;
+      document.querySelectorAll('.tbtn.pressed').forEach((b) => b.classList.remove('pressed'));
+      this.syncFiring();
+    });
   }
 
   bindMouse() {
@@ -48,10 +94,10 @@ export class Input {
         this.canvas.requestPointerLock?.();
         return;
       }
-      if (e.button === 0) { this.firing = true; this.fireHeld = true; }
+      if (e.button === 0) { this.mouseFiring = true; this.syncFiring(); }
     });
     window.addEventListener('mouseup', (e) => {
-      if (e.button === 0) { this.firing = false; this.fireHeld = false; }
+      if (e.button === 0) { this.mouseFiring = false; this.syncFiring(); }
     });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -59,79 +105,119 @@ export class Input {
   bindTouch() {
     const joy = document.getElementById('joystick');
     const knob = document.getElementById('joystick-knob');
-    let joyId = null, lookId = null, lookLast = null, fireId = null, fireLast = null;
-
     const setKnob = (dx, dy) => {
       knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
     };
+    this.setKnob = setKnob;
 
-    joy.addEventListener('pointerdown', (e) => {
-      joyId = e.pointerId;
-      joy.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    });
-    joy.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== joyId) return;
-      const r = joy.getBoundingClientRect();
-      let dx = e.clientX - (r.left + r.width / 2);
-      let dy = e.clientY - (r.top + r.height / 2);
-      const len = Math.hypot(dx, dy), max = r.width / 2 - 6;
-      if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
-      this.joyX = dx / max;
-      this.joyY = -dy / max;
-      setKnob(dx, dy);
-    });
-    const joyEnd = (e) => {
-      if (e.pointerId !== joyId) return;
-      joyId = null; this.joyX = 0; this.joyY = 0; setKnob(0, 0);
+    const capture = (el, id) => {
+      try { el.setPointerCapture(id); } catch { /* window ouve mesmo sem captura */ }
     };
-    joy.addEventListener('pointerup', joyEnd);
-    joy.addEventListener('pointercancel', joyEnd);
 
-    // Arrastar no canvas (lado direito) gira a câmera.
+    // Joystick (polegar esquerdo).
+    joy.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      e.preventDefault();
+      this.pointers.set(e.pointerId, { role: 'joystick', lastX: e.clientX, lastY: e.clientY, el: joy });
+      capture(joy, e.pointerId);
+      this.updateJoystick(e);
+    });
+
+    // Arrastar na tela (canvas) gira a câmera/mira. Vários dedos podem
+    // olhar ao mesmo tempo; nenhum cancela tiro ou joystick.
     this.canvas.addEventListener('pointerdown', (e) => {
       if (!this.active || e.pointerType === 'mouse') return;
-      lookId = e.pointerId;
-      lookLast = { x: e.clientX, y: e.clientY };
-    });
-    this.canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== lookId || !lookLast) return;
-      this.lookDX += (e.clientX - lookLast.x) * 2.4;
-      this.lookDY += (e.clientY - lookLast.y) * 2.4;
-      lookLast = { x: e.clientX, y: e.clientY };
-    });
-    const lookEnd = (e) => { if (e.pointerId === lookId) { lookId = null; lookLast = null; } };
-    this.canvas.addEventListener('pointerup', lookEnd);
-    this.canvas.addEventListener('pointercancel', lookEnd);
-
-    // Botão de atirar: segurar atira e arrastar mira ao mesmo tempo.
-    const fireBtn = document.getElementById('btn-fire');
-    fireBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      fireId = e.pointerId;
-      fireLast = { x: e.clientX, y: e.clientY };
-      this.firing = true; this.fireHeld = true;
-      fireBtn.setPointerCapture(e.pointerId);
+      this.pointers.set(e.pointerId, { role: 'look', lastX: e.clientX, lastY: e.clientY, el: this.canvas });
+      capture(this.canvas, e.pointerId);
     });
-    fireBtn.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== fireId || !fireLast) return;
-      this.lookDX += (e.clientX - fireLast.x) * 2.0;
-      this.lookDY += (e.clientY - fireLast.y) * 2.0;
-      fireLast = { x: e.clientX, y: e.clientY };
-    });
-    const fireEnd = (e) => {
-      if (e.pointerId !== fireId) return;
-      fireId = null; this.firing = false; this.fireHeld = false;
-    };
-    fireBtn.addEventListener('pointerup', fireEnd);
-    fireBtn.addEventListener('pointercancel', fireEnd);
 
+    // Botões de atirar (direito grande e lateral esquerdo): segurar atira
+    // sem parar e arrastar o mesmo dedo mira, mesmo fora do botão.
+    document.querySelectorAll('.fire-btn').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') return;
+        e.preventDefault();
+        this.pointers.set(e.pointerId, { role: 'fire', lastX: e.clientX, lastY: e.clientY, el: btn });
+        btn.classList.add('pressed');
+        capture(btn, e.pointerId);
+        this.syncFiring();
+      });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
+
+    // Botões de ação (pular, recarregar etc.): disparam ao tocar.
     document.querySelectorAll('.tbtn[data-action]').forEach((btn) => {
       btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') return;
         e.preventDefault();
+        this.pointers.set(e.pointerId, { role: 'action', lastX: e.clientX, lastY: e.clientY, el: btn });
+        btn.classList.add('pressed');
+        capture(btn, e.pointerId);
         if (this.active) this.onAction(btn.dataset.action);
       });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
     });
+
+    // Mover/soltar ouvidos no window: o dedo pode sair do botão, passar
+    // sobre outros elementos ou perder a captura sem perder o controle.
+    window.addEventListener('pointermove', (e) => {
+      const p = this.pointers.get(e.pointerId);
+      if (!p) return;
+      if (e.pointerType !== 'mouse') e.preventDefault();
+      const dx = e.clientX - p.lastX;
+      const dy = e.clientY - p.lastY;
+      p.lastX = e.clientX;
+      p.lastY = e.clientY;
+      if (p.role === 'joystick') {
+        this.updateJoystick(e);
+      } else if (p.role === 'look') {
+        this.lookDX += dx * LOOK_FACTOR * this.touchSens;
+        this.lookDY += dy * LOOK_FACTOR * this.touchSens;
+      } else if (p.role === 'fire') {
+        this.lookDX += dx * FIRE_FACTOR * this.touchSens;
+        this.lookDY += dy * FIRE_FACTOR * this.touchSens;
+      }
+    }, { passive: false });
+
+    const endPointer = (e) => {
+      const p = this.pointers.get(e.pointerId);
+      if (!p) return;
+      this.pointers.delete(e.pointerId);
+      if (p.role === 'joystick') {
+        // Só zera se nenhum outro dedo assumiu o joystick.
+        let still = false;
+        for (const q of this.pointers.values()) if (q.role === 'joystick') still = true;
+        if (!still) { this.joyX = 0; this.joyY = 0; setKnob(0, 0); }
+      }
+      if (p.el && p.el.classList) {
+        let stillOnEl = false;
+        for (const q of this.pointers.values()) if (q.el === p.el) stillOnEl = true;
+        if (!stillOnEl) p.el.classList.remove('pressed');
+      }
+      this.syncFiring();
+    };
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
+
+    // Cinto e suspensório contra o navegador roubar o gesto (rolagem/zoom)
+    // no meio da partida, o que cancelaria os ponteiros.
+    document.addEventListener('touchmove', (e) => {
+      if (this.active) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+  }
+
+  updateJoystick(e) {
+    const joy = document.getElementById('joystick');
+    const r = joy.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy), max = r.width / 2 - 6;
+    if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
+    this.joyX = dx / max;
+    this.joyY = -dy / max;
+    this.setKnob(dx, dy);
   }
 
   // Vetor de movimento desejado: x = lado, y = frente (-1..1)
