@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS } from './config.js?v=2.0.1';
+import { MAP_RADIUS } from './config.js?v=2.1';
 
 const $ = (id) => document.getElementById(id);
 
@@ -9,7 +9,7 @@ export class Hud {
       hud: $('hud'), alive: $('alive'), kills: $('kills'),
       zoneText: $('zone-text'), zoneBox: $('zone-box'), feed: $('feed'),
       hpBar: $('hp-bar'), hpText: $('hp-text'), shieldBar: $('shield-bar'),
-      heals: $('heals'), barriers: $('barriers'),
+      heals: $('heals'), barriers: $('barriers'), bigHeals: $('big-heals'), energy: $('energy'),
       weaponName: $('weapon-name'), mag: $('mag'), reserve: $('reserve'),
       reloadText: $('reload-text'), toast: $('toast'), centerMsg: $('center-msg'),
       hitmarker: $('hitmarker'), vignette: $('damage-vignette'),
@@ -59,6 +59,8 @@ export class Hud {
     e.crosshair.classList.toggle('ads', !!state.ads);
     if (e.scope) e.scope.classList.toggle('hidden', !state.scope);
     if (e.smokes) e.smokes.textContent = state.smokes ?? 0;
+    if (e.bigHeals) e.bigHeals.textContent = state.bigHeals ?? 0;
+    if (e.energy) e.energy.textContent = state.energy ?? 0;
 
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;

@@ -1,22 +1,22 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS } from './config.js?v=2.0.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight } from './utils.js?v=2.0.1';
-import { buildWorld } from './world.js?v=2.0.1';
-import { makeCharacter } from './character.js?v=2.0.1';
-import { createVehicles, syncVehicle } from './vehicles.js?v=2.0.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=2.0.1';
-import { Input } from './input.js?v=2.0.1';
-import { Hud } from './hud.js?v=2.0.1';
-import { unlockAudio, sfx } from './audio.js?v=2.0.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.0.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.0.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS } from './config.js?v=2.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight } from './utils.js?v=2.1';
+import { buildWorld } from './world.js?v=2.1';
+import { makeCharacter } from './character.js?v=2.1';
+import { createVehicles, syncVehicle } from './vehicles.js?v=2.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=2.1';
+import { Input } from './input.js?v=2.1';
+import { Hud } from './hud.js?v=2.1';
+import { unlockAudio, sfx } from './audio.js?v=2.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 // Celular começa com pixel ratio menor (a qualidade adaptativa ajusta depois).
-const maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 1.6);
+const maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 1.6);
 let pixelRatioCap = maxPixelRatio;
 renderer.setPixelRatio(pixelRatioCap);
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -24,7 +24,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1700);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1500);
 const world = buildWorld(scene);
 const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
 saveShop(shopState); // trava a migração 1.4->2.0 (bônus de 60.000 uma vez só)
@@ -90,7 +90,7 @@ let matchTime = 0;
 let endTimer = -1;
 let shotsOnMap = [];
 let airdrops = [];
-let airdropSchedule = [80, 230, 380];
+let airdropSchedule = [90, 260, 430];
 let camYaw = 0, camPitch = 0.32;
 let prevFiring = false;
 let menuAngle = 0;
@@ -109,6 +109,11 @@ window.addEventListener('keydown', (e) => {
 let dropSoundT = 0;
 let matchAwarded = false; // moedas da partida já pagas?
 let adsT = 0;              // 0..1 quanto a mira ADS está aberta
+// 2.1: mira que atira sozinha (pedido do usuário) — ao mirar (ADS) com a
+// mira sobre um inimigo visível, dispara automaticamente. Ligável nos
+// Ajustes, padrão ligado, salvo no aparelho.
+let autoFireAim = true;
+try { autoFireAim = localStorage.getItem('ilha-autofire') !== '0'; } catch { /* padrão ligado */ }
 let smokes = [];           // nuvens de fumaça ativas {mesh,x,z,t}
 
 const input = new Input(canvas, onAction);
@@ -179,9 +184,9 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     velY: 0, yaw: rand(0, Math.PI * 2), hp: PLAYER_HP, shield: 0, alive: true,
     weapons: [{ id: 'pistola', mag: WEAPONS.pistola.pente }],
     current: 0,
-    reserve: { pistola: 48, leve: 60, sub: 72, rifle: 48, escopeta: 18, sniper: 10, pesado: 40, besta: 18, granadas: 8 },
-    heals: 1, barrierCharges: 2, smokes: 1,
-    fireCd: 0, reloadT: 0, healT: 0, kills: 0, damageDealt: 0, updateAcc: 0, recoilT: 0,
+    reserve: { pistola: 96, leve: 120, sub: 144, rifle: 96, escopeta: 36, sniper: 20, pesado: 80, besta: 36, granadas: 16, giratoria: 160, plasma: 48 },
+    heals: 1, bigHeals: 0, energy: 0, speedT: 0, barrierCharges: 2, smokes: 1,
+    fireCd: 0, reloadT: 0, healT: 0, healAmount: 45, kills: 0, damageDealt: 0, updateAcc: 0, recoilT: 0,
     // Salto de paraquedas: 'plane' | 'falling' | 'chute' | 'landed'
     dropState: 'landed', fallVel: 0, dropVX: 0, dropVZ: 0,
     dropTarget: null, jumpAt: 0, chute: null, shadowOn: true,
@@ -254,8 +259,8 @@ function setupDrop() {
   const angle = rand(0, Math.PI * 2);
   const dirX = Math.cos(angle), dirZ = Math.sin(angle);
   const perpX = -dirZ, perpZ = dirX;
-  const offset = rand(-190, 190);
-  const halfRoute = 650;
+  const offset = rand(-250, 250);
+  const halfRoute = 840;
   const startX = -dirX * halfRoute + perpX * offset;
   const startZ = -dirZ * halfRoute + perpZ * offset;
   const group = makePlaneMesh();
@@ -291,10 +296,10 @@ function setupDrop() {
     bot.jumpAt = plane.duration * clamp(f, 0.02, 0.96);
     const jx = startX + dirX * PLANE_SPEED * bot.jumpAt;
     const jz = startZ + dirZ * PLANE_SPEED * bot.jumpAt;
-    let tx = jx + perpX * rand(-175, 175) + dirX * rand(-60, 60);
-    let tz = jz + perpZ * rand(-175, 175) + dirZ * rand(-60, 60);
+    let tx = jx + perpX * rand(-230, 230) + dirX * rand(-75, 75);
+    let tz = jz + perpZ * rand(-230, 230) + dirZ * rand(-75, 75);
     const rr = Math.hypot(tx, tz);
-    if (rr > 472) { tx *= 472 / rr; tz *= 472 / rr; }
+    if (rr > 615) { tx *= 615 / rr; tz *= 615 / rr; }
     bot.dropTarget = { x: tx, z: tz };
     bot.dropState = 'plane';
     bot.pos.set(startX, PLANE_ALT, startZ);
@@ -457,6 +462,9 @@ const LOOT_STYLE = {
   placa:   { color: 0xff7b1c, geo: new THREE.BoxGeometry(1.0, 0.7, 0.18) },
   colete:  { color: 0x3fa7ff, geo: new THREE.BoxGeometry(0.76, 0.88, 0.38) },
   fumaca:  { color: 0xb8c4ce, geo: new THREE.CylinderGeometry(0.3, 0.3, 0.62, 9) },
+  kitmedico: { color: 0xff5c5c, geo: new THREE.BoxGeometry(0.95, 0.62, 0.95) },
+  energetico: { color: 0x00e676, geo: new THREE.CylinderGeometry(0.26, 0.26, 0.78, 9) },
+  municaogrande: { color: 0xff8f00, geo: new THREE.BoxGeometry(0.95, 0.6, 0.95) },
 };
 const lootMats = {};
 for (const [k, v] of Object.entries(LOOT_STYLE)) {
@@ -496,20 +504,23 @@ function spawnLoot() {
   for (const p of points) {
     const roll = Math.random();
     let type = 'municao';
-    if (roll < 0.32) type = 'arma';
-    else if (roll < 0.52) type = 'municao';
-    else if (roll < 0.68) type = 'cura';
-    else if (roll < 0.82) type = 'placa';
-    else if (roll < 0.92) type = 'colete';
-    else type = 'fumaca';
+    if (roll < 0.27) type = 'arma';
+    else if (roll < 0.55) type = 'municao';        // 2.1: MUITO mais munição
+    else if (roll < 0.63) type = 'municaogrande';
+    else if (roll < 0.75) type = 'cura';
+    else if (roll < 0.79) type = 'kitmedico';
+    else if (roll < 0.88) type = 'placa';
+    else if (roll < 0.94) type = 'colete';
+    else if (roll < 0.97) type = 'fumaca';
+    else type = 'energetico';
     const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMats[type]);
-    mesh.position.set(p.x, 0.68, p.z);
+    mesh.position.set(p.x, (p.y || 0) + 0.68, p.z);
     mesh.rotation.y = rand(0, Math.PI);
     dynamicGroup.add(mesh);
     const item = {
       type, mesh, taken: false,
-      weaponId: type === 'arma' ? choice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'pesado', 'besta', 'sniper', 'granadas', 'leve', 'sub']) : null,
-      pos: { x: p.x, z: p.z }, phase: rand(0, Math.PI * 2), inside: !!p.inside,
+      weaponId: type === 'arma' ? choice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'pesado', 'besta', 'sniper', 'granadas', 'giratoria', 'plasma', 'leve', 'sub']) : null,
+      pos: { x: p.x, z: p.z }, baseY: (p.y || 0) + 0.68, phase: rand(0, Math.PI * 2), inside: !!p.inside,
     };
     lootItems.push(item);
     addLootToGrid(item);
@@ -522,7 +533,7 @@ function resetMatch() {
   refreshColliders();
   shotsOnMap = [];
   airdrops = [];
-  airdropSchedule = [80, 230, 380];
+  airdropSchedule = [90, 260, 430];
   smokes = [];
   adsT = 0;
   matchTime = 0;
@@ -547,9 +558,9 @@ function resetMatch() {
   setupDrop(); // todo mundo começa no avião e pula de paraquedas
 
   zone = {
-    x: 0, z: 0, r: 492, phase: 0, mode: 'espera',
+    x: 0, z: 0, r: 640, phase: 0, mode: 'espera',
     timer: ZONE_PHASES[0].espera,
-    fromX: 0, fromZ: 0, fromR: 492, toX: 0, toZ: 0, toR: ZONE_PHASES[0].raio,
+    fromX: 0, fromZ: 0, fromR: 640, toX: 0, toZ: 0, toR: ZONE_PHASES[0].raio,
     dano: ZONE_PHASES[0].dano,
   };
   zoneMesh.visible = true;
@@ -650,6 +661,7 @@ function onAction(action) {
   else if (action === 'barrier') placeBarrier(player, camYaw);
   else if (action === 'heal') startHeal(player);
   else if (action === 'smoke') throwSmoke(player);
+  else if (action === 'energy') useEnergy(player);
 }
 
 function tryJump(c) {
@@ -665,13 +677,27 @@ function swapWeapon(c) {
 }
 
 function startHeal(c) {
-  if (c.heals <= 0 || c.healT > 0 || c.hp >= PLAYER_HP) {
-    if (c.isPlayer && c.heals <= 0) hud.toast('Sem curas! Pegue caixas brancas.');
+  if (c.healT > 0 || c.hp >= PLAYER_HP) return;
+  // Kit médico grande cura tudo (prioriza se estiver bem machucado)
+  if (c.bigHeals > 0 && (c.hp < 55 || c.heals <= 0)) {
+    c.bigHeals--; c.healT = 4.5; c.healAmount = 100;
+    if (c.isPlayer) { sfx.heal(); hud.toast('🩺 Kit médico grande… curando tudo!'); }
+    return;
+  }
+  if (c.heals <= 0) {
+    if (c.isPlayer) hud.toast('Sem curas! Pegue caixas brancas/vermelhas.');
     return;
   }
   c.heals--;
   c.healT = 3;
+  c.healAmount = 45;
   if (c.isPlayer) { sfx.heal(); hud.toast('Curando…'); }
+}
+function useEnergy(c) {
+  if (c.energy <= 0) { if (c.isPlayer) hud.toast('Sem energético! Pegue latinhas verdes.'); return; }
+  c.energy--;
+  c.speedT = 12;
+  if (c.isPlayer) { sfx.pickup(); hud.toast('⚡ Energético! Correndo rápido por 12s'); }
 }
 
 function placeBarrier(c, yaw) {
@@ -951,8 +977,17 @@ function tryPickup(c, item) {
     }
     if (c.isPlayer) hud.toast(`Pegou: ${WEAPONS[id].icone} ${WEAPONS[id].nome}`);
   } else if (item.type === 'municao') {
-    c.reserve[currentWeapon(c).id] += 30;
-    if (c.isPlayer) hud.toast('+30 de munição');
+    c.reserve[currentWeapon(c).id] += 45;
+    if (c.isPlayer) hud.toast('+45 de munição');
+  } else if (item.type === 'municaogrande') {
+    for (const id of Object.keys(c.reserve)) c.reserve[id] += WEAPONS[id].pente;
+    if (c.isPlayer) hud.toast('🧰 Caixa de munição grande! Todas as armas abastecidas');
+  } else if (item.type === 'kitmedico') {
+    c.bigHeals++;
+    if (c.isPlayer) hud.toast('+1 kit médico grande (H cura tudo)');
+  } else if (item.type === 'energetico') {
+    c.energy++;
+    if (c.isPlayer) hud.toast('+1 energético (T para correr rápido)');
   } else if (item.type === 'cura') {
     c.heals++;
     if (c.isPlayer) hud.toast('+1 cura (H para usar)');
@@ -971,15 +1006,22 @@ function tryPickup(c, item) {
   return true;
 }
 
+let lootVisAcc = 1, lootVisible = [];
 function updateLoot(dt) {
-  // Visual: só anima/mostra loot perto do jogador (o resto nem desenha).
-  for (const item of lootItems) {
-    if (item.taken) continue;
-    const near = Math.hypot(player.pos.x - item.pos.x, player.pos.z - item.pos.z) < 165;
-    item.mesh.visible = near;
-    if (!near) continue;
+  // 2.1 otimização: visibilidade do loot recalculada a ~7 Hz pela grade
+  // espacial (só itens a <175 m); animação só nos visíveis.
+  lootVisAcc += dt;
+  if (lootVisAcc >= 0.15) {
+    lootVisAcc = 0;
+    for (const item of lootVisible) item.mesh.visible = false;
+    lootVisible = lootNear(player.pos.x, player.pos.z, 175)
+      .filter((i) => !i.taken && Math.hypot(i.pos.x - player.pos.x, i.pos.z - player.pos.z) < 175);
+    for (const item of lootVisible) item.mesh.visible = true;
+  }
+  for (const item of lootVisible) {
+    if (item.taken) { item.mesh.visible = false; continue; }
     item.phase += dt * 2.4;
-    item.mesh.position.y = 0.68 + Math.sin(item.phase) * 0.14;
+    item.mesh.position.y = (item.baseY || 0.68) + Math.sin(item.phase) * 0.14;
     item.mesh.rotation.y += dt * 1.6;
   }
   // Coleta: cada um só olha o loot das células vizinhas.
@@ -987,7 +1029,7 @@ function updateLoot(dt) {
     if (!c.alive || c.dropState !== 'landed') return;
     for (const item of lootNear(c.pos.x, c.pos.z, 3)) {
       if (item.taken) continue;
-      if (Math.hypot(c.pos.x - item.pos.x, c.pos.z - item.pos.z) < 1.85) {
+      if (Math.hypot(c.pos.x - item.pos.x, c.pos.z - item.pos.z) < 1.85 && Math.abs(c.pos.y - ((item.baseY || 0.68) - 0.68)) < 2.2) {
         if (tryPickup(c, item)) {
           item.taken = true;
           item.mesh.visible = false;
@@ -1049,14 +1091,15 @@ function updateAirdrops(dt) {
       if (Math.hypot(c.pos.x - drop.x, c.pos.z - drop.z) < 2.4) {
         drop.taken = true;
         drop.group.visible = false;
-        const id = choice(['sniper', 'pesado', 'granadas', 'rifle', 'besta']);
+        const id = choice(['sniper', 'pesado', 'granadas', 'rifle', 'besta', 'plasma', 'giratoria']);
         if (!c.weapons.some((w) => w.id === id)) {
           if (c.weapons.length < 2) c.weapons.push({ id, mag: WEAPONS[id].pente });
           else c.weapons[c.current] = { id, mag: WEAPONS[id].pente };
           c.current = c.weapons.findIndex((w) => w.id === id);
         }
         c.reserve[id] += WEAPONS[id].pente * 2;
-        c.heals += 2;
+        c.heals += 2; c.bigHeals += 1; c.energy += 1;
+        for (const wid of Object.keys(c.reserve)) c.reserve[wid] += WEAPONS[wid].pente;
         c.barrierCharges += 3;
         c.shield = 50;
         if (c.isPlayer) {
@@ -1212,7 +1255,7 @@ function tickTimers(c, dt) {
   }
   if (c.healT > 0) {
     c.healT -= dt;
-    if (c.healT <= 0) c.hp = Math.min(PLAYER_HP, c.hp + 45);
+    if (c.healT <= 0) c.hp = Math.min(PLAYER_HP, c.hp + (c.healAmount || 45));
   }
 }
 
@@ -1249,7 +1292,7 @@ function botThink(bot) {
   } else if (!bot.target || Math.hypot(bot.pos.x - bot.target.x, bot.pos.z - bot.target.z) < 4 || Math.random() < 0.25) {
     // Vai atrás de loot próximo ou patrulha dentro da zona
     const lootAround = lootNear(bot.pos.x, bot.pos.z, 70)
-      .filter((i) => !i.taken && Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) < 70);
+      .filter((i) => !i.taken && (i.baseY || 0.68) < 1.5 && Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) < 70);
     if (lootAround.length && Math.random() < 0.75) {
       const item = choice(lootAround);
       if (item.inside && world.houseDoors.length) {
@@ -1481,6 +1524,34 @@ function updateDriving(mv, dt) {
   void oldX; void oldZ;
 }
 
+// Há um inimigo visível bem no centro da mira? (auto-fire da 2.1)
+function enemyUnderCrosshair() {
+  const def = weaponDef(player);
+  const origin = camera.position;
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const rayEnd = origin.clone().addScaledVector(dir, def.alcance);
+  let wallT = def.alcance;
+  for (const c of collidersAlongSegment(origin, rayEnd)) {
+    const t = rayVsAABB(origin, dir, c, wallT);
+    if (t < wallT) wallT = t;
+  }
+  for (const bot of bots) {
+    if (!bot.alive || bot.dropState !== 'landed') continue;
+    const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.25, bot.pos.z);
+    const head = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.69, bot.pos.z);
+    const a = distPointSegment(feet, origin, rayEnd);
+    const distHead = distPointSegment(head, origin, rayEnd).dist;
+    const tDist = a.t * def.alcance;
+    if ((a.dist < 0.55 || distHead < 0.38) && tDist > 0.5 && tDist < wallT) {
+      const chest = { x: bot.pos.x, y: bot.pos.y + 1.14, z: bot.pos.z };
+      const eye = { x: player.pos.x, y: player.pos.y + 1.55, z: player.pos.z };
+      if (!smokeBlocks(eye, chest)) return true;
+    }
+  }
+  return false;
+}
+
 function updatePlayer(dt) {
   tickTimers(player, dt);
   const look = input.consumeLook();
@@ -1490,19 +1561,25 @@ function updatePlayer(dt) {
   const sens = (input.isTouch ? 0.0039 : 0.0023) * (1 - 0.45 * adsT);
   camYaw -= look.dx * sens;
   camPitch = clamp(camPitch + look.dy * sens, -0.85, 1.05);
-  if (input.isTouch && input.firing && player.alive) applyAimAssist(dt);
+  if (input.isTouch && (input.firing || (autoFireAim && adsT > 0.55)) && player.alive) applyAimAssist(dt);
 
   const mv = input.moveVector();
   const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
   // Frente da câmera no plano: (-sin, -cos); direita: (cos, -sin)
   const dirX = -sin * mv.y + cos * mv.x;
   const dirZ = -cos * mv.y - sin * mv.x;
+  if (player.speedT > 0) player.speedT -= dt;
   let speed = input.running && mv.y > 0.3 && adsT < 0.3 ? 7.0 : 4.9;
+  if (player.speedT > 0) speed *= 1.35;
   speed *= 1 - 0.38 * adsT; // mirando anda mais devagar
   if (player.healT > 0) speed *= 0.4;
   speed *= Math.max(mv.magnitude, mv.magnitude > 0 ? 0.45 : 0);
 
-  const firingNow = input.firing && player.alive;
+  let firingNow = input.firing && player.alive;
+  if (!firingNow && autoFireAim && adsT > 0.55 && !drivingCar && player.alive
+      && player.dropState === 'landed' && enemyUnderCrosshair()) {
+    firingNow = true; // 🎯 mirando no inimigo = atira sozinho
+  }
   if (drivingCar) {
     updateDriving(mv, dt);
     prevFiring = false;
@@ -1689,7 +1766,7 @@ function animate() {
         zoneText: zt.text, zoneWarn: zt.warn,
         firing: input.firing && player.alive && player.dropState === 'landed',
         ads: adsT > 0.4, scope: adsT > 0.75 && currentWeapon(player).id === 'sniper',
-        smokes: player.smokes,
+        smokes: player.smokes, bigHeals: player.bigHeals, energy: player.energy,
       }, hudAcc);
       hudAcc = 0;
       // Botão de veículo: aparece perto de um buggy ou enquanto dirige
@@ -1863,6 +1940,16 @@ btnDrop.addEventListener('pointerdown', (e) => {
   if (gameState === 'playing' && player && player.alive) jumpFromPlane(player);
 });
 
+// Ajuste: mira que atira sozinha (2.1)
+const autofireToggle = document.getElementById('autofire-toggle');
+if (autofireToggle) {
+  autofireToggle.checked = autoFireAim;
+  autofireToggle.addEventListener('change', () => {
+    autoFireAim = autofireToggle.checked;
+    try { localStorage.setItem('ilha-autofire', autoFireAim ? '1' : '0'); } catch { /* ignora */ }
+  });
+}
+
 // Gancho de teste (não afeta a jogabilidade)
 window.ILHA = {
   start: startMatch,
@@ -1878,6 +1965,8 @@ window.ILHA = {
   get pass() { return passState; },
   get vehicles() { return vehicles; },
   get ads() { return adsT; },
+  get autoFireAim() { return autoFireAim; },
+  enemyUnderCrosshair,
   get world() { return world; },
   get weapons() { return WEAPONS; },
   get airdrops() { return airdrops; },

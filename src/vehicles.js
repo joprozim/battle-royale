@@ -13,7 +13,7 @@ export const VEHICLE_TYPES = {
   picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 11.5, camH: 2.6, enterR: 5.0, exitOff: 3.1, radius: 2.1, halfW: 1.45, halfL: 2.95, top: 2.05, engine: 0.8 },
 };
 
-// Pontos nas estradas do mapa 1080x1080: {x, z, yaw, tipo}
+// Pontos nas estradas do mapa 1400x1400: {x, z, yaw, tipo}
 export const VEHICLE_SPOTS = [
   { x: 30, z: 4, yaw: -Math.PI / 2, tipo: 'buggy' },
   { x: -70, z: -4, yaw: Math.PI / 2, tipo: 'moto' },
@@ -37,6 +37,12 @@ export const VEHICLE_SPOTS = [
   { x: -250, z: -250, yaw: Math.PI / 2, tipo: 'picape' },
   { x: 420, z: 4, yaw: Math.PI / 2, tipo: 'picape' },
   { x: -430, z: -4, yaw: -Math.PI / 2, tipo: 'moto' },
+  { x: 560, z: 4, yaw: Math.PI / 2, tipo: 'buggy' },
+  { x: -560, z: -4, yaw: -Math.PI / 2, tipo: 'picape' },
+  { x: 4, z: 560, yaw: 0, tipo: 'moto' },
+  { x: -4, z: -560, yaw: Math.PI, tipo: 'buggy' },
+  { x: 322, z: 180, yaw: 0, tipo: 'moto' },
+  { x: -366, z: -180, yaw: Math.PI, tipo: 'picape' },
 ];
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });

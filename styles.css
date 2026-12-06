@@ -197,6 +197,7 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
 #btn-aim { right:calc(140px + env(safe-area-inset-right)); bottom:calc(150px + env(safe-area-inset-bottom)); width:66px; height:66px; font-size:28px; background:rgba(20,90,140,.55); }
 #btn-aim.pressed { background:rgba(33,230,255,.75); border-color:#fff; }
 #btn-smoke { right:calc(222px + env(safe-area-inset-right)); bottom:calc(108px + env(safe-area-inset-bottom)); }
+#btn-energy { right:calc(222px + env(safe-area-inset-right)); bottom:calc(168px + env(safe-area-inset-bottom)); }
 #profile-title { font-size:12px; font-weight:800; color:#ffd23f; }
 .pass-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:15px; }
 #pass-level { color:#ffd23f; font-size:19px; }

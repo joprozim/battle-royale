@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=2.0.1">
+<link rel="stylesheet" href="styles.css?v=2.1">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -31,7 +31,7 @@
   <div id="bottom-left">
     <div id="shield-wrap"><div id="shield-bar"></div></div>
     <div id="hp-wrap"><div id="hp-bar"></div><span id="hp-text">100</span></div>
-    <div id="items-line">🧰 Curas: <b id="heals">1</b> &nbsp; 🟧 Placas: <b id="barriers">2</b> &nbsp; 💨 Fumaça: <b id="smokes">1</b></div>
+    <div id="items-line">🧰 Curas: <b id="heals">1</b> &nbsp; 🩺 Kit: <b id="big-heals">0</b> &nbsp; 🟧 Placas: <b id="barriers">2</b> &nbsp; 💨 Fumaça: <b id="smokes">1</b> &nbsp; ⚡ Energético: <b id="energy">0</b></div>
   </div>
 
   <div id="bottom-right">
@@ -59,6 +59,7 @@
     <button id="btn-heal" class="tbtn small" data-action="heal" aria-label="Curar">✚</button>
     <button id="btn-aim" class="tbtn" aria-label="Mirar (segure)">🎯</button>
     <button id="btn-smoke" class="tbtn small" data-action="smoke" aria-label="Granada de fumaça">💨</button>
+    <button id="btn-energy" class="tbtn small" data-action="energy" aria-label="Energético (correr rápido)">⚡</button>
   </div>
 </div>
 
@@ -110,8 +111,8 @@
       <h2>🎮 Como jogar</h2>
       <p>Pule de paraquedas do avião, pegue armas e placas de espuma, fuja da zona que encolhe e seja o último dos <b>100 jogadores</b> de pé! A maioria das casas dá pra <b>entrar</b> — tem loot lá dentro!</p>
       <div class="controls-help">
-        <div><b>PC:</b> WASD mover · mouse mirar · <b>segure o clique para atirar</b> · <b>botão direito = mira com zoom</b> (luneta na sniper!) · Shift correr · Espaço pular · E veículo · R recarregar · Q trocar arma · F placa · H curar · G fumaça</div>
-        <div><b>Celular:</b> joystick para mover · <b>segure 🔥 e arraste para mirar atirando</b> · <b>segure 🎯 para mira com zoom</b> · 🟧 placa · ✚ curar · 💨 fumaça · 🚗 dirigir</div>
+        <div><b>PC:</b> WASD mover · mouse mirar · <b>segure o clique para atirar</b> · <b>botão direito = mira com zoom</b> (luneta na sniper!) e <b>mirando no inimigo ela atira sozinha</b> 🎯 · Shift correr · Espaço pular · E veículo · R recarregar · Q trocar arma · F placa · H curar · G fumaça · T energético</div>
+        <div><b>Celular:</b> joystick para mover · <b>segure 🔥 e arraste para mirar atirando</b> · <b>segure 🎯 para mira com zoom — mirando no inimigo, atira sozinho!</b> · 🟧 placa · ✚ curar · 💨 fumaça · ⚡ energético · 🚗 dirigir</div>
         <div class="legend">Loot: <span class="dot" style="background:#ffd23f"></span>arma/munição
           <span class="dot" style="background:#ffffff"></span>cura
           <span class="dot" style="background:#ff7b1c"></span>placa
@@ -125,12 +126,13 @@
     </section>
     <section id="panel-island" class="panel-section hidden">
       <h2>🏝️ A ilha</h2>
-      <p>Mapa <b>MUITO maior: 1080×1080 m</b> para <b>100 jogadores</b>! 18 bairros, casas que dá pra <b>entrar</b> (loot e móveis dentro), Praça da Fonte, Mercado Laranja, píer, farol e torre.</p>
-      <p><b>9 armas automáticas com mira de zoom</b>, granada de fumaça, <b>airdrop 3x</b> por partida e zona encolhendo em fases. Último vivo vence! 🏆</p>
+      <p>Mapa <b>Ainda maior: 1400×1400 m</b> para <b>100 jogadores</b>! 24 bairros, <b>prédios de 2 andares</b> e casas que dá pra <b>entrar</b> (loot nos dois andares!), Praça da Fonte, Mercado Laranja, píer, farol e torre.</p>
+      <p><b>11 armas automáticas com mira de zoom</b> (novas: Giratória 🌀 e Rifle de Plasma ⚡), <b>mira que atira sozinha</b>, kit médico, energético, muita munição, granada de fumaça, <b>airdrop 3x</b> e zona em fases. Último vivo vence! 🏆</p>
     </section>
     <section id="panel-settings" class="panel-section hidden">
       <h2>⚙️ Ajustes</h2>
       <div class="sens-row"><label for="sens-range">Sensibilidade da mira (celular)</label><input id="sens-range" type="range" min="60" max="160" step="5" value="100"></div>
+      <div class="sens-row"><label for="autofire-toggle">🎯 Mira que atira sozinha (mirar no inimigo dispara)</label><input id="autofire-toggle" type="checkbox" checked></div>
       <p class="panel-tip">Vire o celular de lado para jogar melhor. Se o FPS cair, a qualidade se ajusta sozinha.</p>
     </section>
   </div>
@@ -142,7 +144,7 @@
     </div>
     <button id="btn-play">▶ JOGAR</button>
   </div>
-  <div id="lobby-version">Versão 2.0.1 · 100 players, mapa gigante, casas enteráveis, mira, veículos novos e passe de batalha</div>
+  <div id="lobby-version">Versão 2.1 · mapa 1400, prédios, texturas novas, armas novas e mira que atira sozinha</div>
 </div>
 
 <div id="end-screen" class="hidden">
@@ -158,6 +160,6 @@
 
 <div id="loading" class="hidden">Carregando a ilha…</div>
 
-<script type="module" src="src/main.js?v=2.0.1"></script>
+<script type="module" src="src/main.js?v=2.1"></script>
 </body>
 </html>

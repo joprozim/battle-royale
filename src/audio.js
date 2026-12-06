@@ -75,6 +75,8 @@ function shotFor(id) {
     case 'escopeta': noise(0.22, 0.24, 900); tone(70, 0.18, 'triangle', 0.16, 45); break;
     case 'sniper': noise(0.28, 0.22, 3600); tone(1400, 0.16, 'sine', 0.05, 500); break;
     case 'besta': tone(620, 0.12, 'triangle', 0.1, 180); noise(0.05, 0.04, 2600); break;
+    case 'giratoria': noise(0.04, 0.10, 1900); break;
+    case 'plasma': tone(1500, 0.14, 'sawtooth', 0.07, 320); noise(0.06, 0.05, 4200); break;
     case 'granadas': tone(160, 0.18, 'triangle', 0.18, 60); noise(0.12, 0.14, 700); break;
     default: noise(0.09, 0.16, 2600); // pistola
   }

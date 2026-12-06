@@ -21,6 +21,7 @@ export const distXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // Empurra um círculo (x,z,raio) para fora das caixas mais altas que os pés.
 export function resolveCollisions(pos, radius, feetY, colliders) {
   for (const c of colliders) {
+    if (c.floor) continue; // laje de prédio: só sustenta, não empurra
     if (feetY > c.top - 0.35) continue; // está em cima / pulando por cima
     if (c.bottom && feetY + 1.7 < c.bottom) continue; // lintel/janela acima da cabeça
     const nx = clamp(pos.x, c.minX, c.maxX);

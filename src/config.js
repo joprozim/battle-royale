@@ -1,8 +1,8 @@
 // Balanceamento central do Ilha Laranja — versão 2.0 (melhoria gigante:
 // 100 players, mapa muito maior, casas enteráveis, mira ADS, novos
 // veículos e passe de batalha de 100 níveis).
-export const MAP_SIZE = 1080;         // ilha jogável de 1080 x 1080 m
-export const MAP_RADIUS = 505;        // limite de movimento a partir do centro
+export const MAP_SIZE = 1400;         // ilha jogável de 1400 x 1400 m (2.1)
+export const MAP_RADIUS = 655;        // limite de movimento a partir do centro
 export const BOT_COUNT = 99;          // 99 bots + você = 100 jogadores
 export const PLAYER_HP = 100;
 
@@ -21,17 +21,20 @@ export const WEAPONS = {
   pesado:   { nome: 'Fuzil Pesado',      icone: '🦏', dano: 21, cadencia: 0.24, pente: 20, recarga: 2.0, dispersao: 0.014, alcance: 165, automatica: true, nivel: 3, cor: 0xff9a3d, mira: 2.1 },
   besta:    { nome: 'Besta Silenciosa',  icone: '🏹', dano: 42, cadencia: 0.85, pente: 6,  recarga: 1.9, dispersao: 0.003, alcance: 135, automatica: true, nivel: 3, cor: 0xd8f7c3, silenciosa: true, mira: 2.4 },
   granadas: { nome: 'Lança-Granadas',    icone: '🧨', dano: 34, cadencia: 1.15, pente: 4,  recarga: 2.8, dispersao: 0.020, alcance: 95,  automatica: true, nivel: 4, cor: 0xff6b4a, explosivo: { raio: 5.5 }, mira: 1.5 },
+  // Novas armas da 2.1
+  giratoria:{ nome: 'Giratória',         icone: '🌀', dano: 5,  cadencia: 0.05, pente: 80, recarga: 3.2, dispersao: 0.045, alcance: 80,  automatica: true, nivel: 3, cor: 0xff8a5c, mira: 1.45 },
+  plasma:   { nome: 'Rifle de Plasma',   icone: '⚡', dano: 26, cadencia: 0.32, pente: 16, recarga: 2.1, dispersao: 0.006, alcance: 175, automatica: true, nivel: 4, cor: 0x21e6ff, mira: 2.3 },
 };
 
 // Zona: espera -> encolhe até o raio, com dano por segundo fora dela.
 // Tempos maiores porque o mapa 1.0 é bem maior.
 export const ZONE_PHASES = [
-  { espera: 60, encolhe: 40, raio: 330, dano: 2 },
-  { espera: 45, encolhe: 34, raio: 205, dano: 4 },
-  { espera: 38, encolhe: 28, raio: 118, dano: 7 },
-  { espera: 32, encolhe: 24, raio: 58,  dano: 11 },
-  { espera: 28, encolhe: 20, raio: 26,  dano: 14 },
-  { espera: 9999, encolhe: 1, raio: 26, dano: 17 },
+  { espera: 70, encolhe: 48, raio: 430, dano: 2 },
+  { espera: 52, encolhe: 40, raio: 268, dano: 4 },
+  { espera: 42, encolhe: 32, raio: 152, dano: 7 },
+  { espera: 34, encolhe: 26, raio: 74,  dano: 11 },
+  { espera: 28, encolhe: 20, raio: 32,  dano: 14 },
+  { espera: 9999, encolhe: 1, raio: 32, dano: 17 },
 ];
 
 export const BOT_NAMES = [

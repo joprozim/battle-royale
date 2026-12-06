@@ -1,9 +1,59 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=2.0.1';
-import { MAP_SIZE } from './config.js?v=2.0.1';
+import { seededRng } from './utils.js?v=2.1';
+import { MAP_SIZE } from './config.js?v=2.1';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
+
+// 2.1: texturas procedurais desenhadas em canvas (nenhuma imagem externa).
+// Pequenas (128px) e repetidas: visual novo sem custo de download/FPS.
+function makeTexture(draw, repeat = 1) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  draw(cv.getContext('2d'), 128);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 2;
+  return tex;
+}
+const speckle = (ctx, size, colors, n, rMin, rMax, seed = 7) => {
+  let s = seed;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = colors[Math.floor(rnd() * colors.length)];
+    const r = rMin + rnd() * (rMax - rMin);
+    ctx.beginPath(); ctx.arc(rnd() * size, rnd() * size, r, 0, Math.PI * 2); ctx.fill();
+  }
+};
+const TEX = {
+  grass: makeTexture((c, z) => { c.fillStyle = '#67b34d'; c.fillRect(0, 0, z, z); speckle(c, z, ['#5aa544', '#74c25a', '#4f9a3d', '#82cc68'], 900, 1, 3); }, 90),
+  sand: makeTexture((c, z) => { c.fillStyle = '#e8d29a'; c.fillRect(0, 0, z, z); speckle(c, z, ['#dcc184', '#f2e2b2', '#cdb276'], 700, 0.7, 2); }, 40),
+  road: makeTexture((c, z) => { c.fillStyle = '#b99a68'; c.fillRect(0, 0, z, z); speckle(c, z, ['#a8895a', '#c8ab7a', '#977a4e', '#8a6f45'], 650, 1, 3.4); }, 26),
+  wall: makeTexture((c, z) => {
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, z, z);
+    c.strokeStyle = 'rgba(120,90,60,.35)'; c.lineWidth = 2;
+    for (let y = 0; y <= z; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(z, y); c.stroke(); }
+    for (let row = 0; row < 8; row++) for (let x = (row % 2) * 16; x <= z; x += 32) {
+      c.beginPath(); c.moveTo(x, row * 16); c.lineTo(x, row * 16 + 16); c.stroke();
+    }
+    speckle(c, z, ['rgba(0,0,0,.05)', 'rgba(255,255,255,.12)'], 160, 1, 2.6);
+  }),
+  roof: makeTexture((c, z) => {
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, z, z);
+    for (let y = 0; y < z; y += 14) {
+      c.fillStyle = 'rgba(0,0,0,.20)'; c.fillRect(0, y + 10, z, 4);
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(0, y, z, 3);
+    }
+  }),
+  wood: makeTexture((c, z) => {
+    c.fillStyle = '#cbb590'; c.fillRect(0, 0, z, z);
+    for (let x = 0; x < z; x += 18) { c.fillStyle = 'rgba(110,75,40,.45)'; c.fillRect(x, 0, 2, z); }
+    speckle(c, z, ['rgba(110,75,40,.16)'], 120, 1, 2.4);
+  }),
+  concrete: makeTexture((c, z) => { c.fillStyle = '#b9bec4'; c.fillRect(0, 0, z, z); speckle(c, z, ['#a7adb5', '#c9ced4', '#969da6'], 500, 0.8, 2.6); }),
+};
 
 function instanced(geo, material, transforms, colors = null) {
   const mesh = new THREE.InstancedMesh(geo, material, transforms.length);
@@ -36,31 +86,31 @@ export function buildWorld(scene) {
 
   // Céu, névoa e luzes
   scene.background = new THREE.Color(0x8fd3f4);
-  scene.fog = new THREE.Fog(0x8fd3f4, 260, 980);
+  scene.fog = new THREE.Fog(0x8fd3f4, 330, 1280);
   scene.add(new THREE.HemisphereLight(0xd8f2ff, 0x5d8a4a, 0.95));
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.65);
   sun.position.set(120, 180, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
-  sun.shadow.camera.top = 95; sun.shadow.camera.bottom = -95;
+  sun.shadow.camera.left = -82; sun.shadow.camera.right = 82;
+  sun.shadow.camera.top = 82; sun.shadow.camera.bottom = -82;
   sun.shadow.camera.far = 620;
   sun.shadow.bias = -0.0008;
   scene.add(sun);
   scene.add(sun.target);
 
   // Água, areia e grama
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(3800, 3800), mat(0x1b7fb8));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(4600, 4600), mat(0x1b7fb8));
   water.rotation.x = -Math.PI / 2;
   water.position.y = -1.4;
   scene.add(water);
 
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(530, 544, 2.4, 56), mat(0xe8d29a));
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(688, 704, 2.4, 64), mat(0xffffff, { map: TEX.sand }));
   sand.position.y = -1.2;
   sand.receiveShadow = true;
   scene.add(sand);
 
-  const grass = new THREE.Mesh(new THREE.CircleGeometry(514, 60), mat(0x67b34d));
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(668, 64), mat(0xffffff, { map: TEX.grass }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = 0.02;
   grass.receiveShadow = true;
@@ -68,8 +118,8 @@ export function buildWorld(scene) {
 
   // Manchas de grama de outro tom (instanciadas, sem colisão)
   const patches = [];
-  for (let i = 0; i < 420; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 494;
+  for (let i = 0; i < 560; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 642;
     patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 5 + rng() * 13 });
   }
   const patchMesh = instanced(new THREE.CircleGeometry(1, 10), mat(0x5aa544), patches);
@@ -77,8 +127,8 @@ export function buildWorld(scene) {
   scene.add(patchMesh);
 
   // Estradas de terra cruzando a ilha
-  const roadMat = mat(0xb99a68);
-  for (const [w, d, x, z] of [[970, 11, 0, 0], [11, 970, 0, 0], [740, 9, -80, 232], [9, 740, 248, -66], [650, 9, 66, -282], [9, 650, -282, 50], [560, 8, -250, -250], [8, 560, 300, 240]]) {
+  const roadMat = mat(0xffffff, { map: TEX.road });
+  for (const [w, d, x, z] of [[1260, 11, 0, 0], [11, 1260, 0, 0], [960, 9, -104, 302], [9, 960, 322, -86], [850, 9, 86, -366], [9, 850, -366, 65], [730, 8, -325, -325], [8, 730, 390, 312], [700, 8, -430, 430], [8, 700, 470, -300]]) {
     const road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), roadMat);
     road.position.set(x, 0.035, z);
     road.receiveShadow = true;
@@ -87,7 +137,7 @@ export function buildWorld(scene) {
 
   // Faixas centrais das estradas principais (instanciadas, sem colisão)
   const dashes = [];
-  for (let t = -462; t <= 462; t += 9) {
+  for (let t = -600; t <= 600; t += 9) {
     if (Math.abs(t) > 7) {
       dashes.push({ x: t, y: 0.085, z: 0, sx: 3.4, sy: 0.03, sz: 0.45 });
       dashes.push({ x: 0, y: 0.085, z: t, sx: 0.45, sy: 0.03, sz: 3.4 });
@@ -99,8 +149,8 @@ export function buildWorld(scene) {
 
   // Nuvens baixas instanciadas (deriva leve no loop principal)
   const cloudTransforms = [];
-  for (let i = 0; i < 58; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 560;
+  for (let i = 0; i < 72; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 730;
     const s = 11 + rng() * 20;
     cloudTransforms.push({ x: Math.cos(a) * r, y: 82 + rng() * 55, z: Math.sin(a) * r, sx: s, sy: s * 0.24, sz: s * 0.55, ry: rng() * Math.PI });
   }
@@ -112,14 +162,19 @@ export function buildWorld(scene) {
 
   // ---- Vilarejos: casas instanciadas (corpo + telhado) ----
   // Pontos de interesse da 1.0: vilarejos espalhados pela ilha maior.
+  // 2.1: mapa 1400x1400 — bairros antigos afastados (x1.3), mais casas por
+  // bairro e 6 bairros novos perto das bordas (24 no total).
   const villages = [
-    { x: -245, z: -195, n: 11 }, { x: 230, z: -245, n: 10 }, { x: -195, z: 245, n: 10 },
-    { x: 270, z: 205, n: 9 }, { x: 0, z: -24, n: 9 }, { x: -365, z: 24, n: 7 },
-    { x: 365, z: -16, n: 7 }, { x: -65, z: -365, n: 8 }, { x: 90, z: 375, n: 8 },
-    { x: -350, z: -315, n: 7 }, { x: 350, z: 325, n: 7 }, { x: 310, z: -350, n: 6 },
-    { x: -390, z: 180, n: 6 }, { x: 395, z: 150, n: 6 }, { x: -180, z: -390, n: 6 },
-    { x: 190, z: 400, n: 6 }, { x: -400, z: -60, n: 6 }, { x: 410, z: -120, n: 5 },
-  ];
+    { x: -245, z: -195, n: 13 }, { x: 230, z: -245, n: 12 }, { x: -195, z: 245, n: 12 },
+    { x: 270, z: 205, n: 11 }, { x: 0, z: -24, n: 11 }, { x: -365, z: 24, n: 9 },
+    { x: 365, z: -16, n: 9 }, { x: -65, z: -365, n: 10 }, { x: 90, z: 375, n: 10 },
+    { x: -350, z: -315, n: 9 }, { x: 350, z: 325, n: 9 }, { x: 310, z: -350, n: 8 },
+    { x: -390, z: 180, n: 8 }, { x: 395, z: 150, n: 8 }, { x: -180, z: -390, n: 8 },
+    { x: 190, z: 400, n: 8 }, { x: -400, z: -60, n: 8 }, { x: 410, z: -120, n: 7 },
+  ].map((v) => ({ x: Math.round(v.x * 1.3), z: Math.round(v.z * 1.3), n: v.n })).concat([
+    { x: -520, z: -430, n: 7 }, { x: 530, z: -420, n: 7 }, { x: -500, z: 460, n: 7 },
+    { x: 510, z: 450, n: 7 }, { x: -90, z: -560, n: 7 }, { x: 150, z: 565, n: 7 },
+  ]);
   // 2.0: casas ENTERÁVEIS — paredes com vão de porta (lado +X), janelas
   // nas laterais, piso, móveis e loot dentro. Colisor por parede.
   const houseWalls = [], wallColors = [], houseRoofs = [], roofColors = [];
@@ -156,9 +211,9 @@ export function buildWorld(scene) {
     for (let i = 0; i < v.n; i++) {
       let x = 0, z = 0, ok = false;
       for (let tries = 0; tries < 30 && !ok; tries++) {
-        x = v.x + (rng() - 0.5) * 105;
-        z = v.z + (rng() - 0.5) * 105;
-        ok = Math.hypot(x, z) < 466 && !tooClose(x, z, 22) && Math.abs(x) > 14 && Math.abs(z) > 14
+        x = v.x + (rng() - 0.5) * 122;
+        z = v.z + (rng() - 0.5) * 122;
+        ok = Math.hypot(x, z) < 612 && !tooClose(x, z, 22) && Math.abs(x) > 14 && Math.abs(z) > 14
           && Math.hypot(x - 36, z - 36) > 30 && Math.hypot(x + 42, z - 58) > 30;
       }
       if (!ok) continue;
@@ -210,16 +265,89 @@ export function buildWorld(scene) {
       lootPoints.push({ x: x + w / 2 + 2.4, z });
     }
   });
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), houseWalls, wallColors));
-  scene.add(instanced(new THREE.ConeGeometry(1, 1, 4), mat(0xffffff), houseRoofs, roofColors));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wall }), houseWalls, wallColors));
+  scene.add(instanced(new THREE.ConeGeometry(1, 1, 4), mat(0xffffff, { map: TEX.roof }), houseRoofs, roofColors));
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x9a8f7d), houseFoundations));
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xcbb590), houseFloors));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), houseFloors));
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x6b4423), openDoors));
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), furniture, furnitureColors));
   const glassMesh = instanced(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45 }), houseGlass);
   glassMesh.castShadow = false;
   scene.add(glassMesh);
+
+  // ---- 2.1: PRÉDIOS de 2 andares enteráveis (escada interna) ----
+  const buildingSpots = [
+    [-120, -150], [150, -190], [-210, 90], [240, 120], [-60, 300], [90, -330],
+    [-380, -260], [400, -300], [-420, 300], [430, 330], [0, 470], [-300, -470],
+    [330, 470], [520, 60], [-540, -80], [60, -520],
+  ];
+  const bWalls = [], bColors = [], bSlabs = [], bGlass = [], bStairs = [];
+  let buildingCount = 0;
+  const buildingPalette = [0xd8dde2, 0xc9d6e2, 0xe2d4c2, 0xd2e0d4, 0xe6cfc9, 0xcfd8dc];
+  for (const [bx, bz] of buildingSpots) {
+    if (tooClose(bx, bz, 26) || Math.hypot(bx, bz) > 620) continue;
+    placed.push({ x: bx, z: bz });
+    buildingCount++;
+    const w = 15 + rng() * 4, d = 14 + rng() * 4, fh = 3.5;
+    const color = buildingPalette[Math.floor(rng() * buildingPalette.length)];
+    const bwall = (x, y, z, sx, sy, sz, bottom = 0) => {
+      bWalls.push({ x, y, z, sx, sy, sz }); bColors.push(color);
+      colliders.push({ minX: x - sx / 2, maxX: x + sx / 2, minZ: z - sz / 2, maxZ: z + sz / 2, top: y + sy / 2, bottom });
+    };
+    for (let floor = 0; floor < 2; floor++) {
+      const y0 = floor * fh;
+      bwall(bx - w / 2 + WT / 2, y0 + fh / 2, bz, WT, fh, d, y0);
+      if (floor === 0) {
+        const seg = (d - 2.0) / 2;
+        bwall(bx + w / 2 - WT / 2, fh / 2, bz - 1.0 - seg / 2, WT, fh, seg);
+        bwall(bx + w / 2 - WT / 2, fh / 2, bz + 1.0 + seg / 2, WT, fh, seg);
+        bwall(bx + w / 2 - WT / 2, (2.6 + fh) / 2, bz, WT, fh - 2.6, 2.0, 2.6);
+        houseDoors.push({ x: bx + w / 2 + 1.8, z: bz, ix: bx, iz: bz });
+      } else {
+        bwall(bx + w / 2 - WT / 2, y0 + 0.55, bz, WT, 1.1, d, y0);
+        bwall(bx + w / 2 - WT / 2, y0 + (2.5 + fh) / 2, bz, WT, fh - 2.5, d, y0 + 2.5);
+        bwall(bx + w / 2 - WT / 2, y0 + 1.8, bz, WT, 1.4, 1.8, y0 + 1.1);
+        bGlass.push({ x: bx + w / 2 - WT / 2, y: y0 + 1.8, z: bz - d / 4, sx: 0.06, sy: 1.35, sz: d * 0.36 });
+        bGlass.push({ x: bx + w / 2 - WT / 2, y: y0 + 1.8, z: bz + d / 4, sx: 0.06, sy: 1.35, sz: d * 0.36 });
+      }
+      for (const side of [-1, 1]) {
+        const wz = bz + side * (d / 2 - WT / 2);
+        bwall(bx, y0 + 0.55, wz, w, 1.1, WT, y0);
+        bwall(bx, y0 + (2.5 + fh) / 2, wz, w, fh - 2.5, WT, y0 + 2.5);
+        bwall(bx - w / 2 + 0.9, y0 + 1.8, wz, 1.8, 1.4, WT, y0 + 1.1);
+        bwall(bx, y0 + 1.8, wz, 2.0, 1.4, WT, y0 + 1.1);
+        bwall(bx + w / 2 - 0.9, y0 + 1.8, wz, 1.8, 1.4, WT, y0 + 1.1);
+        bGlass.push({ x: bx - w / 4, y: y0 + 1.8, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
+        bGlass.push({ x: bx + w / 4, y: y0 + 1.8, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
+      }
+    }
+    const slabZ = bz + 1.6, slabD = d - 3.2;
+    bSlabs.push({ x: bx, y: fh - 0.14, z: slabZ, sx: w, sy: 0.28, sz: slabD });
+    colliders.push({ minX: bx - w / 2, maxX: bx + w / 2, minZ: slabZ - slabD / 2, maxZ: slabZ + slabD / 2, top: fh, bottom: fh - 0.28, floor: true });
+    bSlabs.push({ x: bx, y: fh * 2 + 0.14, z: bz, sx: w + 0.8, sy: 0.28, sz: d + 0.8 });
+    colliders.push({ minX: bx - w / 2 - 0.4, maxX: bx + w / 2 + 0.4, minZ: bz - d / 2 - 0.4, maxZ: bz + d / 2 + 0.4, top: fh * 2 + 0.28, bottom: fh * 2, floor: true });
+    const steps = 10, stairZ = bz - d / 2 + 1.7;
+    for (let i = 0; i < steps; i++) {
+      const top = (i + 1) * (fh / steps);
+      const sx = bx + w / 2 - 2.2 - i * ((w - 4.4) / steps);
+      bStairs.push({ x: sx, y: top / 2, z: stairZ, sx: (w - 4.4) / steps + 0.15, sy: top, sz: 2.6 });
+      colliders.push({ minX: sx - 0.75, maxX: sx + 0.75, minZ: stairZ - 1.3, maxZ: stairZ + 1.3, top, floor: true });
+    }
+    bSlabs.push({ x: bx, y: 0.1, z: bz, sx: w, sy: 0.2, sz: d });
+    lootPoints.push({ x: bx - w / 4, z: bz + d / 4, inside: true });
+    lootPoints.push({ x: bx + w / 4, z: bz - d / 5, inside: true });
+    lootPoints.push({ x: bx - w / 4, z: bz + d / 4, y: fh, inside: true });
+    lootPoints.push({ x: bx + w / 5, z: bz + d / 5, y: fh, inside: true });
+    lootPoints.push({ x: bx + w / 2 + 2.6, z: bz });
+  }
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wall }), bWalls, bColors));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.concrete }), bSlabs));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), bStairs));
+  const bGlassMesh = instanced(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45 }), bGlass);
+  bGlassMesh.castShadow = false;
+  scene.add(bGlassMesh);
 
   // ---- Farol (marco central da ilha) ----
   const lighthouse = new THREE.Group();
@@ -245,8 +373,8 @@ export function buildWorld(scene) {
 
   // ---- Árvores instanciadas ----
   const trunks = [], canopies = [], canopyColors = [];
-  for (let i = 0; i < 560; i++) {
-    const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 462;
+  for (let i = 0; i < 780; i++) {
+    const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 602;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (tooClose(x, z, 11) || Math.abs(x) < 9 || Math.abs(z) < 9) continue;
     const s = 0.95 + rng() * 0.8;
@@ -260,11 +388,11 @@ export function buildWorld(scene) {
 
   // ---- Caixas e barris (cobertura baixa) ----
   const crates = [], barrels = [];
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 430; i++) {
     const near = placed.length && rng() < 0.65 ? placed[Math.floor(rng() * placed.length)] : null;
     const x = near ? near.x + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     const z = near ? near.z + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
-    if (Math.hypot(x, z) > 490) continue;
+    if (Math.hypot(x, z) > 638) continue;
     const s = 1.35 + rng() * 0.85;
     const stack = rng() < 0.3 ? 2 : 1;
     for (let k = 0; k < stack; k++) {
@@ -273,19 +401,19 @@ export function buildWorld(scene) {
     colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, top: s * stack });
     if (rng() < 0.5) lootPoints.push({ x: x + s, z: z + s * 0.6 });
   }
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 175; i++) {
     const x = (rng() - 0.5) * 2 * (half - 26), z = (rng() - 0.5) * 2 * (half - 26);
-    if (Math.hypot(x, z) > 488) continue;
+    if (Math.hypot(x, z) > 636) continue;
     barrels.push({ x, y: 0.78, z, sx: 0.74, sy: 1.55, sz: 0.74 });
     colliders.push({ minX: x - 0.55, maxX: x + 0.55, minZ: z - 0.55, maxZ: z + 0.55, top: 1.55 });
   }
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xb07a45), crates));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), crates));
   scene.add(instanced(new THREE.CylinderGeometry(0.72, 0.72, 1, 10), mat(0x3f6d8e), barrels));
 
   // ---- Pedras ----
   const rocks = [];
-  for (let i = 0; i < 160; i++) {
-    const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 452;
+  for (let i = 0; i < 225; i++) {
+    const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 592;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (tooClose(x, z, 11)) continue;
     const s = 1.25 + rng() * 2.3;
@@ -295,15 +423,15 @@ export function buildWorld(scene) {
   scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(0x8d99a6), rocks));
 
   // Pontos de loot espalhados pelo campo
-  for (let i = 0; i < 130; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 478;
+  for (let i = 0; i < 230; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 622;
     lootPoints.push({ x: Math.cos(a) * r, z: Math.sin(a) * r });
   }
 
 
   // ---- Torre de observação (marco novo da 1.0) ----
   const tower = new THREE.Group();
-  const twX = -272, twZ = 338;
+  const twX = -354, twZ = 440;
   for (const [ox, oz] of [[-3.0, -3.0], [3.0, -3.0], [-3.0, 3.0], [3.0, 3.0]]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.8, 17.2, 0.8), mat(0x7a5230));
     leg.position.set(ox, 8.6, oz);
@@ -383,23 +511,23 @@ export function buildWorld(scene) {
   lootPoints.push({ x: -42, z: 58 }, { x: -42, z: 44 });
 
   // Píer na praia sul (195, 448 -> 486): deck baixo andável com loot.
-  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(8, 0.4, 38), mat(0x9a7348));
-  pierDeck.position.set(195, 0.2, 467);
+  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(8, 0.4, 46), mat(0x9a7348));
+  pierDeck.position.set(255, 0.2, 612);
   pierDeck.receiveShadow = true;
   pierDeck.castShadow = true;
   scene.add(pierDeck);
-  colliders.push({ minX: 195 - 4, maxX: 195 + 4, minZ: 467 - 19, maxZ: 467 + 19, top: 0.4 });
+  colliders.push({ minX: 255 - 4, maxX: 255 + 4, minZ: 612 - 23, maxZ: 612 + 23, top: 0.4 });
   const pierPosts = [];
-  for (const pz of [454, 464, 474, 483]) {
-    pierPosts.push({ x: 191.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
-    pierPosts.push({ x: 198.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
+  for (const pz of [596, 608, 620, 632]) {
+    pierPosts.push({ x: 251.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
+    pierPosts.push({ x: 258.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
   }
   scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 7), mat(0x6b4a2b), pierPosts));
-  lootPoints.push({ x: 195, z: 481 }, { x: 195, z: 472 }, { x: 192, z: 477 });
+  lootPoints.push({ x: 255, z: 630 }, { x: 255, z: 618 }, { x: 252, z: 624 });
 
   // Postes de luz ao longo das estradas principais (fora da pista).
   const lampPoles = [], lampHeads = [];
-  for (let t = -420; t <= 420; t += 42) {
+  for (let t = -546; t <= 546; t += 42) {
     if (Math.abs(t) < 14) continue;
     for (const side of [-1, 1]) {
       lampPoles.push({ x: t, y: 2.6, z: side * 7.5, sx: 0.32, sy: 5.2, sz: 0.32 });
@@ -439,8 +567,8 @@ export function buildWorld(scene) {
 
   // Vegetação extra: arbustos e flores (sem colisão, só visual instanciado).
   const bushes = [], bushColors = [];
-  for (let i = 0; i < 320; i++) {
-    const a = rng() * Math.PI * 2, r = 16 + Math.sqrt(rng()) * 466;
+  for (let i = 0; i < 440; i++) {
+    const a = rng() * Math.PI * 2, r = 16 + Math.sqrt(rng()) * 606;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 7 || Math.abs(z) < 7) continue;
     const s = 0.8 + rng() * 1.3;
@@ -449,8 +577,8 @@ export function buildWorld(scene) {
   }
   scene.add(instanced(new THREE.SphereGeometry(1, 8, 6), mat(0xffffff), bushes, bushColors));
   const flowers = [], flowerColors = [];
-  for (let i = 0; i < 420; i++) {
-    const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 474;
+  for (let i = 0; i < 560; i++) {
+    const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 616;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 6 || Math.abs(z) < 6) continue;
     flowers.push({ x, y: 0.32, z, s: 0.28 + rng() * 0.22 });
@@ -462,9 +590,9 @@ export function buildWorld(scene) {
 
   // Palmeiras na faixa da praia (anel externo), com colisor no tronco.
   const palmTrunks = [], palmTops = [];
-  for (let i = 0; i < 68; i++) {
-    const a = (i / 68) * Math.PI * 2 + rng() * 0.12;
-    const r = 480 + rng() * 16;
+  for (let i = 0; i < 88; i++) {
+    const a = (i / 88) * Math.PI * 2 + rng() * 0.12;
+    const r = 626 + rng() * 18;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const lean = (rng() - 0.5) * 0.3;
     palmTrunks.push({ x, y: 3.1, z, rz: lean, sx: 0.5, sy: 6.2, sz: 0.5 });
@@ -475,5 +603,5 @@ export function buildWorld(scene) {
   scene.add(instanced(new THREE.ConeGeometry(1, 1, 8), mat(0x3f9e4d), palmTops));
 
 
-  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length };
+  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount };
 }

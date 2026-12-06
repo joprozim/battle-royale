@@ -1,6 +1,6 @@
 # 🟧 Ilha Laranja — Battle Royale
 
-Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 2.0 (melhoria gigante):** **100 jogadores** (você + 99 bots) num mapa **muito maior, 1080×1080 m**, com 18 bairros e **casas que dá pra entrar** (porta, janelas, móveis e loot dentro). **Mira com zoom (ADS)** em todas as armas — luneta na sniper —, **novos veículos** (moto rápida e picape, além do buggy), granada de fumaça, mais skins e **passe de batalha de 100 níveis** por 800.000 moedas do jogo (sem dinheiro real), com skins exclusivas, emotes, títulos e cores de paraquedas/placa. Personagens de 1,90 m, armas automáticas, loja de skins e lobby 3D.
+Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 2.1:** mapa **ainda maior, 1400×1400 m**, 24 bairros, **185 casas + 13 prédios de 2 andares que dá pra entrar** (escada interna e loot nos dois andares), **texturas novas** procedurais (grama, areia, estrada, tijolo, telha, madeira, concreto), **11 armas** (novas: Giratória 🌀 e Rifle de Plasma ⚡), itens novos (kit médico grande 🩺, energético ⚡, caixa de munição grande 🧰), **muito mais munição e loot**, otimizações de FPS e **mira que atira sozinha**: mirando (ADS) com a mira no inimigo, a arma dispara automaticamente (dá pra desligar nos Ajustes). Continua com **100 jogadores**, mira com zoom, veículos (buggy, moto, picape), passe de batalha de 100 níveis, loja de skins e lobby 3D.
 
 > Identidade, nome, mapa e visual próprios. Inspirado apenas nas mecânicas genéricas do gênero battle royale.
 
@@ -22,7 +22,8 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 | WASD | Mover |
 | Mouse | Mirar (clique em JOGAR captura o mouse; Esc libera) |
 | Clique esquerdo (segurar) | Atirar sem parar — todas as armas são automáticas |
-| Botão direito (segurar) | Mira com zoom (ADS); sniper tem luneta |
+| Botão direito (segurar) | Mira com zoom (ADS); sniper tem luneta; **mirando no inimigo, atira sozinho** 🎯 (desligável nos Ajustes) |
+| T | Energético (corre rápido por 12s) |
 | G | Granada de fumaça |
 | Shift | Correr |
 | Espaço | Pular do avião / pular |
@@ -42,10 +43,10 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 ## 🏝️ Como funciona a partida
 
 - **Avião e paraquedas:** a partida começa num avião cruzando a ilha em rota aleatória (linha tracejada no minimapa). Pule quando quiser (botão 🪂 / Espaço), controle a queda livre com WASD/joystick e o paraquedas abre sozinho na altura segura. Os bots também saltam espalhados pela rota.
-- **100 combatentes** (você + 99 bots com nomes, skins e aparências variadas) numa ilha de **1080×1080 m** com 18 bairros coloridos, **casas enteráveis** com loot dentro, Praça da Fonte, Mercado Laranja, píer na praia, farol, torre de observação e estradas com postes.
-- **Loot** espalhado pelo mapa (pega ao passar perto): armas, munição, cura, placas de espuma e colete.
+- **100 combatentes** (você + 99 bots com nomes, skins e aparências variadas) numa ilha de **1400×1400 m** com 24 bairros coloridos, **casas e prédios de 2 andares enteráveis** com loot dentro (inclusive no 2º andar), Praça da Fonte, Mercado Laranja, píer na praia, farol, torre de observação e estradas com postes.
+- **Loot** espalhado pelo mapa (pega ao passar perto): armas, **muita munição** (+ caixa grande que abastece tudo), cura, **kit médico grande** (cura tudo), **energético** (velocidade), placas de espuma, fumaça e colete.
   - 🟨 amarelo = arma/munição · ⬜ branco = cura · 🟧 laranja = placa · 🟦 azul = colete
-- **9 armas, todas automáticas** (segure o botão/clique para atirar sem parar): pistola, metralhadora leve, submetralhadora, rifle automático, escopeta, sniper (rara), Fuzil Pesado, Besta Silenciosa (não aparece no minimapa) e Lança-Granadas (dano em área, rara) — 2 espaços, recarga e munição reserva.
+- **11 armas, todas automáticas** (segure o botão/clique para atirar sem parar): pistola, metralhadora leve, submetralhadora, rifle automático, escopeta, sniper (rara), Fuzil Pesado, Besta Silenciosa (não aparece no minimapa), Lança-Granadas (dano em área, rara), **Giratória** (cadência absurda, pente de 80) e **Rifle de Plasma** — 2 espaços, recarga e munição reserva. **Mirando com zoom no inimigo, a arma atira sozinha** (opção nos Ajustes, ligada por padrão).
 - **Loja de skins no lobby:** 10 skins compráveis com moedas ganhas nas partidas (saldo inicial 60.000; vitória paga ~120.000+), salvas no aparelho.
 - **Passe de batalha:** 100 níveis por **800.000 moedas do jogo**. XP por eliminações/posição/sobrevivência; recompensas incluem 4 skins exclusivas, moedas, emotes do lobby, títulos e cores de paraquedas/placa.
 - **Veículos:** buggy, moto (~112 km/h) e picape dirigíveis nas estradas.
@@ -61,6 +62,16 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 - JavaScript em módulos ES (`src/`): `config`, `world` (mapa), `character`, `shop` (loja/skins), `pass` (passe de batalha), `lobby`, `vehicles`, `input`, `hud`, `audio` (sons sintetizados) e `main` (partida/bots/combate).
 - HUD em HTML/CSS, minimapa em canvas 2D, colisão própria simples (círculo × caixas).
 - Desempenho mobile: grade espacial de colisores/loot, personagens e loot distantes fora do desenho, sombra só de perto, HUD/minimapa em ritmo menor, pixel ratio e sombras adaptativos conforme o FPS (contador opcional com `?fps=1` na URL), objetos instanciados e bots distantes atualizados em ritmo menor.
+
+## 📱 IPA para iPhone (gerado pelo GitHub)
+
+O workflow [`.github/workflows/ios-ipa.yml`](.github/workflows/ios-ipa.yml) empacota o jogo num app iOS (Capacitor + WKWebView, com o Three.js embutido para funcionar offline) e gera um **IPA sem assinatura**:
+
+- **Automático:** roda a cada push na `main` que muda o jogo.
+- **Manual:** aba **Actions → "Gerar IPA (iPhone)" → Run workflow**.
+- **Baixar:** abra a execução concluída e baixe o artefato **IlhaLaranja-IPA-sem-assinatura** (contém `IlhaLaranja-unsigned.ipa`).
+
+> ⚠️ **IPA sem assinatura não instala direto no iPhone.** A Apple exige assinatura: é preciso assinar com uma conta Apple usando sideload (ex.: AltStore ou Sideloadly no computador, com o iPhone conectado) ou uma conta de desenvolvedor. Sem isso, o iOS recusa a instalação.
 
 ## 🚧 Próximos passos possíveis
 
