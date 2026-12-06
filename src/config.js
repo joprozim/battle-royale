@@ -1,32 +1,43 @@
-// Balanceamento central do Ilha Laranja (valores próprios do protótipo).
-export const MAP_SIZE = 360;          // ilha jogável de 360 x 360 m
-export const MAP_RADIUS = 172;        // limite de movimento a partir do centro
-export const BOT_COUNT = 19;
+// Balanceamento central do Ilha Laranja — versão 1.0 (50 jogadores, mapa maior).
+export const MAP_SIZE = 640;          // ilha jogável de 640 x 640 m
+export const MAP_RADIUS = 302;        // limite de movimento a partir do centro
+export const BOT_COUNT = 49;          // 49 bots + você = 50 jogadores
 export const PLAYER_HP = 100;
 
 export const WEAPONS = {
   pistola:  { nome: 'Pistola',          dano: 10, cadencia: 0.32, pente: 12, recarga: 1.1, dispersao: 0.012, alcance: 90,  automatica: false, nivel: 1 },
   leve:     { nome: 'Metralhadora leve',dano: 7,  cadencia: 0.09, pente: 30, recarga: 1.6, dispersao: 0.030, alcance: 75,  automatica: true,  nivel: 2 },
-  rifle:    { nome: 'Rifle automático', dano: 14, cadencia: 0.16, pente: 24, recarga: 1.8, dispersao: 0.016, alcance: 130, automatica: true,  nivel: 3 },
+  sub:      { nome: 'Submetralhadora',  dano: 6,  cadencia: 0.065,pente: 36, recarga: 1.5, dispersao: 0.042, alcance: 55,  automatica: true,  nivel: 2 },
+  rifle:    { nome: 'Rifle automático', dano: 14, cadencia: 0.16, pente: 24, recarga: 1.8, dispersao: 0.016, alcance: 140, automatica: true,  nivel: 3 },
   escopeta: { nome: 'Escopeta',         dano: 7,  cadencia: 0.95, pente: 6,  recarga: 2.2, dispersao: 0.055, alcance: 38,  automatica: false, nivel: 2, projeteis: 6 },
+  sniper:   { nome: 'Sniper',           dano: 55, cadencia: 1.6,  pente: 5,  recarga: 2.6, dispersao: 0.002, alcance: 230, automatica: false, nivel: 4 },
 };
 
 // Zona: espera -> encolhe até o raio, com dano por segundo fora dela.
+// Tempos maiores porque o mapa 1.0 é bem maior.
 export const ZONE_PHASES = [
-  { espera: 30, encolhe: 20, raio: 112, dano: 2 },
-  { espera: 24, encolhe: 18, raio: 66,  dano: 4 },
-  { espera: 20, encolhe: 15, raio: 32,  dano: 7 },
-  { espera: 16, encolhe: 13, raio: 13,  dano: 11 },
-  { espera: 9999, encolhe: 1, raio: 13, dano: 14 },
+  { espera: 45, encolhe: 30, raio: 196, dano: 2 },
+  { espera: 35, encolhe: 26, raio: 118, dano: 4 },
+  { espera: 30, encolhe: 22, raio: 58,  dano: 7 },
+  { espera: 25, encolhe: 18, raio: 24,  dano: 11 },
+  { espera: 9999, encolhe: 1, raio: 24, dano: 14 },
 ];
 
 export const BOT_NAMES = [
   'Rafa', 'Bia', 'Leo', 'Mia', 'Gui', 'Ana', 'Pedro', 'Luna', 'Caio', 'Sofia',
   'Enzo', 'Valen', 'Theo', 'Alice', 'Davi', 'Helena', 'Miguel', 'Laura', 'Arthur',
+  'Julia', 'Bernardo', 'Manu', 'Heitor', 'Isabela', 'Samuel', 'Lorena', 'Gael',
+  'Antonella', 'Ravi', 'Maya', 'Noah', 'Eloah', 'Benicio', 'Ayla', 'Levi',
+  'Cecilia', 'Otto', 'Antonia', 'Dante', 'Pietra', 'Kaique', 'Yasmin', 'Ruan',
+  'Melissa', 'Igor', 'Taina', 'Vitor', 'Bruna', 'Felipe',
 ];
 
 export const BOT_COLORS = [
   0xe74c3c, 0x3498db, 0x9b59b6, 0x1abc9c, 0xf1c40f, 0xe67e22, 0xec87bf,
   0x2ecc71, 0x5d6d7e, 0xaf7ac5, 0x48c9b0, 0xf39c12, 0x2874a6, 0xc0392b,
-  0x229954, 0x7d3c98, 0xb7950b, 0x117a65, 0x935116,
+  0x229954, 0x7d3c98, 0xb7950b, 0x117a65, 0x935116, 0x16a085, 0xd35400,
+  0x8e44ad, 0x27ae60, 0x2980b9, 0xf39c12, 0xe91e63, 0x00bcd4, 0xff5722,
+  0x795548, 0x607d8b, 0x3f51b5, 0x009688, 0xffc107, 0x9c27b0, 0x4caf50,
+  0x2196f3, 0xff9800, 0x673ab7, 0x03a9f4, 0x8bc34a, 0xffeb3b, 0x00e676,
+  0x651fff, 0x00bfa5, 0xff6d00, 0x304ffe, 0x64dd17, 0xaeea00, 0xff4081,
 ];
