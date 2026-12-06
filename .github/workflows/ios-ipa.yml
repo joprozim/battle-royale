@@ -1,0 +1,78 @@
+name: Gerar IPA (iPhone)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'styles.css'
+      - 'src/**'
+      - '.github/workflows/ios-ipa.yml'
+
+concurrency:
+  group: ios-ipa
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    runs-on: macos-14
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Montar a pasta web (jogo + Three.js local, funciona offline)
+        run: |
+          mkdir -p www/vendor
+          cp index.html styles.css www/
+          cp -r src www/
+          curl -fsSL https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js -o www/vendor/three.module.js
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('www/index.html')
+          s = p.read_text()
+          s = s.replace('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', './vendor/three.module.js')
+          p.write_text(s)
+          PY
+
+      - name: Instalar Capacitor e criar o app iOS
+        run: |
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @capacitor/core@^6 @capacitor/cli@^6 @capacitor/ios@^6
+          npx cap init "Ilha Laranja" "com.joprozim.ilhalaranja" --web-dir www
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Compilar o app (sem assinatura)
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Empacotar o .ipa
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          echo "App compilado: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry IlhaLaranja-unsigned.ipa Payload
+          ls -lh IlhaLaranja-unsigned.ipa
+
+      - name: Publicar o IPA como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: IlhaLaranja-IPA-sem-assinatura
+          path: IlhaLaranja-unsigned.ipa
+          if-no-files-found: error
