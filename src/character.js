@@ -11,7 +11,27 @@ const capGeo = new THREE.BoxGeometry(0.46, 0.14, 0.46);
 const armGeo = new THREE.BoxGeometry(0.18, 0.62, 0.18);
 const gunGeo = new THREE.BoxGeometry(0.09, 0.14, 0.72);
 
-export function makeCharacter(shirtColor, isPlayer = false) {
+// Nome flutuante do bot (canvas pequeno, sem assets externos).
+function makeNameSprite(name) {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.font = 'bold 40px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+  ctx.strokeText(name, 128, 44);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(name, 128, 44);
+  const tex = new THREE.CanvasTexture(cv);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sprite.scale.set(2.2, 0.55, 1);
+  sprite.position.y = 2.72;
+  sprite.visible = false;
+  return sprite;
+}
+
+export function makeCharacter(shirtColor, isPlayer = false, name = '') {
   const group = new THREE.Group();
   const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
 
@@ -47,6 +67,11 @@ export function makeCharacter(shirtColor, isPlayer = false) {
     hpSprite.visible = false;
     group.add(hpSprite);
   }
+  let nameSprite = null;
+  if (!isPlayer && name) {
+    nameSprite = makeNameSprite(name);
+    group.add(nameSprite);
+  }
 
-  return { group, legs, torso, armL, gun, hpSprite };
+  return { group, legs, torso, armL, gun, hpSprite, nameSprite };
 }
