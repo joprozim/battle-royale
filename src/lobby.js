@@ -2,8 +2,8 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter, applySkinToCharacter } from './character.js?v=2.2';
-import { makeBuggyMesh } from './vehicles.js?v=2.2';
+import { makeCharacter, applySkinToCharacter } from './character.js?v=2.3';
+import { makeBuggyMesh } from './vehicles.js?v=2.3';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 export const LOBBY_POS = { x: 0, z: 608 }; // praia sul do mapa 1400
@@ -45,7 +45,7 @@ export function buildLobby(scene, skin = null) {
 
   // Personagem do jogador em destaque (idle: balança e acena)
   const hero = makeCharacter(skin ? skin.camisa : 0xff7b1c, true, '', 1, skin);
-  hero.group.scale.setScalar(1.63); // 1,90 m x 1,63 = destaque de ~3,1 m
+  hero.group.scale.setScalar(1.8); // 2.3: destaque maior na plataforma (~3,6 m)
   hero.group.position.y = 0.5;
   hero.group.rotation.y = Math.PI; // de frente para a câmera (+Z)
   g.add(hero.group);

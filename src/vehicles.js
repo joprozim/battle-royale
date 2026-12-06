@@ -3,15 +3,15 @@
 // Só o jogador dirige; bots não dirigem.
 // Convenção de yaw igual à dos personagens: frente = (-sin(yaw), -cos(yaw)).
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=2.2';
+import { getTexture } from './textures.js?v=2.3';
 
 const CAR_COLORS = [0xff7b1c, 0x21e6ff, 0xff2bd6, 0xffd23f, 0x8dff9a, 0xff5252, 0x4ce4ff, 0xf4f6f8, 0x9b59b6, 0x2ecc71];
 
 // Tipos de veículo: velocidade, aceleração, câmera e tamanho próprios.
 export const VEHICLE_TYPES = {
-  buggy:  { nome: 'Buggy', emoji: '🚗', maxSpeed: 23, reverse: 7, accel: 15, brake: 26, turn: 1.65, camDist: 10.2, camH: 2.25, enterR: 4.6, exitOff: 2.7, radius: 1.85, halfW: 1.29, halfL: 2.46, top: 1.74, engine: 1 },
-  moto:   { nome: 'Moto', emoji: '🏍️', maxSpeed: 31, reverse: 5, accel: 21, brake: 30, turn: 2.15, camDist: 8.2, camH: 2.0, enterR: 3.4, exitOff: 1.8, radius: 0.85, halfW: 0.55, halfL: 1.35, top: 1.35, engine: 1.5 },
-  picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 11.5, camH: 2.6, enterR: 5.0, exitOff: 3.1, radius: 2.1, halfW: 1.45, halfL: 2.95, top: 2.05, engine: 0.8 },
+  buggy:  { nome: 'Buggy', emoji: '🚗', maxSpeed: 23, reverse: 7, accel: 15, brake: 26, turn: 1.65, camDist: 9.2, camH: 2.4, enterR: 5.0, exitOff: 3.0, radius: 2.05, halfW: 1.44, halfL: 2.75, top: 1.95, engine: 1 },
+  moto:   { nome: 'Moto', emoji: '🏍️', maxSpeed: 31, reverse: 5, accel: 21, brake: 30, turn: 2.15, camDist: 7.4, camH: 2.1, enterR: 3.7, exitOff: 2.0, radius: 0.95, halfW: 0.62, halfL: 1.51, top: 1.51, engine: 1.5 },
+  picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 10.4, camH: 2.8, enterR: 5.4, exitOff: 3.4, radius: 2.35, halfW: 1.62, halfL: 3.3, top: 2.3, engine: 0.8 },
 };
 
 // Pontos nas estradas do mapa 1400x1400: {x, z, yaw, tipo}
@@ -48,7 +48,7 @@ export const VEHICLE_SPOTS = [
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 // Buggy 12% maior na 1.3: ~4,7 m de comprimento, proporcional ao personagem de 1,90 m.
-export const BUGGY_SCALE = 1.12;
+export const BUGGY_SCALE = 1.25; // 2.3: +12% proporcional ao personagem maior
 
 function makeWheel(r = 0.42, w = 0.32) {
   const pivot = new THREE.Group();
@@ -120,6 +120,7 @@ export function makeBuggyMesh(color) {
 
 export function makeMotoMesh(color) {
   const g = new THREE.Group();
+  g.scale.setScalar(1.12); // 2.3
   const bodyMat = mat(color, { map: getTexture('metal') }); // 2.2: metal texturizado
   const tank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 1.15), bodyMat);
   tank.position.set(0, 0.82, -0.15); tank.castShadow = true; g.add(tank);
@@ -146,6 +147,7 @@ export function makeMotoMesh(color) {
 
 export function makePicapeMesh(color) {
   const g = new THREE.Group();
+  g.scale.setScalar(1.12); // 2.3
   const bodyMat = mat(color, { map: getTexture('metal') }); // 2.2: metal texturizado
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 5.6), bodyMat);
   body.position.y = 0.85; body.castShadow = true; g.add(body);

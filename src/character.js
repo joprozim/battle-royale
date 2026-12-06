@@ -1,12 +1,12 @@
 // Personagem low-poly montado com caixas (visual próprio, sem assets externos).
 // 1.4: rosto com olhos/boca, cabelo ou boné variado, mochila, colete, tênis,
 // pernas e braços articulados (animação de correr/pular) e arma detalhada.
-// Altura total continua 1,90 m (modelo base de 2,00 m x escala 0,95);
+// 2.3: altura total 2,10 m (modelo base de 2,00 m x escala 1,05, +10%);
 // hitbox/headshot não mudaram.
-export const CHAR_HEIGHT = 1.90;
-export const CHAR_SCALE = 0.95;
+export const CHAR_HEIGHT = 2.10;
+export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=2.2';
+import { getTexture } from './textures.js?v=2.3';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
@@ -32,6 +32,8 @@ const gunBarrelGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.34, 6);
 const gunMagGeo = new THREE.BoxGeometry(0.08, 0.26, 0.12);
 const gunSightGeo = new THREE.BoxGeometry(0.06, 0.1, 0.16);
 const gunStockGeo = new THREE.BoxGeometry(0.09, 0.18, 0.24);
+const blobGeo = new THREE.CircleGeometry(0.58, 20);
+const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
 
 const SKIN_TONES = [0xf2c49b, 0xe8b088, 0xc68642, 0x8d5524, 0xffdbac, 0xa0663a];
 const HAIR_COLORS = [0x2b2118, 0x4a3220, 0x111111, 0x8a5a2b, 0xd9b36c, 0x555555];
@@ -60,7 +62,7 @@ function makeNameSprite(name) {
   const tex = new THREE.CanvasTexture(cv);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
   sprite.scale.set(2.2, 0.55, 1);
-  sprite.position.y = 2.72;
+  sprite.position.y = 2.95;
   sprite.visible = false;
   return sprite;
 }
@@ -225,6 +227,11 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     add(legR, kneeGeo, mats.colete, 0, -0.42, -0.17);
     add(group, new THREE.BoxGeometry(0.7, 0.1, 0.46), mats.bone, 0, 1.46, 0); // faixa do peito
   }
+  // 2.3: sombra de contato suave sob os pés (sensação de escala/peso).
+  const blob = new THREE.Mesh(blobGeo, blobMat);
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.03;
+  group.add(blob);
   const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, hpSprite, nameSprite, baseScale: CHAR_SCALE * visualScale };
   if (skin) applySkinToCharacter(parts, skin);
   return parts;

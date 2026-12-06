@@ -30,15 +30,15 @@ export const WEAPONS = {
 };
 
 // 2.2: agachar — altura efetiva do corpo/hitbox e bônus de precisão.
-export const CROUCH_HEIGHT = 1.15;   // m (de pé: ~1,90 m)
-export const STAND_HEIGHT = 1.90;
+export const CROUCH_HEIGHT = 1.27;   // m (de pé: ~2,10 m na 2.3)
+export const STAND_HEIGHT = 2.10; // 2.3: personagem +10% (presença na tela)
 export const CROUCH_SPEED_MULT = 0.45;
 export const CROUCH_SPREAD_MULT = 0.65; // 35% menos dispersão agachado
 
 // 2.2: bosses (não contam nos 100 vivos; dropam arma de ouro).
 export const BOSS_COUNT = 3;
 export const BOSS_HP = 950;
-export const BOSS_HEIGHT = 3.5;
+export const BOSS_HEIGHT = 3.9; // 2.3: boss continua bem maior que o personagem
 
 // Zona: espera -> encolhe até o raio, com dano por segundo fora dela.
 // Tempos maiores porque o mapa 1.0 é bem maior.

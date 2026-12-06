@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS } from './config.js?v=2.2';
+import { MAP_RADIUS } from './config.js?v=2.3';
 
 const $ = (id) => document.getElementById(id);
 

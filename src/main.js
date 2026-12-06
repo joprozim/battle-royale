@@ -1,17 +1,17 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=2.2';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest } from './utils.js?v=2.2';
-import { getTexture } from './textures.js?v=2.2';
-import { buildWorld } from './world.js?v=2.2';
-import { makeCharacter } from './character.js?v=2.2';
-import { createVehicles, syncVehicle } from './vehicles.js?v=2.2';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=2.2';
-import { Input } from './input.js?v=2.2';
-import { Hud } from './hud.js?v=2.2';
-import { unlockAudio, sfx } from './audio.js?v=2.2';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.2';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.2';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=2.3';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest } from './utils.js?v=2.3';
+import { getTexture } from './textures.js?v=2.3';
+import { buildWorld } from './world.js?v=2.3';
+import { makeCharacter } from './character.js?v=2.3';
+import { createVehicles, syncVehicle } from './vehicles.js?v=2.3';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=2.3';
+import { Input } from './input.js?v=2.3';
+import { Hud } from './hud.js?v=2.3';
+import { unlockAudio, sfx } from './audio.js?v=2.3';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.3';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.3';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -25,7 +25,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1500);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1500);
 const world = buildWorld(scene);
 const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
 saveShop(shopState); // trava a migração 1.4->2.0 (bônus de 60.000 uma vez só)
@@ -534,6 +534,7 @@ const BOSS_DEFS = [
 
 function makeBossMesh() {
   const g = new THREE.Group();
+  g.scale.setScalar(1.12); // 2.3: boss ~3,9 m
   const orange = new THREE.MeshLambertMaterial({ color: 0xff7b1c, map: getTexture('metal') });
   const black = new THREE.MeshLambertMaterial({ color: 0x1c2129, map: getTexture('metal') });
   const gold = new THREE.MeshLambertMaterial({ color: 0xffd23f, map: getTexture('gold'), emissive: 0xaa7700, emissiveIntensity: 0.5 });
@@ -655,6 +656,7 @@ function killBoss(boss, attacker) {
   // Bônus de cura/placas junto do drop
   for (const type of ['kitmedico', 'placa']) {
     const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMats[type]);
+    mesh.scale.setScalar(1.18); // 2.3: loot maior
     const ox = boss.pos.x + rand(-2.4, 2.4), oz = boss.pos.z + rand(-2.4, 2.4);
     mesh.position.set(ox, 0.68, oz);
     dynamicGroup.add(mesh);
@@ -820,6 +822,7 @@ function spawnLoot() {
     else if (roll < 0.97) type = 'fumaca';
     else type = 'energetico';
     const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMats[type]);
+    mesh.scale.setScalar(1.18); // 2.3: loot maior
     mesh.position.set(p.x, (p.y || 0) + 0.68, p.z);
     mesh.rotation.y = rand(0, Math.PI);
     dynamicGroup.add(mesh);
@@ -1017,7 +1020,7 @@ function placeBarrier(c, yaw) {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   const x = c.pos.x + fx * 2.0, z = c.pos.z + fz * 2.0;
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 1.8, 0.24),
+    new THREE.BoxGeometry(2.9, 2.0, 0.26), // 2.3: placa maior
     new THREE.MeshLambertMaterial({ color: c.isPlayer ? passState.placa : 0xff7b1c, emissive: 0xcc5500, emissiveIntensity: 0.25 }),
   );
   mesh.position.set(x, c.pos.y + 0.9, z);
@@ -1199,17 +1202,17 @@ function playerShoot() {
     // 2.2: acerto no corpo INTEIRO (cápsula pés->cabeça), bots e bosses.
     for (const bot of [...bots, ...bosses]) {
       if (!bot.alive || bot.dropState !== 'landed') continue;
-      const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.69 - 0.5 * (bot.crouchT || 0);
+      const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.87 - 0.55 * (bot.crouchT || 0); // 2.3: cápsula do corpo maior
       const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.18, bot.pos.z);
       const head = new THREE.Vector3(bot.pos.x, bot.pos.y + topY, bot.pos.z);
       const hit = segmentSegmentClosest(origin, rayEnd, feet, head);
-      const radius = bot.isBoss ? 1.1 : 0.52;
+      const radius = bot.isBoss ? 1.23 : 0.57;
       const tDist = hit.t * def.alcance;
       if (hit.dist < radius && tDist < bestT && tDist > 0.5) {
         bestT = tDist;
         hitBot = bot;
         hitBarrier = null;
-        hitHead = !bot.isBoss && hit.pointB.y > bot.pos.y + 1.35 - 0.5 * (bot.crouchT || 0);
+        hitHead = !bot.isBoss && hit.pointB.y > bot.pos.y + 1.49 - 0.55 * (bot.crouchT || 0); // headshot recalibrado 2.3
       }
     }
     const hitPoint = origin.clone().addScaledVector(dir, bestT);
@@ -1522,7 +1525,7 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   if (c.pos.y <= g) { c.pos.y = g; c.velY = 0; }
   // Visual
   c.walkPhase += dt * (moving > 0 ? moving * 1.7 : 0);
-  const bob = moving > 0 ? Math.abs(Math.sin(c.walkPhase)) * 0.07 : 0;
+  const bob = moving > 0 ? Math.abs(Math.sin(c.walkPhase)) * 0.09 : 0; // 2.3: balanço de corrida
   c.parts.group.position.set(c.pos.x, c.pos.y + bob, c.pos.z);
   c.parts.group.rotation.y = c.yaw;
   // Animação 1.4: pernas/braço alternando ao correr, pose no ar ao pular
@@ -1897,15 +1900,15 @@ function enemyUnderCrosshair() {
   }
   for (const bot of [...bots, ...bosses]) {
     if (!bot.alive || bot.dropState !== 'landed') continue;
-    const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.72 - 0.5 * (bot.crouchT || 0);
+    const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.9 - 0.55 * (bot.crouchT || 0);
     const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.12, bot.pos.z);
     const head = new THREE.Vector3(bot.pos.x, bot.pos.y + topY, bot.pos.z);
     const hit = segmentSegmentClosest(origin, rayEnd, feet, head);
-    const margin = bot.isBoss ? 1.25 : 0.68; // margem generosa (2.2)
+    const margin = bot.isBoss ? 1.4 : 0.75; // margem generosa (2.2)
     const tDist = hit.t * def.alcance;
     if (hit.dist < margin && tDist > 0.5 && tDist < wallT) {
-      const chest = { x: bot.pos.x, y: bot.pos.y + (bot.isBoss ? 2.2 : 1.1), z: bot.pos.z };
-      const eye = { x: player.pos.x, y: player.pos.y + 1.55 - 0.45 * player.crouchT, z: player.pos.z };
+      const chest = { x: bot.pos.x, y: bot.pos.y + (bot.isBoss ? 2.45 : 1.22), z: bot.pos.z };
+      const eye = { x: player.pos.x, y: player.pos.y + 1.72 - 0.5 * player.crouchT, z: player.pos.z };
       if (!smokeBlocks(eye, chest)) return true;
     }
   }
@@ -1954,20 +1957,20 @@ function updatePlayer(dt) {
   }
 
   // Câmera atrás do ombro, com colisão simples
-  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.63 - 0.5 * player.crouchT), player.pos.z);
+  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.78 - 0.55 * player.crouchT), player.pos.z);
   const back = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
     Math.cos(camYaw) * Math.cos(camPitch),
   );
   const right = new THREE.Vector3(cos, 0, -sin);
-  const camBack = drivingCar ? drivingCar.stats.camDist : 5.4 - 2.9 * adsT;
+  const camBack = drivingCar ? drivingCar.stats.camDist : 3.25 - 1.65 * adsT; // 2.3: câmera bem mais perto do ombro (era 5,4)
   const desired = head.clone()
     .addScaledVector(back, camBack)
-    .addScaledVector(right, drivingCar ? 0 : 0.95 - 0.42 * adsT)
-    .add(new THREE.Vector3(0, 0.55 - 0.28 * adsT, 0));
+    .addScaledVector(right, drivingCar ? 0 : 0.72 - 0.3 * adsT)
+    .add(new THREE.Vector3(0, 0.34 - 0.16 * adsT, 0)); // 2.3: câmera mais baixa
   // Zoom da mira (luneta da sniper é a maior)
-  const baseFov = camera.aspect < 0.8 ? 84 : 72;
+  const baseFov = camera.aspect < 0.8 ? 76 : 68; // 2.3: FOV menor = personagem maior na tela
   const zoom = weaponDef(player).mira || 1.5;
   camera.fov = baseFov / (1 + (zoom - 1) * adsT);
   camera.updateProjectionMatrix();
@@ -1979,7 +1982,10 @@ function updatePlayer(dt) {
     const t = rayVsAABB(head, camDir, c, camDist);
     if (t < allowed) allowed = Math.max(0.7, t - 0.25);
   }
-  camera.position.copy(head).addScaledVector(camDir, allowed);
+  const camTarget = head.clone().addScaledVector(camDir, allowed);
+  // 2.3: atraso suave (não enjoativo); teleporte/queda longa = encaixa direto.
+  if (camera.position.distanceTo(camTarget) > 9 || drivingCar) camera.position.copy(camTarget);
+  else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 14));
   if (camera.position.y < 0.45) camera.position.y = 0.45;
   const lookAt = head.clone().add(new THREE.Vector3(-Math.sin(camYaw) * Math.cos(camPitch), -Math.sin(camPitch) + 0.12, -Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(12));
   camera.lookAt(lookAt);
@@ -2192,7 +2198,7 @@ function animate() {
 
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
-  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 84 : 72;
+  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 76 : 68;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
