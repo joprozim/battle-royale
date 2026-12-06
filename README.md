@@ -1,6 +1,6 @@
 # 🟧 Ilha Laranja — Battle Royale
 
-Protótipo jogável de battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). Você cai numa ilha low-poly contra **19 bots**, pega armas e placas de espuma, foge da zona que encolhe e tenta ser o último de pé.
+Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 1.0:** você cai numa ilha low-poly gigante contra **49 bots (50 jogadores)**, pega armas e placas de espuma, disputa o airdrop, foge da zona que encolhe e tenta ser o último de pé.
 
 > Identidade, nome, mapa e visual próprios. Inspirado apenas nas mecânicas genéricas do gênero battle royale.
 
@@ -39,10 +39,12 @@ Protótipo jogável de battle royale 3D em terceira pessoa, feito do zero para r
 
 ## 🏝️ Como funciona a partida
 
-- **20 combatentes** (você + 19 bots) espalhados numa ilha de 360×360 m com vilarejos, farol, árvores, caixas e pedras.
+- **50 combatentes** (você + 49 bots com nomes) espalhados numa ilha de 640×640 m com 12 vilarejos, farol, torre de observação, estradas, árvores, caixas e pedras.
 - **Loot** espalhado pelo mapa (pega ao passar perto): armas, munição, cura, placas de espuma e colete.
   - 🟨 amarelo = arma/munição · ⬜ branco = cura · 🟧 laranja = placa · 🟦 azul = colete
-- **4 armas genéricas:** pistola, metralhadora leve, rifle automático e escopeta — 2 espaços, recarga e munição reserva.
+- **6 armas genéricas:** pistola, metralhadora leve, submetralhadora, rifle automático, escopeta e sniper (rara) — 2 espaços, recarga e munição reserva.
+- **Airdrop:** caixa de suprimentos cai de paraquedas 2 vezes por partida (marcada no minimapa) com arma forte, curas, placas e colete.
+- **Combate:** kill feed, hitmarker, números de dano (dourado no headshot) e nomes sobre os bots próximos.
 - **Placa de espuma:** cobertura instantânea laranja que bloqueia tiros, tem vida própria e expira.
 - **Zona segura** encolhe em fases; fora dela você perde vida. O minimapa mostra a zona atual e a próxima.
 - Bots lootam, correm para a zona, usam cura/placa e atiram em quem virem. Vence o último de pé.
@@ -52,7 +54,7 @@ Protótipo jogável de battle royale 3D em terceira pessoa, feito do zero para r
 - [Three.js](https://threejs.org/) (WebGL) via CDN com import map — sem etapa de build.
 - JavaScript em módulos ES (`src/`): `config`, `world` (mapa), `character`, `input`, `hud`, `audio` (sons sintetizados) e `main` (partida/bots/combate).
 - HUD em HTML/CSS, minimapa em canvas 2D, colisão própria simples (círculo × caixas).
-- Desempenho mobile: pixel ratio limitado, sombras enxutas, objetos instanciados e qualidade adaptativa.
+- Desempenho mobile: pixel ratio limitado, sombras enxutas, objetos instanciados, qualidade adaptativa e bots distantes atualizados em ritmo menor.
 
 ## 🚧 Próximos passos possíveis
 
