@@ -13,12 +13,25 @@ export class Hud {
       weaponName: $('weapon-name'), mag: $('mag'), reserve: $('reserve'),
       reloadText: $('reload-text'), toast: $('toast'), centerMsg: $('center-msg'),
       hitmarker: $('hitmarker'), vignette: $('damage-vignette'),
-      crosshair: $('crosshair'),
+      crosshair: $('crosshair'), dropBox: $('drop-box'), btnDrop: $('btn-drop'),
       minimap: $('minimap'), dmgLayer: $('damage-numbers'),
     };
     this.toastTimer = 0;
     this.centerTimer = 0;
     this.hitTimer = 0;
+  }
+
+  // Caixa do salto (avião/queda/paraquedas) + botão PULAR.
+  setDrop(text, showButton = false) {
+    if (this._dropText !== text) {
+      this._dropText = text;
+      this.els.dropBox.textContent = text || '';
+      this.els.dropBox.classList.toggle('hidden', !text);
+    }
+    if (this._dropBtn !== showButton) {
+      this._dropBtn = showButton;
+      this.els.btnDrop.classList.toggle('hidden', !showButton);
+    }
   }
 
   show() { this.els.hud.classList.remove('hidden'); }
@@ -102,7 +115,7 @@ export class Hud {
     setTimeout(() => { this.els.vignette.style.opacity = '0'; }, 130);
   }
 
-  drawMinimap(player, yaw, zone, shots, airdrop = null) {
+  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null) {
     const c = this.els.minimap;
     const ctx = c.getContext('2d');
     const S = c.width;
@@ -146,6 +159,22 @@ export class Hud {
       ctx.lineWidth = 1.4;
       ctx.fillRect(ax - 5, ay - 5, 10, 10);
       ctx.strokeRect(ax - 5, ay - 5, 10, 10);
+    }
+    // Rota do avião (linha tracejada) e posição atual dele
+    if (plane) {
+      const [x1, y1] = toMap(plane.x1, plane.z1);
+      const [x2, y2] = toMap(plane.x2, plane.z2);
+      ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (plane.active) {
+        const [ax, ay] = toMap(plane.x, plane.z);
+        ctx.font = '15px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✈️', ax, ay + 5);
+      }
     }
     // Jogador (seta na direção da câmera)
     const [px, py] = toMap(player.x, player.z);
