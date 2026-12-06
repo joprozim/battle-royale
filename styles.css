@@ -51,18 +51,14 @@ body.touch #bottom-left { left:calc(158px + env(safe-area-inset-left)); bottom:c
 body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:auto; }
 #joystick { position:absolute; left:calc(22px + env(safe-area-inset-left)); bottom:calc(26px + env(safe-area-inset-bottom)); width:124px; height:124px; border-radius:50%; background:rgba(255,255,255,.10); border:2px solid rgba(255,255,255,.35); pointer-events:auto; }
 #joystick-knob { position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%; background:rgba(255,255,255,.45); border:2px solid rgba(255,255,255,.7); transform:translate(-50%,-50%); }
-.tbtn { position:absolute; pointer-events:auto; border-radius:50%; border:2px solid rgba(255,255,255,.5); background:rgba(8,30,44,.55); color:#fff; font-size:24px; width:62px; height:62px; display:flex; align-items:center; justify-content:center; }
+/* 2.4.1: botões SEM posição individual. As regras antigas por ID
+   (#btn-swap { right:…; bottom:… } etc.) foram removidas: com os botões em
+   fluxo normal dentro do #touch-cluster, right/bottom antigos viravam
+   deslocamento relativo e jogavam os botões para o meio da tela. */
+.tbtn { position:static; pointer-events:auto; border-radius:50%; border:2px solid rgba(255,255,255,.5); background:rgba(8,30,44,.55); color:#fff; font-size:24px; width:62px; height:62px; display:flex; align-items:center; justify-content:center; }
 .tbtn:active, .tbtn.pressed { background:rgba(255,123,28,.8); }
 .fire-btn.pressed { background:rgba(255,80,20,.9); border-color:#ffd23f; box-shadow:0 0 0 4px rgba(255,210,63,.45), 0 0 22px rgba(255,123,28,.8); transform:scale(1.07); }
-.tbtn.big { width:96px; height:96px; font-size:42px; right:calc(24px + env(safe-area-inset-right)); bottom:calc(30px + env(safe-area-inset-bottom)); background:rgba(200,60,20,.55); }
-/* Botão lateral esquerdo de atirar (3 dedos): acima do joystick, sem cobri-lo. */
-#btn-fire-left { width:74px; height:74px; font-size:32px; left:calc(26px + env(safe-area-inset-left)); top:calc(150px + env(safe-area-inset-top)); background:rgba(200,60,20,.5); }
-.tbtn.small { width:54px; height:54px; font-size:21px; }
-#btn-jump { right:calc(132px + env(safe-area-inset-right)); bottom:calc(34px + env(safe-area-inset-bottom)); }
-#btn-reload { right:calc(38px + env(safe-area-inset-right)); bottom:calc(138px + env(safe-area-inset-bottom)); }
-#btn-swap { right:calc(106px + env(safe-area-inset-right)); bottom:calc(112px + env(safe-area-inset-bottom)); }
-#btn-barrier { right:calc(168px + env(safe-area-inset-right)); bottom:calc(108px + env(safe-area-inset-bottom)); }
-#btn-heal { right:calc(196px + env(safe-area-inset-right)); bottom:calc(34px + env(safe-area-inset-bottom)); }
+.tbtn.big { background:rgba(200,60,20,.55); }
 
 /* ---------- Menus ---------- */
 #menu,#end-screen { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:16px; background:radial-gradient(ellipse at 50% 30%, rgba(255,123,28,.28), rgba(4,24,36,.88) 70%); overflow-y:auto; }
@@ -94,14 +90,6 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
 @media (max-height:500px) {
   #minimap { width:104px; height:104px; }
   body.touch #bottom-right { top:calc(122px + env(safe-area-inset-top)); }
-  #btn-reload { bottom:calc(130px + env(safe-area-inset-bottom)); }
-  #btn-swap { bottom:calc(104px + env(safe-area-inset-bottom)); }
-  #btn-barrier { bottom:calc(100px + env(safe-area-inset-bottom)); }
-}
-@media (orientation:portrait) and (max-width:640px) {
-  body.touch #bottom-left { left:calc(12px + env(safe-area-inset-left)); bottom:calc(168px + env(safe-area-inset-bottom)); width:52vw; }
-  #btn-heal { right:calc(150px + env(safe-area-inset-right)); bottom:calc(118px + env(safe-area-inset-bottom)); }
-  #btn-barrier { right:calc(96px + env(safe-area-inset-right)); bottom:calc(186px + env(safe-area-inset-bottom)); }
 }
 
 /* Avião e paraquedas (1.1) */
@@ -194,10 +182,8 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
 #scope::before,#scope::after { content:""; position:absolute; background:rgba(0,0,0,.85); }
 #scope::before { left:50%; top:calc(50% - 31vmin); width:2px; height:62vmin; transform:translateX(-50%); }
 #scope::after { top:50%; left:calc(50% - 31vmin); height:2px; width:62vmin; transform:translateY(-50%); }
-#btn-aim { right:calc(140px + env(safe-area-inset-right)); bottom:calc(150px + env(safe-area-inset-bottom)); width:66px; height:66px; font-size:28px; background:rgba(20,90,140,.55); }
+#btn-aim { background:rgba(20,90,140,.55); }
 #btn-aim.pressed { background:rgba(33,230,255,.75); border-color:#fff; }
-#btn-smoke { right:calc(222px + env(safe-area-inset-right)); bottom:calc(108px + env(safe-area-inset-bottom)); }
-#btn-energy { right:calc(222px + env(safe-area-inset-right)); bottom:calc(168px + env(safe-area-inset-bottom)); }
 #profile-title { font-size:12px; font-weight:800; color:#ffd23f; }
 .pass-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:15px; }
 #pass-level { color:#ffd23f; font-size:19px; }
@@ -219,19 +205,18 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
 #boss-name { font-size:15px; font-weight:900; color:#ffd23f; text-shadow:0 2px 6px rgba(0,0,0,.8); margin-bottom:3px; }
 #boss-track { height:14px; border:2px solid rgba(255,210,63,.85); border-radius:999px; background:rgba(0,0,0,.55); overflow:hidden; }
 #boss-fill { height:100%; width:100%; background:linear-gradient(90deg,#e03c31,#ff7b1c,#ffd23f); transition:width .18s; }
-#btn-crouch { right:calc(222px + env(safe-area-inset-right)); bottom:calc(34px + env(safe-area-inset-bottom)); }
 #weapon-name.gold-weapon { color:#ffd23f; text-shadow:0 0 10px rgba(255,190,0,.9), 0 2px 4px rgba(0,0,0,.7); }
 
-/* ---------- 2.4: HUD uniforme por resolução/orientação ----------
+/* ---------- 2.4/2.4.1: HUD uniforme por resolução/orientação ----------
    A escala real é calculada em hud.js (classifyHudViewport) e gravada nas
    variáveis abaixo; os valores aqui são só o reserva antes do JS rodar.
    Safe-area (notch) continua via env() em cada canto. */
 :root {
   --hud-scale: 1;
-  --btn-size: clamp(46px, 12.5vmin, 68px);
-  --fire-size: clamp(62px, 16.5vmin, 92px);
-  --item-size: clamp(38px, 10.25vmin, 56px);
-  --joy-size: clamp(96px, 27vmin, 132px);
+  --btn-size: clamp(48px, 13.5vmin, 58px);
+  --fire-size: clamp(64px, 17.5vmin, 78px);
+  --item-size: clamp(40px, 11vmin, 46px);
+  --joy-size: clamp(92px, 26vmin, 120px);
   --minimap-size: clamp(88px, 24vmin, 150px);
   --hud-gap: 9px;
   --hud-edge: 10px;
@@ -263,30 +248,40 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
 #reload-text { font-size: 11px; }
 body.touch #bottom-right { top: calc(var(--hud-edge) + env(safe-area-inset-top) + var(--minimap-size) + 6px); bottom: auto; }
 
-/* Botões: UM tamanho base para ação, atirar maior, itens menores iguais */
+/* Botões: UM tamanho base para ação, atirar maior, itens menores iguais.
+   2.4.1: TODOS em fluxo normal (position:static) dentro de UM container
+   fixo no canto inferior direito — nenhum botão tem top/left/right/bottom
+   ou transform próprio, então nada escapa para o meio da tela. */
 #touch-ui { pointer-events: none; }
 #joystick { left: calc(var(--hud-edge) + env(safe-area-inset-left)); bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom)); width: var(--joy-size); height: var(--joy-size); }
 #joystick-knob { width: 44%; height: 44%; }
-.tbtn { position: relative; right: auto; bottom: auto; left: auto; top: auto; flex: 0 0 auto;
+.tbtn { position: static; flex: 0 0 auto;
   width: var(--btn-size); height: var(--btn-size); font-size: calc(var(--btn-size) * .42);
   border-width: 1.5px; background: rgba(8,30,44,.48); line-height: 1; padding: 0; }
-.tbtn.big { width: var(--fire-size); height: var(--fire-size); font-size: calc(var(--fire-size) * .46); right: auto; bottom: auto; background: rgba(200,60,20,.5); }
+.tbtn.big { width: var(--fire-size); height: var(--fire-size); font-size: calc(var(--fire-size) * .46); background: rgba(200,60,20,.5); }
 .tbtn.small, .tbtn.item-btn { width: var(--item-size); height: var(--item-size); font-size: calc(var(--item-size) * .44); }
-#btn-aim { width: var(--btn-size); height: var(--btn-size); font-size: calc(var(--btn-size) * .42); right: auto; bottom: auto; }
 .tbtn.empty { opacity: .32; filter: grayscale(.7); }
 .fire-btn.pressed { transform: scale(1.04); }
 
-/* Grade organizada no canto inferior direito, sem sobreposição */
-#action-cluster { position: absolute; pointer-events: none;
+/* Container único ancorado no canto inferior direito (com safe-area).
+   Paisagem: itens em grade 2x2 à esquerda das ações — altura total é só
+   ação+atirar (~36% de 330px úteis), sem invadir o centro.
+   Retrato: fileira de itens acima da grade de ações. */
+#touch-cluster { position: fixed; z-index: 6; pointer-events: none;
   right: calc(var(--hud-edge) + env(safe-area-inset-right));
   bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: var(--btn-size) var(--btn-size) var(--fire-size);
+  display: flex; gap: var(--hud-gap); align-items: flex-end; }
+#action-cluster { display: grid; pointer-events: none;
+  grid-template-columns: var(--btn-size) var(--btn-size) var(--fire-size);
   grid-template-rows: var(--btn-size) var(--fire-size);
   gap: var(--hud-gap); align-items: end; justify-items: end; }
-#item-row { position: absolute; pointer-events: none;
-  right: calc(var(--hud-edge) + env(safe-area-inset-right));
-  bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom) + var(--fire-size) + var(--btn-size) + var(--hud-gap) * 2);
-  display: flex; gap: var(--hud-gap); justify-content: flex-end; }
+#item-row { display: grid; pointer-events: none;
+  grid-template-columns: var(--item-size) var(--item-size);
+  gap: var(--hud-gap); align-content: end; }
+@media (orientation: portrait) {
+  #touch-cluster { flex-direction: column; align-items: flex-end; }
+  #item-row { display: flex; }
+}
 #btn-fire-left { position: absolute; width: var(--btn-size); height: var(--btn-size);
   font-size: calc(var(--btn-size) * .42);
   left: calc(var(--hud-edge) + env(safe-area-inset-left));
@@ -294,7 +289,7 @@ body.touch #bottom-right { top: calc(var(--hud-edge) + env(safe-area-inset-top) 
   background: rgba(200,60,20,.46); }
 
 /* Vida/inventário fora do caminho dos botões e do personagem */
-body.touch.hud-landscape #bottom-left { left: 50%; transform: translateX(-50%); width: min(238px, 30vw); }
+body.touch.hud-landscape #bottom-left { left: 50%; transform: translateX(-50%); width: min(220px, 28vw); }
 body.touch.hud-landscape #items-line { margin-left: auto; margin-right: auto; }
 body.touch.hud-portrait #bottom-left { left: 50%; transform: translateX(-50%); width: min(320px, 84vw);
   bottom: calc(var(--hud-edge) + env(safe-area-inset-bottom) + var(--fire-size) + var(--btn-size) + var(--item-size) + var(--hud-gap) * 3 + 8px); }

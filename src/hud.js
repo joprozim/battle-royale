@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS } from './config.js?v=2.4';
+import { MAP_RADIUS } from './config.js?v=2.4.1';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -17,12 +17,15 @@ export function classifyHudViewport(width, height, dpr = 1, coarsePointer = fals
   if (shortSide <= 430) category = 'phone-small';
   else if (shortSide <= 600) category = 'phone-large';
   else if (shortSide <= 900 || coarsePointer) category = 'tablet';
-  // Botões uniformes: ação ~12,5% do lado curto; atirar um pouco maior;
-  // itens um pouco menores, mas todos iguais entre si.
-  const button = Math.round(clampHud(shortSide * 0.125, 46, 68));
-  const fireButton = Math.round(clampHud(shortSide * 0.165, 62, 92));
-  const itemButton = Math.round(button * 0.82);
-  const joystick = Math.round(clampHud(shortSide * 0.27, 96, 132));
+  // Botões uniformes (2.4.1): no celular paisagem, ação 48–54px,
+  // atirar ~68px, itens ~42px — grade total (ação+atirar) fica abaixo de
+  // 40% da altura útil mesmo com a barra do navegador (~330px).
+  // Retrato é mais estreito: botões um pouco menores para o cluster
+  // inteiro caber na metade direita da tela.
+  const button = Math.round(portrait ? clampHud(shortSide * 0.125, 44, 50) : clampHud(shortSide * 0.135, 48, 58));
+  const fireButton = Math.round(portrait ? clampHud(shortSide * 0.16, 58, 64) : clampHud(shortSide * 0.175, 64, 78));
+  const itemButton = Math.round(portrait ? clampHud(shortSide * 0.10, 36, 40) : clampHud(shortSide * 0.11, 40, 46));
+  const joystick = Math.round(clampHud(shortSide * 0.26, 92, 120));
   const minimap = category === 'desktop'
     ? 150
     : Math.round(clampHud(shortSide * (portrait ? 0.28 : 0.24), 88, 132));

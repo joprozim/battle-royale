@@ -1,17 +1,17 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=2.4';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest } from './utils.js?v=2.4';
-import { getTexture } from './textures.js?v=2.4';
-import { buildWorld } from './world.js?v=2.4';
-import { makeCharacter } from './character.js?v=2.4';
-import { createVehicles, syncVehicle } from './vehicles.js?v=2.4';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=2.4';
-import { Input } from './input.js?v=2.4';
-import { Hud } from './hud.js?v=2.4';
-import { unlockAudio, sfx } from './audio.js?v=2.4';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.4';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.4';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=2.4.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest } from './utils.js?v=2.4.1';
+import { getTexture } from './textures.js?v=2.4.1';
+import { buildWorld } from './world.js?v=2.4.1';
+import { makeCharacter } from './character.js?v=2.4.1';
+import { createVehicles, syncVehicle } from './vehicles.js?v=2.4.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=2.4.1';
+import { Input } from './input.js?v=2.4.1';
+import { Hud } from './hud.js?v=2.4.1';
+import { unlockAudio, sfx } from './audio.js?v=2.4.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.4.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.4.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
