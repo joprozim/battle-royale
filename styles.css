@@ -166,3 +166,7 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
   #lobby-panel.open { transform:none; }
   #lobby-bottom { right:calc(12px + env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); }
 }
+
+/* Botão de veículo: pílula visível no PC e no celular quando perto do buggy */
+#btn-vehicle { position:fixed; right:calc(24px + env(safe-area-inset-right)); bottom:calc(210px + env(safe-area-inset-bottom)); z-index:6; pointer-events:auto; border:2px solid rgba(255,210,63,.8); border-radius:999px; background:rgba(200,60,20,.85); color:#fff; font-size:17px; font-weight:900; padding:14px 20px; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.45); touch-action:none; }
+#btn-vehicle:active { background:rgba(255,123,28,.95); }
