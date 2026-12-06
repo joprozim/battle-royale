@@ -36,31 +36,31 @@ export function buildWorld(scene) {
 
   // Céu, névoa e luzes
   scene.background = new THREE.Color(0x8fd3f4);
-  scene.fog = new THREE.Fog(0x8fd3f4, 170, 560);
+  scene.fog = new THREE.Fog(0x8fd3f4, 260, 980);
   scene.add(new THREE.HemisphereLight(0xd8f2ff, 0x5d8a4a, 0.95));
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.65);
   sun.position.set(120, 180, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
-  sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
-  sun.shadow.camera.far = 460;
+  sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
+  sun.shadow.camera.top = 95; sun.shadow.camera.bottom = -95;
+  sun.shadow.camera.far = 620;
   sun.shadow.bias = -0.0008;
   scene.add(sun);
   scene.add(sun.target);
 
   // Água, areia e grama
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mat(0x1b7fb8));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(3800, 3800), mat(0x1b7fb8));
   water.rotation.x = -Math.PI / 2;
   water.position.y = -1.4;
   scene.add(water);
 
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(318, 328, 2.4, 48), mat(0xe8d29a));
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(530, 544, 2.4, 56), mat(0xe8d29a));
   sand.position.y = -1.2;
   sand.receiveShadow = true;
   scene.add(sand);
 
-  const grass = new THREE.Mesh(new THREE.CircleGeometry(308, 52), mat(0x67b34d));
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(514, 60), mat(0x67b34d));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = 0.02;
   grass.receiveShadow = true;
@@ -68,8 +68,8 @@ export function buildWorld(scene) {
 
   // Manchas de grama de outro tom (instanciadas, sem colisão)
   const patches = [];
-  for (let i = 0; i < 240; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 296;
+  for (let i = 0; i < 420; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 494;
     patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 5 + rng() * 13 });
   }
   const patchMesh = instanced(new THREE.CircleGeometry(1, 10), mat(0x5aa544), patches);
@@ -78,7 +78,7 @@ export function buildWorld(scene) {
 
   // Estradas de terra cruzando a ilha
   const roadMat = mat(0xb99a68);
-  for (const [w, d, x, z] of [[580, 10, 0, 0], [10, 580, 0, 0], [430, 8, -50, 140], [8, 430, 150, -40], [380, 8, 40, -170], [8, 380, -170, 30]]) {
+  for (const [w, d, x, z] of [[970, 11, 0, 0], [11, 970, 0, 0], [740, 9, -80, 232], [9, 740, 248, -66], [650, 9, 66, -282], [9, 650, -282, 50], [560, 8, -250, -250], [8, 560, 300, 240]]) {
     const road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), roadMat);
     road.position.set(x, 0.035, z);
     road.receiveShadow = true;
@@ -87,7 +87,7 @@ export function buildWorld(scene) {
 
   // Faixas centrais das estradas principais (instanciadas, sem colisão)
   const dashes = [];
-  for (let t = -276; t <= 276; t += 9) {
+  for (let t = -462; t <= 462; t += 9) {
     if (Math.abs(t) > 7) {
       dashes.push({ x: t, y: 0.085, z: 0, sx: 3.4, sy: 0.03, sz: 0.45 });
       dashes.push({ x: 0, y: 0.085, z: t, sx: 0.45, sy: 0.03, sz: 3.4 });
@@ -99,10 +99,10 @@ export function buildWorld(scene) {
 
   // Nuvens baixas instanciadas (deriva leve no loop principal)
   const cloudTransforms = [];
-  for (let i = 0; i < 38; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 330;
-    const s = 9 + rng() * 16;
-    cloudTransforms.push({ x: Math.cos(a) * r, y: 68 + rng() * 42, z: Math.sin(a) * r, sx: s, sy: s * 0.24, sz: s * 0.55, ry: rng() * Math.PI });
+  for (let i = 0; i < 58; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 560;
+    const s = 11 + rng() * 20;
+    cloudTransforms.push({ x: Math.cos(a) * r, y: 82 + rng() * 55, z: Math.sin(a) * r, sx: s, sy: s * 0.24, sz: s * 0.55, ry: rng() * Math.PI });
   }
   const clouds = instanced(new THREE.SphereGeometry(1, 10, 7),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, fog: false }), cloudTransforms);
@@ -113,14 +113,19 @@ export function buildWorld(scene) {
   // ---- Vilarejos: casas instanciadas (corpo + telhado) ----
   // Pontos de interesse da 1.0: vilarejos espalhados pela ilha maior.
   const villages = [
-    { x: -150, z: -120, n: 9 }, { x: 140, z: -150, n: 8 }, { x: -120, z: 150, n: 8 },
-    { x: 165, z: 125, n: 7 }, { x: 0, z: -14, n: 7 }, { x: -225, z: 14, n: 5 },
-    { x: 225, z: -10, n: 5 }, { x: -40, z: -225, n: 6 }, { x: 55, z: 230, n: 6 },
-    { x: -215, z: -195, n: 5 }, { x: 215, z: 200, n: 5 }, { x: 190, z: -215, n: 4 },
+    { x: -245, z: -195, n: 11 }, { x: 230, z: -245, n: 10 }, { x: -195, z: 245, n: 10 },
+    { x: 270, z: 205, n: 9 }, { x: 0, z: -24, n: 9 }, { x: -365, z: 24, n: 7 },
+    { x: 365, z: -16, n: 7 }, { x: -65, z: -365, n: 8 }, { x: 90, z: 375, n: 8 },
+    { x: -350, z: -315, n: 7 }, { x: 350, z: 325, n: 7 }, { x: 310, z: -350, n: 6 },
+    { x: -390, z: 180, n: 6 }, { x: 395, z: 150, n: 6 }, { x: -180, z: -390, n: 6 },
+    { x: 190, z: 400, n: 6 }, { x: -400, z: -60, n: 6 }, { x: 410, z: -120, n: 5 },
   ];
-  const houseBodies = [], houseRoofs = [], houseColors = [];
-  const houseFoundations = [], houseDoors = [], houseWindows = [];
-  // 1.4: cada vilarejo/bairro tem paleta própria de casas e telhados.
+  // 2.0: casas ENTERÁVEIS — paredes com vão de porta (lado +X), janelas
+  // nas laterais, piso, móveis e loot dentro. Colisor por parede.
+  const houseWalls = [], wallColors = [], houseRoofs = [], roofColors = [];
+  const houseFoundations = [], houseFloors = [], houseGlass = [], openDoors = [];
+  const furniture = [], furnitureColors = [];
+  const houseDoors = []; // {x,z} da porta de cada casa (bots usam p/ entrar)
   const palettes = [
     [0xf6e3c5, 0xf9c784, 0xffe8a3], [0xcfe3f2, 0xa8cbe8, 0xdfe7e2],
     [0xf4d8cd, 0xf2a65a, 0xffc4a3], [0xd8f0d0, 0xa8d8a8, 0xf6e3c5],
@@ -135,54 +140,90 @@ export function buildWorld(scene) {
     [0x2e7d8a, 0x33566b], [0xc8553d, 0xa63d2a], [0x8a4a5d, 0xa63d2a],
     [0x5d6d7e, 0x33566b], [0xa63d2a, 0xc8553d], [0x588157, 0x33566b],
   ];
-  const roofColors = [];
   const placed = [];
   const tooClose = (x, z, d) => placed.some((p) => Math.hypot(p.x - x, p.z - z) < d);
+  const WT = 0.38; // espessura da parede
+  const wall = (x, y, z, sx, sy, sz, color, bottom = 0) => {
+    houseWalls.push({ x, y, z, sx, sy, sz });
+    wallColors.push(color);
+    colliders.push({
+      minX: x - sx / 2, maxX: x + sx / 2, minZ: z - sz / 2, maxZ: z + sz / 2,
+      top: y + sy / 2, bottom,
+    });
+  };
 
   villages.forEach((v, villageIdx) => {
     for (let i = 0; i < v.n; i++) {
       let x = 0, z = 0, ok = false;
-      for (let tries = 0; tries < 24 && !ok; tries++) {
-        x = v.x + (rng() - 0.5) * 80;
-        z = v.z + (rng() - 0.5) * 80;
-        ok = Math.hypot(x, z) < 284 && !tooClose(x, z, 20) && Math.abs(x) > 12 && Math.abs(z) > 12;
+      for (let tries = 0; tries < 30 && !ok; tries++) {
+        x = v.x + (rng() - 0.5) * 105;
+        z = v.z + (rng() - 0.5) * 105;
+        ok = Math.hypot(x, z) < 466 && !tooClose(x, z, 22) && Math.abs(x) > 14 && Math.abs(z) > 14
+          && Math.hypot(x - 36, z - 36) > 30 && Math.hypot(x + 42, z - 58) > 30;
       }
       if (!ok) continue;
       placed.push({ x, z });
-      const w = 8.4 + rng() * 4.6, d = 8.4 + rng() * 4.6, h = 4.1 + rng() * 2.1; // 1.3: casas ~20% maiores
-      houseBodies.push({ x, y: h / 2, z, sx: w, sy: h, sz: d });
+      const w = 9.5 + rng() * 5, d = 9.5 + rng() * 5, h = 4.4 + rng() * 2.0;
       const palette = palettes[villageIdx % palettes.length];
-      houseColors.push(palette[Math.floor(rng() * palette.length)]);
+      const color = palette[Math.floor(rng() * palette.length)];
       const roofsOfVillage = roofPalettes[villageIdx % roofPalettes.length];
       roofColors.push(roofsOfVillage[Math.floor(rng() * roofsOfVillage.length)]);
-      houseRoofs.push({ x, y: h + 1.55, z, ry: Math.PI / 4, sx: w * 0.8, sy: 3.1, sz: d * 0.8 });
-      // Fundação, porta (lado +X, onde fica o loot) e janelas nas faces ±Z
-      houseFoundations.push({ x, y: 0.18, z, sx: w + 0.5, sy: 0.36, sz: d + 0.5 });
-      houseDoors.push({ x: x + w / 2 + 0.04, y: 1.18, z, sx: 0.09, sy: 2.36, sz: 1.15 });
+      houseRoofs.push({ x, y: h + 1.7, z, ry: Math.PI / 4, sx: w * 0.82, sy: 3.4, sz: d * 0.82 });
+      houseFoundations.push({ x, y: 0.16, z, sx: w + 0.7, sy: 0.32, sz: d + 0.7 });
+      houseFloors.push({ x, y: 0.34, z, sx: w - 0.4, sy: 0.1, sz: d - 0.4 });
+      // Parede dos fundos (-X) inteira
+      wall(x - w / 2 + WT / 2, h / 2, z, WT, h, d, color);
+      // Parede da frente (+X) com vão de porta de 1,7 m no meio + lintel
+      const segLen = (d - 1.7) / 2;
+      wall(x + w / 2 - WT / 2, h / 2, z - 0.85 - segLen / 2, WT, h, segLen, color);
+      wall(x + w / 2 - WT / 2, h / 2, z + 0.85 + segLen / 2, WT, h, segLen, color);
+      wall(x + w / 2 - WT / 2, (2.55 + h) / 2, z, WT, h - 2.55, 1.7, color, 2.55);
+      // Porta aberta encostada na parede (visual)
+      openDoors.push({ x: x + w / 2 + 0.55, y: 1.28, z: z - 1.35, ry: 0.5, sx: 0.09, sy: 2.45, sz: 1.55 });
+      houseDoors.push({ x: x + w / 2 + 1.6, z, ix: x, iz: z });
+      // Laterais (±Z) com duas janelas: faixa baixa, faixa alta e pilares
       for (const side of [-1, 1]) {
-        for (const off of [-0.24, 0.24]) {
-          houseWindows.push({ x: x + off * w, y: h * 0.6, z: z + side * (d / 2 + 0.04), sx: 1.25, sy: 1.1, sz: 0.09 });
+        const wz = z + side * (d / 2 - WT / 2);
+        wall(x, 0.52, wz, w, 1.05, WT, color);                       // embaixo da janela
+        wall(x, (2.3 + h) / 2, wz, w, h - 2.3, WT, color, 2.3);      // acima da janela
+        const pillar = (px, pw) => wall(px, (1.05 + 2.3) / 2, wz, pw, 1.25, WT, color, 1.05);
+        pillar(x - w / 2 + 0.7, 1.4);
+        pillar(x, 1.6);
+        pillar(x + w / 2 - 0.7, 1.4);
+        for (const off of [-0.25, 0.25]) {
+          houseGlass.push({ x: x + off * w, y: 1.67, z: wz, sx: w * 0.34, sy: 1.2, sz: 0.06 });
         }
       }
-      colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top: h });
-      // Loot na porta e nos fundos da casa
-      lootPoints.push({ x: x + w / 2 + 2.0, z });
-      lootPoints.push({ x: x - w / 2 - 2.0, z: z + (rng() - 0.5) * d });
+      // Móveis simples dentro: mesa, caixas e cama (com colisor baixo)
+      const furn = (fx, fz, sx, sy, sz, c) => {
+        furniture.push({ x: fx, y: 0.39 + sy / 2, z: fz, sx, sy, sz });
+        furnitureColors.push(c);
+        colliders.push({ minX: fx - sx / 2, maxX: fx + sx / 2, minZ: fz - sz / 2, maxZ: fz + sz / 2, top: 0.39 + sy });
+      };
+      furn(x - w / 4, z - d / 4, 2.4, 0.85, 1.4, 0x8a6a42);           // mesa
+      furn(x - w / 2 + 1.5, z + d / 2 - 1.6, 1.3, 1.3, 1.3, 0xb07a45); // caixa
+      if (rng() < 0.7) furn(x + w / 4, z + d / 2 - 1.4, 2.6, 0.65, 1.5, 0x5d7fa8); // cama
+      if (rng() < 0.5) furn(x - w / 2 + 1.4, z - d / 2 + 1.4, 1.1, 2.0, 1.1, 0x6b4a2b); // armário
+      // Loot: dois dentro da casa, um na porta
+      lootPoints.push({ x: x + (rng() - 0.5) * (w - 4), z: z + (rng() - 0.5) * (d - 4), inside: true });
+      lootPoints.push({ x: x - w / 4 + 1.8, z: z - d / 4, inside: true });
+      lootPoints.push({ x: x + w / 2 + 2.4, z });
     }
   });
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), houseBodies, houseColors));
-  const roofs = instanced(new THREE.ConeGeometry(1, 1, 4), mat(0xffffff), houseRoofs, roofColors);
-  scene.add(roofs);
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), houseWalls, wallColors));
+  scene.add(instanced(new THREE.ConeGeometry(1, 1, 4), mat(0xffffff), houseRoofs, roofColors));
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x9a8f7d), houseFoundations));
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x6b4423), houseDoors));
-  const windowsMesh = instanced(new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshBasicMaterial({ color: 0xbfe9ff }), houseWindows);
-  windowsMesh.castShadow = false;
-  scene.add(windowsMesh);
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xcbb590), houseFloors));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x6b4423), openDoors));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), furniture, furnitureColors));
+  const glassMesh = instanced(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45 }), houseGlass);
+  glassMesh.castShadow = false;
+  scene.add(glassMesh);
 
   // ---- Farol (marco central da ilha) ----
   const lighthouse = new THREE.Group();
-  const lhX = 26, lhZ = -34;
+  const lhX = 44, lhZ = -58;
   const stripeColors = [0xf4f4f4, 0xff7b1c, 0xf4f4f4, 0xff7b1c];
   stripeColors.forEach((c, i) => {
     const seg = new THREE.Mesh(new THREE.CylinderGeometry(3.55 - i * 0.37, 3.9 - i * 0.37, 5.05, 14), mat(c));
@@ -204,10 +245,10 @@ export function buildWorld(scene) {
 
   // ---- Árvores instanciadas ----
   const trunks = [], canopies = [], canopyColors = [];
-  for (let i = 0; i < 280; i++) {
-    const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 278;
+  for (let i = 0; i < 560; i++) {
+    const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 462;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (tooClose(x, z, 9) || Math.abs(x) < 8 || Math.abs(z) < 8) continue;
+    if (tooClose(x, z, 11) || Math.abs(x) < 9 || Math.abs(z) < 9) continue;
     const s = 0.95 + rng() * 0.8;
     trunks.push({ x, y: 1.1 * s, z, sx: 0.42 * s, sy: 2.2 * s, sz: 0.42 * s });
     canopies.push({ x, y: (2.2 + 1.7) * s, z, sx: 1.9 * s, sy: 3.6 * s, sz: 1.9 * s });
@@ -219,11 +260,11 @@ export function buildWorld(scene) {
 
   // ---- Caixas e barris (cobertura baixa) ----
   const crates = [], barrels = [];
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 300; i++) {
     const near = placed.length && rng() < 0.65 ? placed[Math.floor(rng() * placed.length)] : null;
     const x = near ? near.x + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     const z = near ? near.z + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
-    if (Math.hypot(x, z) > 294) continue;
+    if (Math.hypot(x, z) > 490) continue;
     const s = 1.35 + rng() * 0.85;
     const stack = rng() < 0.3 ? 2 : 1;
     for (let k = 0; k < stack; k++) {
@@ -232,9 +273,9 @@ export function buildWorld(scene) {
     colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, top: s * stack });
     if (rng() < 0.5) lootPoints.push({ x: x + s, z: z + s * 0.6 });
   }
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < 120; i++) {
     const x = (rng() - 0.5) * 2 * (half - 26), z = (rng() - 0.5) * 2 * (half - 26);
-    if (Math.hypot(x, z) > 292) continue;
+    if (Math.hypot(x, z) > 488) continue;
     barrels.push({ x, y: 0.78, z, sx: 0.74, sy: 1.55, sz: 0.74 });
     colliders.push({ minX: x - 0.55, maxX: x + 0.55, minZ: z - 0.55, maxZ: z + 0.55, top: 1.55 });
   }
@@ -243,10 +284,10 @@ export function buildWorld(scene) {
 
   // ---- Pedras ----
   const rocks = [];
-  for (let i = 0; i < 85; i++) {
-    const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 268;
+  for (let i = 0; i < 160; i++) {
+    const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 452;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (tooClose(x, z, 9)) continue;
+    if (tooClose(x, z, 11)) continue;
     const s = 1.25 + rng() * 2.3;
     rocks.push({ x, y: s * 0.42, z, ry: rng() * Math.PI, sx: s, sy: s * 0.85, sz: s });
     colliders.push({ minX: x - s * 0.62, maxX: x + s * 0.62, minZ: z - s * 0.62, maxZ: z + s * 0.62, top: s * 0.85 });
@@ -254,15 +295,15 @@ export function buildWorld(scene) {
   scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(0x8d99a6), rocks));
 
   // Pontos de loot espalhados pelo campo
-  for (let i = 0; i < 55; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 285;
+  for (let i = 0; i < 130; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 478;
     lootPoints.push({ x: Math.cos(a) * r, z: Math.sin(a) * r });
   }
 
 
   // ---- Torre de observação (marco novo da 1.0) ----
   const tower = new THREE.Group();
-  const twX = -165, twZ = 205;
+  const twX = -272, twZ = 338;
   for (const [ox, oz] of [[-3.0, -3.0], [3.0, -3.0], [-3.0, 3.0], [3.0, 3.0]]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.8, 17.2, 0.8), mat(0x7a5230));
     leg.position.set(ox, 8.6, oz);
@@ -341,25 +382,24 @@ export function buildWorld(scene) {
   scene.add(marketSign);
   lootPoints.push({ x: -42, z: 58 }, { x: -42, z: 44 });
 
-  // Píer na praia sul (120, 278 -> 304): deck baixo andável (topo 0,4 m,
-  // sobe com o degrau normal), postes na água e loot na ponta.
-  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(7, 0.4, 27), mat(0x9a7348));
-  pierDeck.position.set(120, 0.2, 291);
+  // Píer na praia sul (195, 448 -> 486): deck baixo andável com loot.
+  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(8, 0.4, 38), mat(0x9a7348));
+  pierDeck.position.set(195, 0.2, 467);
   pierDeck.receiveShadow = true;
   pierDeck.castShadow = true;
   scene.add(pierDeck);
-  colliders.push({ minX: 120 - 3.5, maxX: 120 + 3.5, minZ: 291 - 13.5, maxZ: 291 + 13.5, top: 0.4 });
+  colliders.push({ minX: 195 - 4, maxX: 195 + 4, minZ: 467 - 19, maxZ: 467 + 19, top: 0.4 });
   const pierPosts = [];
-  for (const pz of [282, 290, 298, 303]) {
-    pierPosts.push({ x: 117, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
-    pierPosts.push({ x: 123, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
+  for (const pz of [454, 464, 474, 483]) {
+    pierPosts.push({ x: 191.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
+    pierPosts.push({ x: 198.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
   }
   scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 7), mat(0x6b4a2b), pierPosts));
-  lootPoints.push({ x: 120, z: 300 }, { x: 120, z: 294 }, { x: 117.5, z: 297 });
+  lootPoints.push({ x: 195, z: 481 }, { x: 195, z: 472 }, { x: 192, z: 477 });
 
   // Postes de luz ao longo das estradas principais (fora da pista).
   const lampPoles = [], lampHeads = [];
-  for (let t = -252; t <= 252; t += 36) {
+  for (let t = -420; t <= 420; t += 42) {
     if (Math.abs(t) < 14) continue;
     for (const side of [-1, 1]) {
       lampPoles.push({ x: t, y: 2.6, z: side * 7.5, sx: 0.32, sy: 5.2, sz: 0.32 });
@@ -399,8 +439,8 @@ export function buildWorld(scene) {
 
   // Vegetação extra: arbustos e flores (sem colisão, só visual instanciado).
   const bushes = [], bushColors = [];
-  for (let i = 0; i < 170; i++) {
-    const a = rng() * Math.PI * 2, r = 16 + Math.sqrt(rng()) * 278;
+  for (let i = 0; i < 320; i++) {
+    const a = rng() * Math.PI * 2, r = 16 + Math.sqrt(rng()) * 466;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 7 || Math.abs(z) < 7) continue;
     const s = 0.8 + rng() * 1.3;
@@ -409,8 +449,8 @@ export function buildWorld(scene) {
   }
   scene.add(instanced(new THREE.SphereGeometry(1, 8, 6), mat(0xffffff), bushes, bushColors));
   const flowers = [], flowerColors = [];
-  for (let i = 0; i < 230; i++) {
-    const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 282;
+  for (let i = 0; i < 420; i++) {
+    const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 474;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 6 || Math.abs(z) < 6) continue;
     flowers.push({ x, y: 0.32, z, s: 0.28 + rng() * 0.22 });
@@ -422,9 +462,9 @@ export function buildWorld(scene) {
 
   // Palmeiras na faixa da praia (anel externo), com colisor no tronco.
   const palmTrunks = [], palmTops = [];
-  for (let i = 0; i < 44; i++) {
-    const a = (i / 44) * Math.PI * 2 + rng() * 0.12;
-    const r = 286 + rng() * 14;
+  for (let i = 0; i < 68; i++) {
+    const a = (i / 68) * Math.PI * 2 + rng() * 0.12;
+    const r = 480 + rng() * 16;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const lean = (rng() - 0.5) * 0.3;
     palmTrunks.push({ x, y: 3.1, z, rz: lean, sx: 0.5, sy: 6.2, sz: 0.5 });
@@ -435,5 +475,5 @@ export function buildWorld(scene) {
   scene.add(instanced(new THREE.ConeGeometry(1, 1, 8), mat(0x3f9e4d), palmTops));
 
 
-  return { colliders, lootPoints, sun, clouds };
+  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length };
 }

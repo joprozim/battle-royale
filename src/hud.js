@@ -14,6 +14,7 @@ export class Hud {
       reloadText: $('reload-text'), toast: $('toast'), centerMsg: $('center-msg'),
       hitmarker: $('hitmarker'), vignette: $('damage-vignette'),
       crosshair: $('crosshair'), dropBox: $('drop-box'), btnDrop: $('btn-drop'),
+      scope: $('scope'), smokes: $('smokes'),
       minimap: $('minimap'), dmgLayer: $('damage-numbers'),
     };
     this.toastTimer = 0;
@@ -55,6 +56,9 @@ export class Hud {
     e.zoneText.textContent = state.zoneText;
     e.zoneBox.classList.toggle('warn', state.zoneWarn);
     e.crosshair.classList.toggle('firing', !!state.firing);
+    e.crosshair.classList.toggle('ads', !!state.ads);
+    if (e.scope) e.scope.classList.toggle('hidden', !state.scope);
+    if (e.smokes) e.smokes.textContent = state.smokes ?? 0;
 
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
@@ -178,11 +182,12 @@ export class Hud {
     }
     // Veículos estacionados / dirigidos
     if (vehicles) {
-      ctx.fillStyle = '#ffd23f';
       ctx.strokeStyle = '#7a4d00';
       ctx.lineWidth = 1.2;
       for (const v of vehicles) {
         const [vx, vy] = toMap(v.x, v.z);
+        // buggy amarelo, moto rosa, picape azul
+        ctx.fillStyle = v.tipo === 'moto' ? '#ff2bd6' : v.tipo === 'picape' ? '#21e6ff' : '#ffd23f';
         ctx.fillRect(vx - 3.5, vy - 3.5, 7, 7);
         ctx.strokeRect(vx - 3.5, vy - 3.5, 7, 7);
       }

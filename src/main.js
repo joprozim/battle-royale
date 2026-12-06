@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { unlockAudio, sfx } from './audio.js';
 import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -23,10 +24,12 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1150);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1700);
 const world = buildWorld(scene);
 const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
+const passState = loadPass(); // passe de batalha + estatísticas
 const lobby = buildLobby(scene, getSkin(shopState.equipada)); // lobby 3D com a skin equipada
+lobby.setEmote(passState.emote);
 const hud = new Hud();
 
 const dynamicGroup = new THREE.Group();
@@ -43,7 +46,7 @@ scene.add(zoneMesh);
 
 // Tracers reutilizáveis
 const tracers = [];
-for (let i = 0; i < 36; i++) {
+for (let i = 0; i < 52; i++) {
   const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
   const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0 }));
   line.frustumCulled = false;
@@ -86,7 +89,7 @@ let matchTime = 0;
 let endTimer = -1;
 let shotsOnMap = [];
 let airdrops = [];
-let airdropSchedule = [70, 200];
+let airdropSchedule = [80, 230, 380];
 let camYaw = 0, camPitch = 0.32;
 let prevFiring = false;
 let menuAngle = 0;
@@ -104,6 +107,8 @@ window.addEventListener('keydown', (e) => {
 });
 let dropSoundT = 0;
 let matchAwarded = false; // moedas da partida já pagas?
+let adsT = 0;              // 0..1 quanto a mira ADS está aberta
+let smokes = [];           // nuvens de fumaça ativas {mesh,x,z,t}
 
 const input = new Input(canvas, onAction);
 
@@ -174,7 +179,7 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     weapons: [{ id: 'pistola', mag: WEAPONS.pistola.pente }],
     current: 0,
     reserve: { pistola: 48, leve: 60, sub: 72, rifle: 48, escopeta: 18, sniper: 10, pesado: 40, besta: 18, granadas: 8 },
-    heals: 1, barrierCharges: 2,
+    heals: 1, barrierCharges: 2, smokes: 1,
     fireCd: 0, reloadT: 0, healT: 0, kills: 0, damageDealt: 0, updateAcc: 0, recoilT: 0,
     // Salto de paraquedas: 'plane' | 'falling' | 'chute' | 'landed'
     dropState: 'landed', fallVel: 0, dropVX: 0, dropVZ: 0,
@@ -248,8 +253,8 @@ function setupDrop() {
   const angle = rand(0, Math.PI * 2);
   const dirX = Math.cos(angle), dirZ = Math.sin(angle);
   const perpX = -dirZ, perpZ = dirX;
-  const offset = rand(-115, 115);
-  const halfRoute = 395;
+  const offset = rand(-190, 190);
+  const halfRoute = 650;
   const startX = -dirX * halfRoute + perpX * offset;
   const startZ = -dirZ * halfRoute + perpZ * offset;
   const group = makePlaneMesh();
@@ -264,7 +269,7 @@ function setupDrop() {
     x: startX, z: startZ,
   };
   dropSoundT = 0;
-  camera.far = 1150;
+  camera.far = 1700;
   camera.updateProjectionMatrix();
 
   player.dropState = 'plane';
@@ -285,10 +290,10 @@ function setupDrop() {
     bot.jumpAt = plane.duration * clamp(f, 0.02, 0.96);
     const jx = startX + dirX * PLANE_SPEED * bot.jumpAt;
     const jz = startZ + dirZ * PLANE_SPEED * bot.jumpAt;
-    let tx = jx + perpX * rand(-105, 105) + dirX * rand(-40, 40);
-    let tz = jz + perpZ * rand(-105, 105) + dirZ * rand(-40, 40);
+    let tx = jx + perpX * rand(-175, 175) + dirX * rand(-60, 60);
+    let tz = jz + perpZ * rand(-175, 175) + dirZ * rand(-60, 60);
     const rr = Math.hypot(tx, tz);
-    if (rr > 282) { tx *= 282 / rr; tz *= 282 / rr; }
+    if (rr > 472) { tx *= 472 / rr; tz *= 472 / rr; }
     bot.dropTarget = { x: tx, z: tz };
     bot.dropState = 'plane';
     bot.pos.set(startX, PLANE_ALT, startZ);
@@ -327,7 +332,7 @@ function landCombatant(c) {
     hud.setDrop('', false);
     hud.centerMessage('🪂 Você pousou! Pegue loot e sobreviva!', 2.4);
     sfx.land();
-    camera.far = 680; // depois do pouso, desenha menos longe = mais FPS
+    camera.far = 920; // depois do pouso, desenha menos longe = mais FPS
     camera.updateProjectionMatrix();
     prevFiring = input.firing;
   }
@@ -352,7 +357,7 @@ function updateDropPhysics(c, dt, desiredVX, desiredVZ) {
   if (!inChute && c.pos.y <= CHUTE_ALT) {
     c.dropState = 'chute';
     if (!c.chute) {
-      c.chute = makeParachute(c.isPlayer ? 0xff7b1c : 0xf4f6f8);
+      c.chute = makeParachute(c.isPlayer ? passState.paraquedas : 0xf4f6f8);
       c.parts.group.add(c.chute);
     }
     c.chute.visible = true;
@@ -450,6 +455,7 @@ const LOOT_STYLE = {
   cura:    { color: 0xffffff, geo: new THREE.BoxGeometry(0.7, 0.5, 0.7) },
   placa:   { color: 0xff7b1c, geo: new THREE.BoxGeometry(1.0, 0.7, 0.18) },
   colete:  { color: 0x3fa7ff, geo: new THREE.BoxGeometry(0.76, 0.88, 0.38) },
+  fumaca:  { color: 0xb8c4ce, geo: new THREE.CylinderGeometry(0.3, 0.3, 0.62, 9) },
 };
 const lootMats = {};
 for (const [k, v] of Object.entries(LOOT_STYLE)) {
@@ -489,11 +495,12 @@ function spawnLoot() {
   for (const p of points) {
     const roll = Math.random();
     let type = 'municao';
-    if (roll < 0.34) type = 'arma';
-    else if (roll < 0.56) type = 'municao';
-    else if (roll < 0.74) type = 'cura';
-    else if (roll < 0.90) type = 'placa';
-    else type = 'colete';
+    if (roll < 0.32) type = 'arma';
+    else if (roll < 0.52) type = 'municao';
+    else if (roll < 0.68) type = 'cura';
+    else if (roll < 0.82) type = 'placa';
+    else if (roll < 0.92) type = 'colete';
+    else type = 'fumaca';
     const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMats[type]);
     mesh.position.set(p.x, 0.68, p.z);
     mesh.rotation.y = rand(0, Math.PI);
@@ -501,7 +508,7 @@ function spawnLoot() {
     const item = {
       type, mesh, taken: false,
       weaponId: type === 'arma' ? choice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'pesado', 'besta', 'sniper', 'granadas', 'leve', 'sub']) : null,
-      pos: { x: p.x, z: p.z }, phase: rand(0, Math.PI * 2),
+      pos: { x: p.x, z: p.z }, phase: rand(0, Math.PI * 2), inside: !!p.inside,
     };
     lootItems.push(item);
     addLootToGrid(item);
@@ -514,7 +521,9 @@ function resetMatch() {
   refreshColliders();
   shotsOnMap = [];
   airdrops = [];
-  airdropSchedule = [70, 200];
+  airdropSchedule = [80, 230, 380];
+  smokes = [];
+  adsT = 0;
   matchTime = 0;
   endTimer = -1;
   matchAwarded = false;
@@ -523,8 +532,11 @@ function resetMatch() {
   plane = null;
   const skin = getSkin(shopState.equipada);
   player = makeCombatant('Você', true, skin.camisa, { x: 0, z: 0 }, skin);
+  const botSkins = SKINS.filter((sk) => !sk.passe);
   for (let i = 0; i < BOT_COUNT; i++) {
-    bots.push(makeCombatant(BOT_NAMES[i % BOT_NAMES.length], false, BOT_COLORS[i % BOT_COLORS.length], { x: 0, z: 0 }));
+    // ~1/3 dos bots usa skin da loja; o resto, cores variadas
+    const skin = Math.random() < 0.34 ? botSkins[Math.floor(Math.random() * botSkins.length)] : null;
+    bots.push(makeCombatant(BOT_NAMES[i % BOT_NAMES.length], false, BOT_COLORS[i % BOT_COLORS.length], { x: 0, z: 0 }, skin));
   }
 
   spawnLoot();
@@ -534,9 +546,9 @@ function resetMatch() {
   setupDrop(); // todo mundo começa no avião e pula de paraquedas
 
   zone = {
-    x: 0, z: 0, r: 294, phase: 0, mode: 'espera',
+    x: 0, z: 0, r: 492, phase: 0, mode: 'espera',
     timer: ZONE_PHASES[0].espera,
-    fromX: 0, fromZ: 0, fromR: 294, toX: 0, toZ: 0, toR: ZONE_PHASES[0].raio,
+    fromX: 0, fromZ: 0, fromR: 492, toX: 0, toZ: 0, toR: ZONE_PHASES[0].raio,
     dano: ZONE_PHASES[0].dano,
   };
   zoneMesh.visible = true;
@@ -553,7 +565,7 @@ function startMatch() {
   lobby.setVisible(false);
   document.getElementById('end-screen').classList.add('hidden');
   hud.show();
-  hud.centerMessage('✈️ 50 jogadores no avião! Pule quando quiser!', 2.6);
+  hud.centerMessage('✈️ 100 jogadores no avião! Pule quando quiser!', 2.6);
   if (!input.isTouch) canvas.requestPointerLock?.();
 }
 
@@ -567,15 +579,19 @@ function endMatch(won, position) {
   document.getElementById('end-detail').textContent = won
     ? 'Você foi o último de pé na Ilha Laranja!'
     : 'Você caiu na ilha… mas a próxima partida é sua.';
-  let reward = 0;
+  let reward = 0, xpGain = 0, passLvl = passLevel(passState);
   if (!matchAwarded) {
     matchAwarded = true;
     reward = awardMatch(shopState, { kills: player.kills, position, won, seconds: matchTime });
+    const rec = recordMatch(passState, { kills: player.kills, position, won, seconds: matchTime });
+    xpGain = rec.xp; passLvl = rec.level;
     saveShop(shopState);
+    savePass(passState);
     updateShopUI();
+    updatePassUI();
   }
   document.getElementById('end-stats').textContent =
-    `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Tempo de partida: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')} · 🪙 +${reward} moedas`;
+    `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Tempo: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')} · 🪙 +${reward.toLocaleString('pt-BR')} moedas · ⭐ +${xpGain} XP do passe (Nv. ${passLvl})`;
   document.getElementById('end-screen').classList.remove('hidden');
   hud.setDrop('', false);
   if (plane && !plane.gone) { plane.gone = true; scene.remove(plane.group); }
@@ -597,6 +613,7 @@ function returnToLobby() {
   hud.hide();
   hud.setDrop('', false);
   updateShopUI();
+  updatePassUI();
 }
 
 function aliveCount() {
@@ -631,6 +648,7 @@ function onAction(action) {
   else if (action === 'weapon2' && player.weapons[1]) { player.current = 1; player.reloadT = 0; }
   else if (action === 'barrier') placeBarrier(player, camYaw);
   else if (action === 'heal') startHeal(player);
+  else if (action === 'smoke') throwSmoke(player);
 }
 
 function tryJump(c) {
@@ -665,7 +683,7 @@ function placeBarrier(c, yaw) {
   const x = c.pos.x + fx * 2.0, z = c.pos.z + fz * 2.0;
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 1.8, 0.24),
-    new THREE.MeshLambertMaterial({ color: 0xff7b1c, emissive: 0xcc5500, emissiveIntensity: 0.25 }),
+    new THREE.MeshLambertMaterial({ color: c.isPlayer ? passState.placa : 0xff7b1c, emissive: 0xcc5500, emissiveIntensity: 0.25 }),
   );
   mesh.position.set(x, c.pos.y + 0.9, z);
   mesh.rotation.y = yaw;
@@ -682,6 +700,42 @@ function placeBarrier(c, yaw) {
   barriers.push(barrier);
   refreshColliders();
   if (c.isPlayer) sfx.barrier();
+}
+
+// ---------- Granada de fumaça (2.0) ----------
+function throwSmoke(c) {
+  if (c.smokes <= 0) { if (c.isPlayer) hud.toast('Sem fumaça! Pegue latinhas cinza.'); return; }
+  c.smokes--;
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+  const x = c.pos.x + fx * 7, z = c.pos.z + fz * 7;
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(6.5, 14, 10),
+    new THREE.MeshLambertMaterial({ color: 0xd7dee6, transparent: true, opacity: 0.82 }),
+  );
+  mesh.position.set(x, 3.2, z);
+  mesh.scale.y = 0.72;
+  dynamicGroup.add(mesh);
+  smokes.push({ mesh, x, z, t: 14 });
+  sfx.barrier();
+  if (c.isPlayer) hud.toast('💨 Fumaça lançada!');
+}
+function updateSmokes(dt) {
+  for (const sm of smokes.slice()) {
+    sm.t -= dt;
+    if (sm.t < 2.5) sm.mesh.material.opacity = Math.max(0, sm.t / 2.5) * 0.82;
+    if (sm.t <= 0) {
+      dynamicGroup.remove(sm.mesh);
+      smokes = smokes.filter((o) => o !== sm);
+    }
+  }
+}
+// A linha a->b passa por alguma nuvem de fumaça?
+function smokeBlocks(a, b) {
+  for (const sm of smokes) {
+    const { dist, t } = distPointSegment({ x: sm.x, y: 2.2, z: sm.z }, a, b);
+    if (dist < 6.2 && t > 0.05 && t < 0.95) return true;
+  }
+  return false;
 }
 
 // ---------- Dano e morte ----------
@@ -790,9 +844,10 @@ function playerShoot() {
   for (let i = 0; i < pellets; i++) {
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
-    dir.x += rand(-def.dispersao, def.dispersao);
-    dir.y += rand(-def.dispersao, def.dispersao);
-    dir.z += rand(-def.dispersao, def.dispersao);
+    const disp = def.dispersao * (1 - 0.68 * adsT); // mirando = bem mais preciso
+    dir.x += rand(-disp, disp);
+    dir.y += rand(-disp, disp);
+    dir.z += rand(-disp, disp);
     dir.normalize();
 
     let bestT = def.alcance;
@@ -903,6 +958,9 @@ function tryPickup(c, item) {
   } else if (item.type === 'placa') {
     c.barrierCharges += 2;
     if (c.isPlayer) hud.toast('+2 placas de espuma (F)');
+  } else if (item.type === 'fumaca') {
+    c.smokes++;
+    if (c.isPlayer) hud.toast('+1 granada de fumaça (G)');
   } else if (item.type === 'colete') {
     if (c.shield >= 50) return false;
     c.shield = 50;
@@ -1113,8 +1171,8 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
     // Longe demais nem desenha o boneco (49 bots x 7 peças = muito draw call);
     // sombra só de quem está perto.
     const dPlayer = distXZ(c.pos, player.pos);
-    c.parts.group.visible = c.alive && dPlayer < 235;
-    const wantShadow = dPlayer < 95;
+    c.parts.group.visible = c.alive && dPlayer < 210;
+    const wantShadow = dPlayer < 70;
     if (c.shadowOn !== wantShadow) {
       c.shadowOn = wantShadow;
       c.parts.group.traverse((part) => {
@@ -1171,7 +1229,7 @@ function botThink(bot) {
   if (nearest && nearestD < 62) {
     const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.5, bot.pos.z);
     const b = new THREE.Vector3(nearest.pos.x, nearest.pos.y + 1.14, nearest.pos.z);
-    if (hasLineOfSight(a, b, collidersAlongSegment(a, b))) bot.enemy = nearest;
+    if (hasLineOfSight(a, b, collidersAlongSegment(a, b)) && !smokeBlocks(a, b)) bot.enemy = nearest;
   }
 
   const distZone = Math.hypot(bot.pos.x - zone.x, bot.pos.z - zone.z);
@@ -1193,7 +1251,19 @@ function botThink(bot) {
       .filter((i) => !i.taken && Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) < 70);
     if (lootAround.length && Math.random() < 0.75) {
       const item = choice(lootAround);
-      bot.target = { x: item.pos.x, z: item.pos.z };
+      if (item.inside && world.houseDoors.length) {
+        // Loot dentro de casa: primeiro vai até a porta, depois entra
+        let door = null, doorD = Infinity;
+        for (const d of world.houseDoors) {
+          const dd = Math.hypot(d.ix - item.pos.x, d.iz - item.pos.z);
+          if (dd < doorD) { doorD = dd; door = d; }
+        }
+        bot.target = { x: door.x, z: door.z };
+        bot.afterDoor = { x: item.pos.x, z: item.pos.z };
+      } else {
+        bot.target = { x: item.pos.x, z: item.pos.z };
+        bot.afterDoor = null;
+      }
     } else {
       const a = rand(0, Math.PI * 2), rr = rand(0, zone.r * 0.8);
       bot.target = { x: zone.x + Math.cos(a) * rr, z: zone.z + Math.sin(a) * rr };
@@ -1242,9 +1312,13 @@ function updateBot(bot, dt) {
     if (bot.fireCd <= 0 && bot.burstPause <= 0 && bot.reloadT <= 0 && d < 68) {
       const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.5, bot.pos.z);
       const b = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.14, enemy.pos.z);
-      if (hasLineOfSight(a, b, collidersAlongSegment(a, b))) botShoot(bot, enemy);
+      if (hasLineOfSight(a, b, collidersAlongSegment(a, b)) && !smokeBlocks(a, b)) botShoot(bot, enemy);
     }
   } else if (bot.target) {
+    if (bot.afterDoor && Math.hypot(bot.pos.x - bot.target.x, bot.pos.z - bot.target.z) < 3.2) {
+      bot.target = bot.afterDoor; // chegou na porta: entra
+      bot.afterDoor = null;
+    }
     const dx = bot.target.x - bot.pos.x;
     const dz = bot.target.z - bot.pos.z;
     const d = Math.hypot(dx, dz);
@@ -1268,6 +1342,7 @@ function updateBot(bot, dt) {
     if (bot.stuckT > 0.5) {
       tryJump(bot);
       bot.target = null;
+      bot.afterDoor = null;
       bot.stuckT = 0;
     }
   } else {
@@ -1307,11 +1382,7 @@ function applyAimAssist(dt) {
 }
 
 // ---------- Jogador e câmera ----------
-// ---------- Veículos (buggy) ----------
-const CAR_MAX_SPEED = 23;   // ~83 km/h
-const CAR_MAX_REVERSE = 7;
-const CAR_ACCEL = 15;
-const CAR_BRAKE = 26;
+// ---------- Veículos (buggy, moto, picape) ----------
 const _carPos = { x: 0, z: 0 };
 
 function nearestVehicle(x, z, maxDist) {
@@ -1334,9 +1405,9 @@ function toggleVehicle() {
     sfx.engineStop();
     // Sai pela lateral direita do carro e resolve qualquer colisão
     player.pos.set(
-      car.x + Math.cos(car.yaw) * 2.7,
+      car.x + Math.cos(car.yaw) * car.stats.exitOff,
       0,
-      car.z - Math.sin(car.yaw) * 2.7,
+      car.z - Math.sin(car.yaw) * car.stats.exitOff,
     );
     resolveCollisions(player.pos, 0.42, 0, collidersNear(player.pos.x, player.pos.z, 3));
     player.yaw = car.yaw;
@@ -1345,8 +1416,8 @@ function toggleVehicle() {
     hud.centerMessage('🚶 Você desceu do carro', 1.2);
     return;
   }
-  const car = nearestVehicle(player.pos.x, player.pos.z, 4.6);
-  if (!car) return;
+  const car = nearestVehicle(player.pos.x, player.pos.z, 5.2);
+  if (!car || Math.hypot(car.x - player.pos.x, car.z - player.pos.z) > car.stats.enterR) return;
   drivingCar = car;
   car.speed = 0;
   player.pos.set(car.x, 0, car.z);
@@ -1354,26 +1425,27 @@ function toggleVehicle() {
   player.velY = 0;
   player.parts.group.visible = false; // "dentro" do buggy
   sfx.engineStart();
-  hud.centerMessage('🚗 Dirigindo! WASD/joystick acelera e vira · E sai', 2.2);
+  hud.centerMessage(`${car.stats.emoji} Dirigindo ${car.stats.nome}! WASD/joystick acelera e vira · E sai`, 2.2);
 }
 
 function updateDriving(mv, dt) {
   const car = drivingCar;
-  // Aceleração / freio / ré
+  const st = car.stats;
+  // Aceleração / freio / ré (cada veículo tem os seus números)
   if (mv.y > 0.05) {
-    car.speed += CAR_ACCEL * mv.y * dt;
+    car.speed += st.accel * mv.y * dt;
   } else if (mv.y < -0.05) {
-    car.speed += (car.speed > 0.5 ? -CAR_BRAKE : -CAR_ACCEL * 0.7) * -mv.y * dt;
+    car.speed += (car.speed > 0.5 ? -st.brake : -st.accel * 0.7) * -mv.y * dt;
   } else {
     car.speed -= car.speed * 0.7 * dt; // arrasto natural
     if (Math.abs(car.speed) < 0.05) car.speed = 0;
   }
-  car.speed = clamp(car.speed, -CAR_MAX_REVERSE, CAR_MAX_SPEED);
+  car.speed = clamp(car.speed, -st.reverse, st.maxSpeed);
   // Direção: A/D ou joystick inclinado; só vira andando
   const steer = clamp(mv.x, -1, 1);
   car.steer = lerp(car.steer, steer, Math.min(1, dt * 8));
   const turnAuthority = clamp(Math.abs(car.speed) / 9, 0, 1) * (car.speed < 0 ? -1 : 1);
-  car.yaw -= car.steer * 1.65 * turnAuthority * dt;
+  car.yaw -= car.steer * st.turn * turnAuthority * dt;
   // Move e colide com o mundo (grade espacial, sem o próprio carro)
   const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
   const oldX = car.x, oldZ = car.z;
@@ -1386,7 +1458,7 @@ function updateDriving(mv, dt) {
     car.speed *= 0.5;
   }
   _carPos.x = car.x; _carPos.z = car.z;
-  resolveCollisions(_carPos, 1.85, 0, collidersNear(car.x, car.z, 4, car));
+  resolveCollisions(_carPos, st.radius, 0, collidersNear(car.x, car.z, 5, car));
   if (_carPos.x !== car.x || _carPos.z !== car.z) {
     car.x = _carPos.x; car.z = _carPos.z;
     car.speed *= 0.35; // bateu: perde velocidade
@@ -1399,7 +1471,7 @@ function updateDriving(mv, dt) {
   // Jogador "é" o carro para zona, dano, bots e câmera
   player.pos.set(car.x, 0, car.z);
   player.yaw = car.yaw;
-  sfx.engineSet(Math.abs(car.speed) / CAR_MAX_SPEED);
+  sfx.engineSet(Math.min(1, Math.abs(car.speed) / st.maxSpeed) * st.engine);
   // Câmera alinha atrás do carro quando ele está andando
   if (Math.abs(car.speed) > 1.2) {
     let d = ((car.yaw - camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -1411,7 +1483,10 @@ function updateDriving(mv, dt) {
 function updatePlayer(dt) {
   tickTimers(player, dt);
   const look = input.consumeLook();
-  const sens = input.isTouch ? 0.0039 : 0.0023;
+  // Mira ADS: abre/fecha suave; sensibilidade cai mirando
+  const wantAds = input.aiming && !drivingCar && player.alive ? 1 : 0;
+  adsT += clamp(wantAds - adsT, -dt * 7, dt * 7);
+  const sens = (input.isTouch ? 0.0039 : 0.0023) * (1 - 0.45 * adsT);
   camYaw -= look.dx * sens;
   camPitch = clamp(camPitch + look.dy * sens, -0.85, 1.05);
   if (input.isTouch && input.firing && player.alive) applyAimAssist(dt);
@@ -1421,7 +1496,8 @@ function updatePlayer(dt) {
   // Frente da câmera no plano: (-sin, -cos); direita: (cos, -sin)
   const dirX = -sin * mv.y + cos * mv.x;
   const dirZ = -cos * mv.y - sin * mv.x;
-  let speed = input.running && mv.y > 0.3 ? 7.0 : 4.9;
+  let speed = input.running && mv.y > 0.3 && adsT < 0.3 ? 7.0 : 4.9;
+  speed *= 1 - 0.38 * adsT; // mirando anda mais devagar
   if (player.healT > 0) speed *= 0.4;
   speed *= Math.max(mv.magnitude, mv.magnitude > 0 ? 0.45 : 0);
 
@@ -1439,17 +1515,23 @@ function updatePlayer(dt) {
   }
 
   // Câmera atrás do ombro, com colisão simples
-  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? 2.25 : 1.63), player.pos.z);
+  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.63), player.pos.z);
   const back = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
     Math.cos(camYaw) * Math.cos(camPitch),
   );
   const right = new THREE.Vector3(cos, 0, -sin);
+  const camBack = drivingCar ? drivingCar.stats.camDist : 5.4 - 2.9 * adsT;
   const desired = head.clone()
-    .addScaledVector(back, drivingCar ? 10.2 : 5.4)
-    .addScaledVector(right, drivingCar ? 0 : 0.95)
-    .add(new THREE.Vector3(0, 0.55, 0));
+    .addScaledVector(back, camBack)
+    .addScaledVector(right, drivingCar ? 0 : 0.95 - 0.42 * adsT)
+    .add(new THREE.Vector3(0, 0.55 - 0.28 * adsT, 0));
+  // Zoom da mira (luneta da sniper é a maior)
+  const baseFov = camera.aspect < 0.8 ? 84 : 72;
+  const zoom = weaponDef(player).mira || 1.5;
+  camera.fov = baseFov / (1 + (zoom - 1) * adsT);
+  camera.updateProjectionMatrix();
   const toCam = desired.clone().sub(head);
   const camDist = toCam.length();
   const camDir = toCam.clone().normalize();
@@ -1549,18 +1631,21 @@ function animate() {
         updateAirdrops(dt);
       }
       updateLoot(dt);
+      updateSmokes(dt);
       for (const bot of bots) {
-        // Performance com 49 bots: quem está longe e fora de combate
-        // atualiza a cada 2 frames com o dobro do dt.
+        // Performance com 99 bots: longe e fora de combate atualiza em
+        // camadas (8 Hz bem longe, 16 Hz longe, todo frame perto).
         if (!bot.alive) {
-          if (bot.parts.group.visible && distXZ(bot.pos, player.pos) > 235) bot.parts.group.visible = false;
+          if (bot.parts.group.visible && distXZ(bot.pos, player.pos) > 210) bot.parts.group.visible = false;
           continue;
         }
-        const far = player && !bot.enemy && bot.dropState === 'landed' && distXZ(bot.pos, player.pos) > 150;
-        if (far) {
+        const dBot = distXZ(bot.pos, player.pos);
+        const interval = (!bot.enemy && bot.dropState === 'landed')
+          ? (dBot > 300 ? 1 / 8 : dBot > 160 ? 1 / 16 : 0) : 0;
+        if (interval > 0) {
           bot.updateAcc += dt;
-          if (bot.updateAcc < 1 / 24) continue;
-          updateBot(bot, Math.min(bot.updateAcc, 0.08));
+          if (bot.updateAcc < interval) continue;
+          updateBot(bot, Math.min(bot.updateAcc, 0.14));
           bot.updateAcc = 0;
         } else {
           bot.updateAcc = 0;
@@ -1602,6 +1687,8 @@ function animate() {
         reloading: player.reloadT > 0,
         zoneText: zt.text, zoneWarn: zt.warn,
         firing: input.firing && player.alive && player.dropState === 'landed',
+        ads: adsT > 0.4, scope: adsT > 0.75 && currentWeapon(player).id === 'sniper',
+        smokes: player.smokes,
       }, hudAcc);
       hudAcc = 0;
       // Botão de veículo: aparece perto de um buggy ou enquanto dirige
@@ -1610,9 +1697,10 @@ function animate() {
           vehicleBtn.style.display = 'flex';
           vehicleBtn.textContent = `🚪 SAIR · ${Math.round(Math.abs(drivingCar.speed) * 3.6)} km/h`;
         } else if (player.dropState === 'landed') {
-          nearCar = nearestVehicle(player.pos.x, player.pos.z, 4.6);
-          vehicleBtn.style.display = nearCar ? 'flex' : 'none';
-          vehicleBtn.textContent = '🚗 DIRIGIR';
+          nearCar = nearestVehicle(player.pos.x, player.pos.z, 5.2);
+          const inRange = nearCar && Math.hypot(nearCar.x - player.pos.x, nearCar.z - player.pos.z) < nearCar.stats.enterR;
+          vehicleBtn.style.display = inRange ? 'flex' : 'none';
+          if (nearCar) vehicleBtn.textContent = `${nearCar.stats.emoji} DIRIGIR ${nearCar.stats.nome.toUpperCase()}`;
         } else {
           vehicleBtn.style.display = 'none';
         }
@@ -1641,7 +1729,7 @@ function animate() {
 
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
-  camera.fov = camera.aspect < 0.8 ? 84 : 72;
+  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 84 : 72;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
@@ -1685,7 +1773,8 @@ function updateShopUI(msg = '') {
       const equipped = shopState.equipada === skin.id;
       const afford = shopState.moedas >= skin.preco;
       const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-      const label = equipped ? '✅ Equipada' : owned ? 'Equipar' : `🪙 ${fmtCoins(skin.preco)}`;
+      const label = equipped ? '✅ Equipada' : owned ? 'Equipar'
+        : skin.passe ? '🎟️ Passe' : `🪙 ${fmtCoins(skin.preco)}`;
       return `<button class="shop-card${equipped ? ' equipped' : ''}${!owned && !afford ? ' cant-afford' : ''}" data-skin="${skin.id}">
         <div class="shop-swatch" style="background:linear-gradient(135deg, ${hex(skin.camisa)} 55%, ${hex(skin.calca)} 55%)">${skin.emoji}</div>
         <div class="shop-name">${skin.nome}</div>
@@ -1709,6 +1798,64 @@ document.getElementById('shop-grid')?.addEventListener('click', (e) => {
   updateShopUI(result.msg);
 });
 updateShopUI();
+
+// ---------- Passe de batalha (2.0) ----------
+function updatePassUI(msg = '') {
+  const prog = passProgress(passState);
+  const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  set('pass-level', `Nv. ${prog.level}`);
+  set('profile-level-num', `Nv. ${prog.level}`);
+  set('profile-title', passState.titulo ? `🏷️ ${passState.titulo}` : '');
+  const bar = document.getElementById('pass-xp-fill');
+  if (bar) bar.style.width = `${Math.round((prog.into / prog.need) * 100)}%`;
+  set('pass-xp-text', prog.level >= PASS_LEVELS ? 'Nível máximo! 🏆' : `${prog.into} / ${prog.need} XP para o Nv. ${prog.level + 1}`);
+  const buyBtn = document.getElementById('btn-buy-pass');
+  if (buyBtn) {
+    buyBtn.textContent = passState.owned
+      ? '🎟️ Passe ativo!'
+      : `🎟️ Comprar passe · 🪙 ${fmtCoins(PASS_PRICE)}`;
+    buyBtn.disabled = passState.owned;
+    buyBtn.classList.toggle('cant-afford', !passState.owned && shopState.moedas < PASS_PRICE);
+  }
+  const grid = document.getElementById('pass-grid');
+  if (grid) {
+    let html = '';
+    for (let lvl = 1; lvl <= PASS_LEVELS; lvl++) {
+      const r = passReward(lvl);
+      const claimed = passState.claimed.includes(lvl);
+      const reached = lvl <= prog.level;
+      const cls = claimed ? 'claimed' : reached && passState.owned ? 'claimable' : reached ? 'reached' : '';
+      const tag = claimed ? '✅' : reached && passState.owned ? 'Resgatar' : `Nv. ${lvl}`;
+      html += `<button class="pass-card ${cls}" data-pass-level="${lvl}">
+        <div class="pass-lvl">${tag}</div><div class="pass-reward">${r.nome}</div></button>`;
+    }
+    grid.innerHTML = html;
+  }
+  const st = passState.stats;
+  set('stats-line', `📊 Partidas: ${st.partidas} · Vitórias: ${st.vitorias} · Eliminações: ${st.eliminacoes} · Melhor posição: #${st.melhorPosicao}`);
+  const msgEl = document.getElementById('pass-msg');
+  if (msgEl && msg) msgEl.textContent = msg;
+}
+document.getElementById('btn-buy-pass')?.addEventListener('click', () => {
+  unlockAudio();
+  const result = buyPass(passState, shopState);
+  if (result.ok) { savePass(passState); saveShop(shopState); sfx.coin(); }
+  updateShopUI();
+  updatePassUI(result.msg);
+});
+document.getElementById('pass-grid')?.addEventListener('click', (e) => {
+  const card = e.target.closest('[data-pass-level]');
+  if (!card) return;
+  unlockAudio();
+  const result = claimReward(passState, shopState, parseInt(card.dataset.passLevel, 10));
+  if (result.ok) {
+    savePass(passState); saveShop(shopState); sfx.coin();
+    lobby.setEmote(passState.emote);
+    updateShopUI();
+  }
+  updatePassUI(result.msg);
+});
+updatePassUI();
 const btnDrop = document.getElementById('btn-drop');
 btnDrop.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -1727,6 +1874,10 @@ window.ILHA = {
   get camPitch() { return camPitch; },
   get firing() { return input.firing; },
   get shop() { return shopState; },
+  get pass() { return passState; },
+  get vehicles() { return vehicles; },
+  get ads() { return adsT; },
+  get world() { return world; },
   get weapons() { return WEAPONS; },
   get airdrops() { return airdrops; },
   get dropState() { return player ? player.dropState : null; },

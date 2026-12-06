@@ -15,12 +15,13 @@
 
 <div id="hud" class="hidden">
   <div id="crosshair"><span></span></div>
+  <div id="scope" class="hidden"></div>
   <div id="hitmarker">✕</div>
   <div id="damage-numbers"></div>
   <div id="damage-vignette"></div>
 
   <div id="top-left">
-    <div id="alive-box">👥 <b id="alive">50</b> vivos &nbsp;·&nbsp; 🎯 <b id="kills">0</b></div>
+    <div id="alive-box">👥 <b id="alive">100</b> vivos &nbsp;·&nbsp; 🎯 <b id="kills">0</b></div>
     <div id="zone-box">🌀 <span id="zone-text">Zona segura</span></div>
     <div id="feed"></div>
   </div>
@@ -30,7 +31,7 @@
   <div id="bottom-left">
     <div id="shield-wrap"><div id="shield-bar"></div></div>
     <div id="hp-wrap"><div id="hp-bar"></div><span id="hp-text">100</span></div>
-    <div id="items-line">🧰 Curas: <b id="heals">1</b> &nbsp; 🟧 Placas: <b id="barriers">2</b></div>
+    <div id="items-line">🧰 Curas: <b id="heals">1</b> &nbsp; 🟧 Placas: <b id="barriers">2</b> &nbsp; 💨 Fumaça: <b id="smokes">1</b></div>
   </div>
 
   <div id="bottom-right">
@@ -56,6 +57,8 @@
     <button id="btn-swap" class="tbtn small" data-action="swap" aria-label="Trocar arma">⇄</button>
     <button id="btn-barrier" class="tbtn small" data-action="barrier" aria-label="Placa de espuma">🟧</button>
     <button id="btn-heal" class="tbtn small" data-action="heal" aria-label="Curar">✚</button>
+    <button id="btn-aim" class="tbtn" aria-label="Mirar (segure)">🎯</button>
+    <button id="btn-smoke" class="tbtn small" data-action="smoke" aria-label="Granada de fumaça">💨</button>
   </div>
 </div>
 
@@ -66,17 +69,19 @@
       <div id="profile-avatar">🟧</div>
       <div id="profile-info">
         <div id="profile-name">gamerzim</div>
-        <div id="profile-level"><span>Nv. 12</span><div id="level-bar"><div></div></div></div>
+        <div id="profile-level"><span id="profile-level-num">Nv. 1</span><div id="level-bar"><div id="pass-xp-fill"></div></div></div>
+        <div id="profile-title"></div>
       </div>
     </div>
     <div id="lobby-title">ILHA <span>LARANJA</span></div>
     <div id="currency-row">
-      <div class="currency">🪙 <b id="coins-value">1.500</b></div>
+      <div class="currency">🪙 <b id="coins-value">60.000</b></div>
       <div class="currency">🎽 <b id="skins-count">1</b> skins</div>
     </div>
   </div>
 
   <nav id="lobby-side">
+    <button class="side-btn" data-panel="pass"><span>🎟️</span>Passe</button>
     <button class="side-btn" data-panel="shop"><span>🛒</span>Loja</button>
     <button class="side-btn" data-panel="how"><span>🎮</span>Como jogar</button>
     <button class="side-btn" data-panel="vehicles"><span>🚗</span>Veículos</button>
@@ -86,18 +91,27 @@
 
   <div id="lobby-panel">
     <button id="panel-close" aria-label="Fechar">✕</button>
+    <section id="panel-pass" class="panel-section hidden">
+      <h2>🎟️ Passe de Batalha</h2>
+      <p><b>100 níveis</b> de recompensas: skins exclusivas, moedas, paraquedas e placas coloridas, títulos e emotes. Custa <b>800.000 moedas do jogo</b> (sem dinheiro real) — ganhe jogando!</p>
+      <div class="pass-head"><b id="pass-level">Nv. 1</b><span id="pass-xp-text">0 / 1000 XP</span></div>
+      <button id="btn-buy-pass">🎟️ Comprar passe · 🪙 800.000</button>
+      <p id="pass-msg" class="panel-tip"></p>
+      <div id="pass-grid" class="pass-grid"></div>
+      <p id="stats-line" class="panel-tip"></p>
+    </section>
     <section id="panel-shop" class="panel-section hidden">
       <h2>🛒 Loja de skins</h2>
-      <p>Saldo: 🪙 <b id="shop-coins">1.500</b> moedas · ganhe moedas jogando (eliminações e posição final). Sem dinheiro real!</p>
+      <p>Saldo: 🪙 <b id="shop-coins">60.000</b> moedas · ganhe moedas jogando (eliminações e posição final). Sem dinheiro real!</p>
       <div id="shop-grid" class="shop-grid"></div>
       <p id="shop-msg" class="panel-tip"></p>
     </section>
     <section id="panel-how" class="panel-section hidden">
       <h2>🎮 Como jogar</h2>
-      <p>Pule de paraquedas do avião, pegue armas e placas de espuma, fuja da zona que encolhe e seja o último dos <b>50 jogadores</b> de pé!</p>
+      <p>Pule de paraquedas do avião, pegue armas e placas de espuma, fuja da zona que encolhe e seja o último dos <b>100 jogadores</b> de pé! A maioria das casas dá pra <b>entrar</b> — tem loot lá dentro!</p>
       <div class="controls-help">
-        <div><b>PC:</b> WASD mover · mouse mirar · <b>segure o clique para atirar</b> (todas as armas são automáticas) · Shift correr · Espaço pular do avião · E entrar/sair do carro · R recarregar · Q trocar arma · F placa · H curar</div>
-        <div><b>Celular:</b> joystick esquerdo para mover · <b>segure o botão 🔥 e arraste o mesmo dedo para mirar atirando</b> · arrastar a tela também mira · 🟧 placa de espuma · ✚ curar · 🚗 dirigir</div>
+        <div><b>PC:</b> WASD mover · mouse mirar · <b>segure o clique para atirar</b> · <b>botão direito = mira com zoom</b> (luneta na sniper!) · Shift correr · Espaço pular · E veículo · R recarregar · Q trocar arma · F placa · H curar · G fumaça</div>
+        <div><b>Celular:</b> joystick para mover · <b>segure 🔥 e arraste para mirar atirando</b> · <b>segure 🎯 para mira com zoom</b> · 🟧 placa · ✚ curar · 💨 fumaça · 🚗 dirigir</div>
         <div class="legend">Loot: <span class="dot" style="background:#ffd23f"></span>arma/munição
           <span class="dot" style="background:#ffffff"></span>cura
           <span class="dot" style="background:#ff7b1c"></span>placa
@@ -106,13 +120,13 @@
     </section>
     <section id="panel-vehicles" class="panel-section hidden">
       <h2>🚗 Veículos</h2>
-      <p>Tem <b>buggy dirigível</b> estacionado nas estradas da ilha (quadradinhos amarelos no minimapa).</p>
-      <p>Chegue perto e aperte <b>E</b> ou o botão <b>🚗 DIRIGIR</b>. Acelera com W/joystick, vira com A/D e chega a uns 83 km/h. Carro parado vira cobertura!</p>
+      <p>Tem <b>buggy 🚗, moto 🏍️ e picape 🛻</b> estacionados nas estradas (amarelo, rosa e azul no minimapa).</p>
+      <p>Chegue perto e aperte <b>E</b> ou o botão <b>DIRIGIR</b>. A moto chega a ~112 km/h, o buggy a ~83 e a picape é a mais resistente. Veículo parado vira cobertura!</p>
     </section>
     <section id="panel-island" class="panel-section hidden">
       <h2>🏝️ A ilha</h2>
-      <p>Mapa gigante de <b>640×640 m</b>: 12 bairros coloridos, Praça da Fonte, Mercado Laranja, píer na praia, farol, torre de observação e estradas com postes.</p>
-      <p><b>9 armas automáticas</b> (segure para atirar!): tem sniper, Fuzil Pesado, Besta Silenciosa e até Lança-Granadas. <b>Airdrop</b> 2x por partida e zona encolhendo em fases. Último vivo vence! 🏆</p>
+      <p>Mapa <b>MUITO maior: 1080×1080 m</b> para <b>100 jogadores</b>! 18 bairros, casas que dá pra <b>entrar</b> (loot e móveis dentro), Praça da Fonte, Mercado Laranja, píer, farol e torre.</p>
+      <p><b>9 armas automáticas com mira de zoom</b>, granada de fumaça, <b>airdrop 3x</b> por partida e zona encolhendo em fases. Último vivo vence! 🏆</p>
     </section>
     <section id="panel-settings" class="panel-section hidden">
       <h2>⚙️ Ajustes</h2>
@@ -124,11 +138,11 @@
   <div id="lobby-bottom">
     <div id="mode-card">
       <div id="mode-name">🏆 BATTLE ROYALE</div>
-      <div id="mode-detail">Ilha Laranja · 50 jogadores · solo contra bots</div>
+      <div id="mode-detail">Ilha Laranja · 100 jogadores · solo contra bots</div>
     </div>
     <button id="btn-play">▶ JOGAR</button>
   </div>
-  <div id="lobby-version">Versão 1.4 · loja de skins, armas automáticas e novas, mapa e personagens melhores</div>
+  <div id="lobby-version">Versão 2.0 · 100 players, mapa gigante, casas enteráveis, mira, veículos novos e passe de batalha</div>
 </div>
 
 <div id="end-screen" class="hidden">

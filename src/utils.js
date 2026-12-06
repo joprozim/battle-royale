@@ -22,6 +22,7 @@ export const distXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export function resolveCollisions(pos, radius, feetY, colliders) {
   for (const c of colliders) {
     if (feetY > c.top - 0.35) continue; // está em cima / pulando por cima
+    if (c.bottom && feetY + 1.7 < c.bottom) continue; // lintel/janela acima da cabeça
     const nx = clamp(pos.x, c.minX, c.maxX);
     const nz = clamp(pos.z, c.minZ, c.maxZ);
     const dx = pos.x - nx, dz = pos.z - nz;
@@ -61,7 +62,7 @@ export function rayVsAABB(o, d, c, maxDist) {
   let tmin = 0, tmax = maxDist;
   const axes = [
     [o.x, d.x, c.minX, c.maxX],
-    [o.y, d.y, 0, c.top],
+    [o.y, d.y, c.bottom || 0, c.top],
     [o.z, d.z, c.minZ, c.maxZ],
   ];
   for (const [oo, dd, lo, hi] of axes) {

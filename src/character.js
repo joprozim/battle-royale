@@ -35,7 +35,7 @@ const gunStockGeo = new THREE.BoxGeometry(0.09, 0.18, 0.24);
 const SKIN_TONES = [0xf2c49b, 0xe8b088, 0xc68642, 0x8d5524, 0xffdbac, 0xa0663a];
 const HAIR_COLORS = [0x2b2118, 0x4a3220, 0x111111, 0x8a5a2b, 0xd9b36c, 0x555555];
 const PANTS_COLORS = [0x33566b, 0x3a3f4a, 0x5d4a36, 0x2e4a3a, 0x4a3355, 0x6b3333];
-const ESTILOS = ['bone', 'cabelo', 'moicano', 'bandana'];
+const ESTILOS = ['bone', 'cabelo', 'moicano', 'bandana', 'capacete'];
 
 // Variação determinística dos bots (mesmo nome/cor = mesmo visual).
 function hashSeed(str) {
@@ -152,6 +152,13 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(bandanaGroup, bandanaGeo, mats.bone, 0, 1.9, 0, true);
   add(bandanaGroup, hairBackGeo, mats.cabelo, 0, 1.72, 0.18);
   estilos.bandana = bandanaGroup;
+  // 2.0: capacete com viseira (skins do passe/astronauta e alguns bots)
+  const helmetGroup = new THREE.Group();
+  const helmet = add(helmetGroup, new THREE.SphereGeometry(0.3, 12, 9), mats.bone, 0, 1.76, 0, true);
+  helmet.scale.set(1, 0.92, 1);
+  add(helmetGroup, new THREE.BoxGeometry(0.42, 0.16, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0x9fe3ff }), 0, 1.74, -0.27);
+  estilos.capacete = helmetGroup;
   for (const [key, g] of Object.entries(estilos)) {
     g.visible = key === (look.estilo || 'bone');
     group.add(g);
@@ -178,6 +185,9 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   barrel.rotation.x = Math.PI / 2;
   add(gun, gunMagGeo, mats.escuro, 0, -0.18, -0.08);
   add(gun, gunSightGeo, mats.escuro, 0, 0.13, -0.12);
+  // 2.0: mira red dot brilhante em cima da arma
+  add(gun, new THREE.BoxGeometry(0.05, 0.05, 0.05),
+    new THREE.MeshBasicMaterial({ color: 0xff3040 }), 0, 0.21, -0.12);
   add(gun, gunStockGeo, mats.arma, 0, -0.02, 0.48);
   group.add(gun);
 
@@ -196,6 +206,16 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     group.add(nameSprite);
   }
 
+  // 2.0: detalhes extras só no jogador/lobby (bots leves p/ FPS com 99)
+  if (isPlayer) {
+    const gloveGeo = new THREE.BoxGeometry(0.19, 0.14, 0.19);
+    add(armL, gloveGeo, mats.escuro, 0, -0.66, 0);
+    add(armR, gloveGeo, mats.escuro, 0, -0.66, 0);
+    const kneeGeo = new THREE.BoxGeometry(0.27, 0.2, 0.08);
+    add(legL, kneeGeo, mats.colete, 0, -0.42, -0.17);
+    add(legR, kneeGeo, mats.colete, 0, -0.42, -0.17);
+    add(group, new THREE.BoxGeometry(0.7, 0.1, 0.46), mats.bone, 0, 1.46, 0); // faixa do peito
+  }
   const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, hpSprite, nameSprite };
   if (skin) applySkinToCharacter(parts, skin);
   return parts;

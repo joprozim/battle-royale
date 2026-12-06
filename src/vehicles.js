@@ -1,36 +1,55 @@
-// Veículos do Ilha Laranja: buggies simples feitos de primitivas,
-// estacionados nas estradas. Só o jogador dirige; bots não dirigem.
+// Veículos do Ilha Laranja (2.0): buggy, moto rápida e picape resistente,
+// feitos de primitivas e estacionados nas estradas do mapa gigante.
+// Só o jogador dirige; bots não dirigem.
 // Convenção de yaw igual à dos personagens: frente = (-sin(yaw), -cos(yaw)).
 import * as THREE from 'three';
 
 const CAR_COLORS = [0xff7b1c, 0x21e6ff, 0xff2bd6, 0xffd23f, 0x8dff9a, 0xff5252, 0x4ce4ff, 0xf4f6f8, 0x9b59b6, 0x2ecc71];
 
-// Pontos nas estradas (fora das casas/árvores): {x, z, yaw}
+// Tipos de veículo: velocidade, aceleração, câmera e tamanho próprios.
+export const VEHICLE_TYPES = {
+  buggy:  { nome: 'Buggy', emoji: '🚗', maxSpeed: 23, reverse: 7, accel: 15, brake: 26, turn: 1.65, camDist: 10.2, camH: 2.25, enterR: 4.6, exitOff: 2.7, radius: 1.85, halfW: 1.29, halfL: 2.46, top: 1.74, engine: 1 },
+  moto:   { nome: 'Moto', emoji: '🏍️', maxSpeed: 31, reverse: 5, accel: 21, brake: 30, turn: 2.15, camDist: 8.2, camH: 2.0, enterR: 3.4, exitOff: 1.8, radius: 0.85, halfW: 0.55, halfL: 1.35, top: 1.35, engine: 1.5 },
+  picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 11.5, camH: 2.6, enterR: 5.0, exitOff: 3.1, radius: 2.1, halfW: 1.45, halfL: 2.95, top: 2.05, engine: 0.8 },
+};
+
+// Pontos nas estradas do mapa 1080x1080: {x, z, yaw, tipo}
 export const VEHICLE_SPOTS = [
-  { x: 24, z: 4, yaw: -Math.PI / 2 },
-  { x: -46, z: -4, yaw: Math.PI / 2 },
-  { x: 96, z: 3, yaw: Math.PI / 2 },
-  { x: -120, z: 4, yaw: -Math.PI / 2 },
-  { x: 3.5, z: 80, yaw: 0 },
-  { x: -3.5, z: -110, yaw: Math.PI },
-  { x: 146, z: -70, yaw: 0 },
-  { x: -174, z: 60, yaw: Math.PI },
-  { x: 80, z: -166, yaw: Math.PI / 2 },
-  { x: -90, z: 144, yaw: -Math.PI / 2 },
-  { x: 44, z: -30, yaw: 0 },
+  { x: 30, z: 4, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: -70, z: -4, yaw: Math.PI / 2, tipo: 'moto' },
+  { x: 150, z: 3, yaw: Math.PI / 2, tipo: 'picape' },
+  { x: -190, z: 4, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: 300, z: -4, yaw: Math.PI / 2, tipo: 'moto' },
+  { x: -330, z: 3, yaw: -Math.PI / 2, tipo: 'picape' },
+  { x: 4, z: 120, yaw: 0, tipo: 'moto' },
+  { x: -4, z: -170, yaw: Math.PI, tipo: 'buggy' },
+  { x: 3.5, z: 280, yaw: 0, tipo: 'picape' },
+  { x: -3.5, z: -320, yaw: Math.PI, tipo: 'moto' },
+  { x: 4, z: -430, yaw: 0, tipo: 'buggy' },
+  { x: -4, z: 430, yaw: Math.PI, tipo: 'buggy' },
+  { x: 248, z: -110, yaw: 0, tipo: 'buggy' },
+  { x: -282, z: 95, yaw: Math.PI, tipo: 'moto' },
+  { x: 120, z: -282, yaw: Math.PI / 2, tipo: 'picape' },
+  { x: -140, z: 232, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: 70, z: 232, yaw: Math.PI / 2, tipo: 'moto' },
+  { x: -160, z: -282, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: 300, z: 150, yaw: 0, tipo: 'moto' },
+  { x: -250, z: -250, yaw: Math.PI / 2, tipo: 'picape' },
+  { x: 420, z: 4, yaw: Math.PI / 2, tipo: 'picape' },
+  { x: -430, z: -4, yaw: -Math.PI / 2, tipo: 'moto' },
 ];
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 // Buggy 12% maior na 1.3: ~4,7 m de comprimento, proporcional ao personagem de 1,90 m.
 export const BUGGY_SCALE = 1.12;
 
-function makeWheel() {
+function makeWheel(r = 0.42, w = 0.32) {
   const pivot = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 10), mat(0x1c2733));
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 10), mat(0x1c2733));
   tire.rotation.z = Math.PI / 2;
   tire.castShadow = true;
   pivot.add(tire);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 8), mat(0xd9e2e8));
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.48, r * 0.48, w + 0.04, 8), mat(0xd9e2e8));
   hub.rotation.z = Math.PI / 2;
   pivot.add(hub);
   return pivot;
@@ -91,11 +110,81 @@ export function makeBuggyMesh(color) {
   return { group: g, wheels };
 }
 
+
+export function makeMotoMesh(color) {
+  const g = new THREE.Group();
+  const bodyMat = mat(color);
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 1.15), bodyMat);
+  tank.position.set(0, 0.82, -0.15); tank.castShadow = true; g.add(tank);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.95), mat(0x1c2733));
+  seat.position.set(0, 0.92, 0.55); g.add(seat);
+  const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 6), mat(0x9aa7b4));
+  fork.position.set(0, 0.72, -0.95); fork.rotation.x = 0.42; g.add(fork);
+  const bars = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.85, 6), mat(0x39485c));
+  bars.rotation.z = Math.PI / 2; bars.position.set(0, 1.18, -0.78); g.add(bars);
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.7 }));
+  shield.position.set(0, 1.12, -1.02); shield.rotation.x = -0.35; g.add(shield);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.1),
+    new THREE.MeshBasicMaterial({ color: 0xfff2b0 }));
+  head.position.set(0, 0.92, -1.18); g.add(head);
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.9, 8), mat(0xb8c4ce));
+  exhaust.rotation.x = Math.PI / 2; exhaust.position.set(0.28, 0.42, 0.55); g.add(exhaust);
+  const wheels = {};
+  const front = makeWheel(0.4, 0.16); front.position.set(0, 0.4, -1.05); g.add(front);
+  const rear = makeWheel(0.42, 0.2); rear.position.set(0, 0.42, 0.95); g.add(rear);
+  wheels.fl = wheels.fr = front; wheels.rl = wheels.rr = rear;
+  return { group: g, wheels };
+}
+
+export function makePicapeMesh(color) {
+  const g = new THREE.Group();
+  const bodyMat = mat(color);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 5.6), bodyMat);
+  body.position.y = 0.85; body.castShadow = true; g.add(body);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.0, 2.1), bodyMat);
+  cabin.position.set(0, 1.75, -0.7); cabin.castShadow = true; g.add(cabin);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.62, 1.9),
+    new THREE.MeshBasicMaterial({ color: 0x9fd4ef, transparent: true, opacity: 0.85 }));
+  glass.position.set(0, 1.92, -0.7); g.add(glass);
+  // Caçamba aberta atrás
+  for (const sx of [-1.08, 1.08]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 2.3), bodyMat);
+    side.position.set(sx, 1.45, 1.55); g.add(side);
+  }
+  const tailgate = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.62, 0.14), bodyMat);
+  tailgate.position.set(0, 1.45, 2.72); g.add(tailgate);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.2), mat(0xb07a45));
+  crate.position.set(-0.4, 1.55, 1.7); crate.castShadow = true; g.add(crate);
+  const lightGeo = new THREE.BoxGeometry(0.4, 0.24, 0.1);
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff2b0 });
+  for (const sx of [-0.78, 0.78]) {
+    const hl = new THREE.Mesh(lightGeo, lightMat);
+    hl.position.set(sx, 0.95, -2.82); g.add(hl);
+  }
+  const wheels = {};
+  const defs = { fl: [-1.12, -1.85], fr: [1.12, -1.85], rl: [-1.12, 1.85], rr: [1.12, 1.85] };
+  for (const [key, [wx, wz]] of Object.entries(defs)) {
+    const w = makeWheel(0.52, 0.4);
+    w.position.set(wx, 0.52, wz);
+    g.add(w);
+    wheels[key] = w;
+  }
+  return { group: g, wheels };
+}
+
+export function makeVehicleMesh(tipo, color) {
+  if (tipo === 'moto') return makeMotoMesh(color);
+  if (tipo === 'picape') return makePicapeMesh(color);
+  return makeBuggyMesh(color);
+}
+
 export function updateVehicleCollider(car) {
-  // AABB aproximado pela silhueta girada (meia-largura 1.29, meio-comprimento 2.46)
+  // AABB aproximado pela silhueta girada do tipo de veículo
+  const st = car.stats || VEHICLE_TYPES.buggy;
   const c = Math.abs(Math.cos(car.yaw)), s = Math.abs(Math.sin(car.yaw));
-  const ex = c * 1.29 + s * 2.46;
-  const ez = s * 1.29 + c * 2.46;
+  const ex = c * st.halfW + s * st.halfL;
+  const ez = s * st.halfW + c * st.halfL;
   car.collider.minX = car.x - ex; car.collider.maxX = car.x + ex;
   car.collider.minZ = car.z - ez; car.collider.maxZ = car.z + ez;
 }
@@ -109,13 +198,15 @@ export function syncVehicle(car) {
 export function createVehicles(parent) {
   const cars = VEHICLE_SPOTS.map((spot, i) => {
     const color = CAR_COLORS[i % CAR_COLORS.length];
-    const { group, wheels } = makeBuggyMesh(color);
+    const tipo = spot.tipo || 'buggy';
+    const stats = VEHICLE_TYPES[tipo];
+    const { group, wheels } = makeVehicleMesh(tipo, color);
     parent.add(group);
     const car = {
-      group, wheels, color,
+      group, wheels, color, tipo, stats,
       x: spot.x, z: spot.z, yaw: spot.yaw,
       speed: 0, steer: 0,
-      collider: { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 1.74 },
+      collider: { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: stats.top },
     };
     syncVehicle(car);
     return car;

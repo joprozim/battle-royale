@@ -6,7 +6,7 @@ import { makeCharacter, applySkinToCharacter } from './character.js';
 import { makeBuggyMesh } from './vehicles.js';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
-export const LOBBY_POS = { x: 0, z: 268 };
+export const LOBBY_POS = { x: 0, z: 468 }; // praia sul do mapa 1080
 
 export function buildLobby(scene, skin = null) {
   const g = new THREE.Group();
@@ -131,17 +131,36 @@ export function buildLobby(scene, skin = null) {
   g.add(warm);
 
   let t = 0;
+  let emote = 'aceno'; // emote do passe de batalha
   return {
     group: g,
     hero,
+    setEmote(id) { emote = id || 'aceno'; },
     // Skin equipada na loja aparece na hora no personagem do lobby.
     setSkin(newSkin) { applySkinToCharacter(hero, newSkin); },
     setVisible(v) { g.visible = v; },
     update(dt) {
       t += dt;
-      hero.group.position.y = 0.5 + Math.abs(Math.sin(t * 2.2)) * 0.07;
-      hero.group.rotation.y = Math.PI + Math.sin(t * 0.55) * 0.32;
-      hero.armL.rotation.z = 2.5 + Math.sin(t * 5) * 0.45; // acenando
+      // Emotes do passe: aceno, dança, giro e pulo
+      if (emote === 'danca') {
+        hero.group.position.y = 0.5 + Math.abs(Math.sin(t * 6)) * 0.16;
+        hero.group.rotation.y = Math.PI + Math.sin(t * 3) * 0.7;
+        hero.armL.rotation.z = 2.6 + Math.sin(t * 6) * 0.7;
+        hero.armR.rotation.z = -2.6 + Math.cos(t * 6) * 0.7;
+      } else if (emote === 'giro') {
+        hero.group.position.y = 0.5 + Math.abs(Math.sin(t * 3)) * 0.1;
+        hero.group.rotation.y = Math.PI + t * 2.4;
+        hero.armL.rotation.z = 1.5; hero.armR.rotation.z = -1.5;
+      } else if (emote === 'pulo') {
+        hero.group.position.y = 0.5 + Math.abs(Math.sin(t * 4.2)) * 0.55;
+        hero.group.rotation.y = Math.PI + Math.sin(t * 0.8) * 0.4;
+        hero.armL.rotation.z = 2.9; hero.armR.rotation.z = -2.9;
+      } else {
+        hero.group.position.y = 0.5 + Math.abs(Math.sin(t * 2.2)) * 0.07;
+        hero.group.rotation.y = Math.PI + Math.sin(t * 0.55) * 0.32;
+        hero.armL.rotation.z = 2.5 + Math.sin(t * 5) * 0.45; // acenando
+        hero.armR.rotation.z = 0;
+      }
       ring.rotation.z = t * 0.4;
       flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 3 + i * 2) * 0.35; });
       chute.position.y = 6.4 + Math.sin(t * 0.9) * 0.35;

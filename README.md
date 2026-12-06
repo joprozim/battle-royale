@@ -1,6 +1,6 @@
 # 🟧 Ilha Laranja — Battle Royale
 
-Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 1.4:** loja de skins no lobby (moedas ganhas jogando, sem dinheiro real), todas as armas automáticas (segure para atirar) com 3 armas novas — Fuzil Pesado, Besta Silenciosa e Lança-Granadas — personagens detalhados (rosto, mochila, colete, animação de correr) e mapa melhorado (bairros coloridos, Praça da Fonte, Mercado Laranja, píer, postes e placas). Personagens de 1,90 m. Antes: lobby 3D com seu personagem na plataforma da praia, buggy dirigível nas estradas e você pula de paraquedas de um avião sobre uma ilha low-poly gigante contra **49 bots (50 jogadores)**, pega armas e placas de espuma, disputa o airdrop, foge da zona que encolhe e tenta ser o último de pé.
+Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 2.0 (melhoria gigante):** **100 jogadores** (você + 99 bots) num mapa **muito maior, 1080×1080 m**, com 18 bairros e **casas que dá pra entrar** (porta, janelas, móveis e loot dentro). **Mira com zoom (ADS)** em todas as armas — luneta na sniper —, **novos veículos** (moto rápida e picape, além do buggy), granada de fumaça, mais skins e **passe de batalha de 100 níveis** por 800.000 moedas do jogo (sem dinheiro real), com skins exclusivas, emotes, títulos e cores de paraquedas/placa. Personagens de 1,90 m, armas automáticas, loja de skins e lobby 3D.
 
 > Identidade, nome, mapa e visual próprios. Inspirado apenas nas mecânicas genéricas do gênero battle royale.
 
@@ -22,6 +22,8 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 | WASD | Mover |
 | Mouse | Mirar (clique em JOGAR captura o mouse; Esc libera) |
 | Clique esquerdo (segurar) | Atirar sem parar — todas as armas são automáticas |
+| Botão direito (segurar) | Mira com zoom (ADS); sniper tem luneta |
+| G | Granada de fumaça |
 | Shift | Correr |
 | Espaço | Pular do avião / pular |
 | R | Recarregar |
@@ -35,17 +37,19 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 - Botão 🔥 **lateral esquerdo** (acima do joystick): mesmo comportamento, opcional para jogar com 3 dedos
 - Arrastar a tela com outro dedo também ajusta a mira, sem cancelar o tiro nem o movimento
 - Assistência de mira suave enquanto atira no celular; sensibilidade ajustável no menu inicial
-- Botões ⬆️ pular · ↻ recarregar · ⇄ trocar arma · 🟧 placa de espuma · ✚ curar
+- Botões ⬆️ pular · ↻ recarregar · ⇄ trocar arma · 🟧 placa · ✚ curar · 🎯 mira com zoom (segurar) · 💨 fumaça
 
 ## 🏝️ Como funciona a partida
 
 - **Avião e paraquedas:** a partida começa num avião cruzando a ilha em rota aleatória (linha tracejada no minimapa). Pule quando quiser (botão 🪂 / Espaço), controle a queda livre com WASD/joystick e o paraquedas abre sozinho na altura segura. Os bots também saltam espalhados pela rota.
-- **50 combatentes** (você + 49 bots com nomes e aparências variadas) numa ilha de 640×640 m com 12 bairros coloridos, Praça da Fonte, Mercado Laranja, píer na praia, farol, torre de observação, estradas com postes, árvores, caixas e pedras.
+- **100 combatentes** (você + 99 bots com nomes, skins e aparências variadas) numa ilha de **1080×1080 m** com 18 bairros coloridos, **casas enteráveis** com loot dentro, Praça da Fonte, Mercado Laranja, píer na praia, farol, torre de observação e estradas com postes.
 - **Loot** espalhado pelo mapa (pega ao passar perto): armas, munição, cura, placas de espuma e colete.
   - 🟨 amarelo = arma/munição · ⬜ branco = cura · 🟧 laranja = placa · 🟦 azul = colete
 - **9 armas, todas automáticas** (segure o botão/clique para atirar sem parar): pistola, metralhadora leve, submetralhadora, rifle automático, escopeta, sniper (rara), Fuzil Pesado, Besta Silenciosa (não aparece no minimapa) e Lança-Granadas (dano em área, rara) — 2 espaços, recarga e munição reserva.
-- **Loja de skins no lobby:** 7 skins (Laranja Clássico, Praia Tropical, Camuflado, Neon Cyber, Robô de Aço, Galáxia e Ouro Lendário) compradas com moedas ganhas nas partidas (eliminações + posição final), salvas no aparelho. A skin equipada aparece no lobby e na partida, inclusive na arma.
-- **Airdrop:** caixa de suprimentos cai de paraquedas 2 vezes por partida (marcada no minimapa) com arma forte, curas, placas e colete.
+- **Loja de skins no lobby:** 10 skins compráveis com moedas ganhas nas partidas (saldo inicial 60.000; vitória paga ~120.000+), salvas no aparelho.
+- **Passe de batalha:** 100 níveis por **800.000 moedas do jogo**. XP por eliminações/posição/sobrevivência; recompensas incluem 4 skins exclusivas, moedas, emotes do lobby, títulos e cores de paraquedas/placa.
+- **Veículos:** buggy, moto (~112 km/h) e picape dirigíveis nas estradas.
+- **Airdrop:** caixa de suprimentos cai de paraquedas 3 vezes por partida (marcada no minimapa) com arma forte, curas, placas e colete.
 - **Combate:** kill feed, hitmarker, números de dano (dourado no headshot) e nomes sobre os bots próximos.
 - **Placa de espuma:** cobertura instantânea laranja que bloqueia tiros, tem vida própria e expira.
 - **Zona segura** encolhe em fases; fora dela você perde vida. O minimapa mostra a zona atual e a próxima.
@@ -54,7 +58,7 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 ## 🛠️ Tecnologia
 
 - [Three.js](https://threejs.org/) (WebGL) via CDN com import map — sem etapa de build.
-- JavaScript em módulos ES (`src/`): `config`, `world` (mapa), `character`, `shop` (loja/skins), `lobby`, `vehicles`, `input`, `hud`, `audio` (sons sintetizados) e `main` (partida/bots/combate).
+- JavaScript em módulos ES (`src/`): `config`, `world` (mapa), `character`, `shop` (loja/skins), `pass` (passe de batalha), `lobby`, `vehicles`, `input`, `hud`, `audio` (sons sintetizados) e `main` (partida/bots/combate).
 - HUD em HTML/CSS, minimapa em canvas 2D, colisão própria simples (círculo × caixas).
 - Desempenho mobile: grade espacial de colisores/loot, personagens e loot distantes fora do desenho, sombra só de perto, HUD/minimapa em ritmo menor, pixel ratio e sombras adaptativos conforme o FPS (contador opcional com `?fps=1` na URL), objetos instanciados e bots distantes atualizados em ritmo menor.
 

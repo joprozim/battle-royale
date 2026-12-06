@@ -20,6 +20,8 @@ export class Input {
     this.firing = false;
     this.fireHeld = false;
     this.mouseFiring = false;
+    this.aiming = false;      // mira ADS (botão direito/tecla/botão touch)
+    this.aimTouch = false;
     this.joyX = 0;   // -1..1 (direita)
     this.joyY = 0;   // -1..1 (frente)
     this.pointers = new Map(); // pointerId -> { role, lastX, lastY, el }
@@ -65,16 +67,23 @@ export class Input {
       if (e.repeat) return;
       this.keys.add(e.code);
       if (!this.active) return;
+      if (e.code === 'KeyV' || e.code === 'ShiftRight') this.aiming = true;
       const map = {
         Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'weapon1', Digit2: 'weapon2',
-        KeyF: 'barrier', KeyH: 'heal', Digit4: 'heal', KeyE: 'vehicle',
+        KeyF: 'barrier', KeyH: 'heal', Digit4: 'heal', KeyE: 'vehicle', KeyG: 'smoke',
       };
       if (map[e.code]) this.onAction(map[e.code]);
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'KeyV' || e.code === 'ShiftRight') this.aiming = this.aimTouch;
+    });
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouseFiring = false;
+      this.aiming = false; this.aimTouch = false;
+    this.aiming = false;      // mira ADS (botão direito/tecla/botão touch)
+    this.aimTouch = false;
       this.pointers.clear();
       this.joyX = 0; this.joyY = 0;
       document.querySelectorAll('.tbtn.pressed').forEach((b) => b.classList.remove('pressed'));
@@ -95,9 +104,11 @@ export class Input {
         return;
       }
       if (e.button === 0) { this.mouseFiring = true; this.syncFiring(); }
+      if (e.button === 2) this.aiming = true; // botão direito = mira ADS
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) { this.mouseFiring = false; this.syncFiring(); }
+      if (e.button === 2) this.aiming = this.aimTouch;
     });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -146,6 +157,21 @@ export class Input {
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     });
 
+    // Botão de mira ADS (touch): segurar mira com zoom; arrastar ajusta.
+    const aimBtn = document.getElementById('btn-aim');
+    if (aimBtn) {
+      aimBtn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') return;
+        e.preventDefault();
+        this.pointers.set(e.pointerId, { role: 'aim', lastX: e.clientX, lastY: e.clientY, el: aimBtn });
+        aimBtn.classList.add('pressed');
+        capture(aimBtn, e.pointerId);
+        this.aimTouch = true;
+        this.aiming = true;
+      });
+      aimBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
     // Botões de ação (pular, recarregar etc.): disparam ao tocar.
     document.querySelectorAll('.tbtn[data-action]').forEach((btn) => {
       btn.addEventListener('pointerdown', (e) => {
@@ -177,6 +203,9 @@ export class Input {
       } else if (p.role === 'fire') {
         this.lookDX += dx * FIRE_FACTOR * this.touchSens;
         this.lookDY += dy * FIRE_FACTOR * this.touchSens;
+      } else if (p.role === 'aim') {
+        this.lookDX += dx * 1.1 * this.touchSens;
+        this.lookDY += dy * 1.1 * this.touchSens;
       }
     }, { passive: false });
 
@@ -189,6 +218,11 @@ export class Input {
         let still = false;
         for (const q of this.pointers.values()) if (q.role === 'joystick') still = true;
         if (!still) { this.joyX = 0; this.joyY = 0; setKnob(0, 0); }
+      }
+      if (p.role === 'aim') {
+        let stillAim = false;
+        for (const q of this.pointers.values()) if (q.role === 'aim') stillAim = true;
+        if (!stillAim) { this.aimTouch = false; this.aiming = false; }
       }
       if (p.el && p.el.classList) {
         let stillOnEl = false;
