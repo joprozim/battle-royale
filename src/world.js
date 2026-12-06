@@ -36,31 +36,31 @@ export function buildWorld(scene) {
 
   // Céu, névoa e luzes
   scene.background = new THREE.Color(0x8fd3f4);
-  scene.fog = new THREE.Fog(0x8fd3f4, 130, 340);
+  scene.fog = new THREE.Fog(0x8fd3f4, 170, 560);
   scene.add(new THREE.HemisphereLight(0xd8f2ff, 0x5d8a4a, 0.95));
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.65);
-  sun.position.set(90, 140, 60);
+  sun.position.set(120, 180, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -70; sun.shadow.camera.right = 70;
-  sun.shadow.camera.top = 70; sun.shadow.camera.bottom = -70;
-  sun.shadow.camera.far = 340;
+  sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
+  sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
+  sun.shadow.camera.far = 460;
   sun.shadow.bias = -0.0008;
   scene.add(sun);
   scene.add(sun.target);
 
   // Água, areia e grama
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), mat(0x1b7fb8));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mat(0x1b7fb8));
   water.rotation.x = -Math.PI / 2;
   water.position.y = -1.4;
   scene.add(water);
 
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(188, 196, 2.4, 40), mat(0xe8d29a));
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(318, 328, 2.4, 48), mat(0xe8d29a));
   sand.position.y = -1.2;
   sand.receiveShadow = true;
   scene.add(sand);
 
-  const grass = new THREE.Mesh(new THREE.CircleGeometry(178, 44), mat(0x67b34d));
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(308, 52), mat(0x67b34d));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = 0.02;
   grass.receiveShadow = true;
@@ -68,8 +68,8 @@ export function buildWorld(scene) {
 
   // Manchas de grama de outro tom (instanciadas, sem colisão)
   const patches = [];
-  for (let i = 0; i < 90; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 168;
+  for (let i = 0; i < 190; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 296;
     patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 4 + rng() * 11 });
   }
   const patchMesh = instanced(new THREE.CircleGeometry(1, 10), mat(0x5aa544), patches);
@@ -78,7 +78,7 @@ export function buildWorld(scene) {
 
   // Estradas de terra cruzando a ilha
   const roadMat = mat(0xb99a68);
-  for (const [w, d, x, z] of [[330, 9, 0, 0], [9, 330, 0, 0], [240, 7, -30, 82], [7, 240, 86, -24]]) {
+  for (const [w, d, x, z] of [[580, 10, 0, 0], [10, 580, 0, 0], [430, 8, -50, 140], [8, 430, 150, -40], [380, 8, 40, -170], [8, 380, -170, 30]]) {
     const road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), roadMat);
     road.position.set(x, 0.035, z);
     road.receiveShadow = true;
@@ -86,9 +86,12 @@ export function buildWorld(scene) {
   }
 
   // ---- Vilarejos: casas instanciadas (corpo + telhado) ----
+  // Pontos de interesse da 1.0: vilarejos espalhados pela ilha maior.
   const villages = [
-    { x: -88, z: -70, n: 8 }, { x: 82, z: -88, n: 7 }, { x: -70, z: 88, n: 7 },
-    { x: 96, z: 74, n: 6 }, { x: 0, z: -8, n: 6 }, { x: -128, z: 8, n: 4 }, { x: 128, z: -6, n: 4 },
+    { x: -150, z: -120, n: 9 }, { x: 140, z: -150, n: 8 }, { x: -120, z: 150, n: 8 },
+    { x: 165, z: 125, n: 7 }, { x: 0, z: -14, n: 7 }, { x: -225, z: 14, n: 5 },
+    { x: 225, z: -10, n: 5 }, { x: -40, z: -225, n: 6 }, { x: 55, z: 230, n: 6 },
+    { x: -215, z: -195, n: 5 }, { x: 215, z: 200, n: 5 }, { x: 190, z: -215, n: 4 },
   ];
   const houseBodies = [], houseRoofs = [], houseColors = [];
   const palette = [0xf6e3c5, 0xf9c784, 0xf2a65a, 0xdfe7e2, 0xf4d8cd, 0xcfe3f2, 0xffe8a3];
@@ -100,9 +103,9 @@ export function buildWorld(scene) {
     for (let i = 0; i < v.n; i++) {
       let x = 0, z = 0, ok = false;
       for (let tries = 0; tries < 24 && !ok; tries++) {
-        x = v.x + (rng() - 0.5) * 64;
-        z = v.z + (rng() - 0.5) * 64;
-        ok = Math.hypot(x, z) < 158 && !tooClose(x, z, 17) && Math.abs(x) > 8 && Math.abs(z) > 8;
+        x = v.x + (rng() - 0.5) * 72;
+        z = v.z + (rng() - 0.5) * 72;
+        ok = Math.hypot(x, z) < 288 && !tooClose(x, z, 17) && Math.abs(x) > 8 && Math.abs(z) > 8;
       }
       if (!ok) continue;
       placed.push({ x, z });
@@ -145,8 +148,8 @@ export function buildWorld(scene) {
 
   // ---- Árvores instanciadas ----
   const trunks = [], canopies = [], canopyColors = [];
-  for (let i = 0; i < 130; i++) {
-    const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 150;
+  for (let i = 0; i < 280; i++) {
+    const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 278;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (tooClose(x, z, 8) || Math.abs(x) < 7 || Math.abs(z) < 7) continue;
     const s = 0.8 + rng() * 0.7;
@@ -160,11 +163,11 @@ export function buildWorld(scene) {
 
   // ---- Caixas e barris (cobertura baixa) ----
   const crates = [], barrels = [];
-  for (let i = 0; i < 85; i++) {
+  for (let i = 0; i < 160; i++) {
     const near = placed.length && rng() < 0.65 ? placed[Math.floor(rng() * placed.length)] : null;
     const x = near ? near.x + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     const z = near ? near.z + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
-    if (Math.hypot(x, z) > 166) continue;
+    if (Math.hypot(x, z) > 294) continue;
     const s = 1.1 + rng() * 0.7;
     const stack = rng() < 0.3 ? 2 : 1;
     for (let k = 0; k < stack; k++) {
@@ -173,9 +176,9 @@ export function buildWorld(scene) {
     colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, top: s * stack });
     if (rng() < 0.5) lootPoints.push({ x: x + s, z: z + s * 0.6 });
   }
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 64; i++) {
     const x = (rng() - 0.5) * 2 * (half - 26), z = (rng() - 0.5) * 2 * (half - 26);
-    if (Math.hypot(x, z) > 164) continue;
+    if (Math.hypot(x, z) > 292) continue;
     barrels.push({ x, y: 0.65, z, sx: 0.62, sy: 1.3, sz: 0.62 });
     colliders.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45, top: 1.3 });
   }
@@ -184,8 +187,8 @@ export function buildWorld(scene) {
 
   // ---- Pedras ----
   const rocks = [];
-  for (let i = 0; i < 42; i++) {
-    const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 142;
+  for (let i = 0; i < 85; i++) {
+    const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 268;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (tooClose(x, z, 9)) continue;
     const s = 1 + rng() * 1.9;
@@ -195,10 +198,37 @@ export function buildWorld(scene) {
   scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(0x8d99a6), rocks));
 
   // Pontos de loot espalhados pelo campo
-  for (let i = 0; i < 26; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 155;
+  for (let i = 0; i < 55; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 285;
     lootPoints.push({ x: Math.cos(a) * r, z: Math.sin(a) * r });
   }
+
+
+  // ---- Torre de observação (marco novo da 1.0) ----
+  const tower = new THREE.Group();
+  const twX = -165, twZ = 205;
+  for (const [ox, oz] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 15, 0.7), mat(0x7a5230));
+    leg.position.set(ox, 7.5, oz);
+    leg.castShadow = true;
+    tower.add(leg);
+  }
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.7, 8.5), mat(0xb07a45));
+  deck.position.y = 15.2;
+  deck.castShadow = true;
+  tower.add(deck);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 5.5), mat(0xf2a65a));
+  cabin.position.y = 17.1;
+  cabin.castShadow = true;
+  tower.add(cabin);
+  const twRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.4, 4), mat(0xc8553d));
+  twRoof.position.y = 19.9;
+  twRoof.rotation.y = Math.PI / 4;
+  tower.add(twRoof);
+  tower.position.set(twX, 0, twZ);
+  scene.add(tower);
+  colliders.push({ minX: twX - 3, maxX: twX + 3, minZ: twZ - 3, maxZ: twZ + 3, top: 15.5 });
+  lootPoints.push({ x: twX + 6, z: twZ }, { x: twX - 6, z: twZ + 4 }, { x: twX, z: twZ - 7 });
 
   return { colliders, lootPoints, sun };
 }
