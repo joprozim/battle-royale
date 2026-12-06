@@ -68,9 +68,9 @@ export function buildWorld(scene) {
 
   // Manchas de grama de outro tom (instanciadas, sem colisão)
   const patches = [];
-  for (let i = 0; i < 190; i++) {
+  for (let i = 0; i < 240; i++) {
     const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 296;
-    patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 4 + rng() * 11 });
+    patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 5 + rng() * 13 });
   }
   const patchMesh = instanced(new THREE.CircleGeometry(1, 10), mat(0x5aa544), patches);
   patchMesh.castShadow = false;
@@ -85,6 +85,31 @@ export function buildWorld(scene) {
     scene.add(road);
   }
 
+  // Faixas centrais das estradas principais (instanciadas, sem colisão)
+  const dashes = [];
+  for (let t = -276; t <= 276; t += 9) {
+    if (Math.abs(t) > 7) {
+      dashes.push({ x: t, y: 0.085, z: 0, sx: 3.4, sy: 0.03, sz: 0.45 });
+      dashes.push({ x: 0, y: 0.085, z: t, sx: 0.45, sy: 0.03, sz: 3.4 });
+    }
+  }
+  const dashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xf7ead2), dashes);
+  dashMesh.castShadow = false;
+  scene.add(dashMesh);
+
+  // Nuvens baixas instanciadas (deriva leve no loop principal)
+  const cloudTransforms = [];
+  for (let i = 0; i < 38; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 330;
+    const s = 9 + rng() * 16;
+    cloudTransforms.push({ x: Math.cos(a) * r, y: 68 + rng() * 42, z: Math.sin(a) * r, sx: s, sy: s * 0.24, sz: s * 0.55, ry: rng() * Math.PI });
+  }
+  const clouds = instanced(new THREE.SphereGeometry(1, 10, 7),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, fog: false }), cloudTransforms);
+  clouds.castShadow = false;
+  clouds.receiveShadow = false;
+  scene.add(clouds);
+
   // ---- Vilarejos: casas instanciadas (corpo + telhado) ----
   // Pontos de interesse da 1.0: vilarejos espalhados pela ilha maior.
   const villages = [
@@ -94,6 +119,7 @@ export function buildWorld(scene) {
     { x: -215, z: -195, n: 5 }, { x: 215, z: 200, n: 5 }, { x: 190, z: -215, n: 4 },
   ];
   const houseBodies = [], houseRoofs = [], houseColors = [];
+  const houseFoundations = [], houseDoors = [], houseWindows = [];
   const palette = [0xf6e3c5, 0xf9c784, 0xf2a65a, 0xdfe7e2, 0xf4d8cd, 0xcfe3f2, 0xffe8a3];
   const roofColors = [0xc8553d, 0xa63d2a, 0x7f5539, 0x588157];
   const placed = [];
@@ -103,60 +129,74 @@ export function buildWorld(scene) {
     for (let i = 0; i < v.n; i++) {
       let x = 0, z = 0, ok = false;
       for (let tries = 0; tries < 24 && !ok; tries++) {
-        x = v.x + (rng() - 0.5) * 72;
-        z = v.z + (rng() - 0.5) * 72;
-        ok = Math.hypot(x, z) < 288 && !tooClose(x, z, 17) && Math.abs(x) > 8 && Math.abs(z) > 8;
+        x = v.x + (rng() - 0.5) * 80;
+        z = v.z + (rng() - 0.5) * 80;
+        ok = Math.hypot(x, z) < 284 && !tooClose(x, z, 20) && Math.abs(x) > 12 && Math.abs(z) > 12;
       }
       if (!ok) continue;
       placed.push({ x, z });
-      const w = 7 + rng() * 4, d = 7 + rng() * 4, h = 3.4 + rng() * 1.8;
+      const w = 8.4 + rng() * 4.6, d = 8.4 + rng() * 4.6, h = 4.1 + rng() * 2.1; // 1.3: casas ~20% maiores
       houseBodies.push({ x, y: h / 2, z, sx: w, sy: h, sz: d });
       houseColors.push(palette[Math.floor(rng() * palette.length)]);
-      houseRoofs.push({ x, y: h + 1.35, z, ry: Math.PI / 4, sx: w * 0.78, sy: 2.7, sz: d * 0.78 });
+      houseRoofs.push({ x, y: h + 1.55, z, ry: Math.PI / 4, sx: w * 0.8, sy: 3.1, sz: d * 0.8 });
+      // Fundação, porta (lado +X, onde fica o loot) e janelas nas faces ±Z
+      houseFoundations.push({ x, y: 0.18, z, sx: w + 0.5, sy: 0.36, sz: d + 0.5 });
+      houseDoors.push({ x: x + w / 2 + 0.04, y: 1.18, z, sx: 0.09, sy: 2.36, sz: 1.15 });
+      for (const side of [-1, 1]) {
+        for (const off of [-0.24, 0.24]) {
+          houseWindows.push({ x: x + off * w, y: h * 0.6, z: z + side * (d / 2 + 0.04), sx: 1.25, sy: 1.1, sz: 0.09 });
+        }
+      }
       colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top: h });
       // Loot na porta e nos fundos da casa
-      lootPoints.push({ x: x + w / 2 + 1.6, z });
-      lootPoints.push({ x: x - w / 2 - 1.6, z: z + (rng() - 0.5) * d });
+      lootPoints.push({ x: x + w / 2 + 2.0, z });
+      lootPoints.push({ x: x - w / 2 - 2.0, z: z + (rng() - 0.5) * d });
     }
   }
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), houseBodies, houseColors));
   const roofs = instanced(new THREE.ConeGeometry(1, 1, 4), mat(0xffffff), houseRoofs,
     houseRoofs.map((_, i) => roofColors[i % roofColors.length]));
   scene.add(roofs);
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x9a8f7d), houseFoundations));
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x6b4423), houseDoors));
+  const windowsMesh = instanced(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xbfe9ff }), houseWindows);
+  windowsMesh.castShadow = false;
+  scene.add(windowsMesh);
 
   // ---- Farol (marco central da ilha) ----
   const lighthouse = new THREE.Group();
   const lhX = 26, lhZ = -34;
   const stripeColors = [0xf4f4f4, 0xff7b1c, 0xf4f4f4, 0xff7b1c];
   stripeColors.forEach((c, i) => {
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(3.1 - i * 0.32, 3.4 - i * 0.32, 4.4, 14), mat(c));
-    seg.position.y = 2.2 + i * 4.4;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(3.55 - i * 0.37, 3.9 - i * 0.37, 5.05, 14), mat(c));
+    seg.position.y = 2.52 + i * 5.05;
     seg.castShadow = true;
     lighthouse.add(seg);
   });
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10),
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.72, 14, 10),
     new THREE.MeshBasicMaterial({ color: 0xffe98a }));
-  lamp.position.y = 19.2;
+  lamp.position.y = 22.0;
   lighthouse.add(lamp);
-  const lhRoof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 2.2, 12), mat(0x33566b));
-  lhRoof.position.y = 21.4;
+  const lhRoof = new THREE.Mesh(new THREE.ConeGeometry(2.65, 2.5, 12), mat(0x33566b));
+  lhRoof.position.y = 24.5;
   lighthouse.add(lhRoof);
   lighthouse.position.set(lhX, 0, lhZ);
   scene.add(lighthouse);
-  colliders.push({ minX: lhX - 3.3, maxX: lhX + 3.3, minZ: lhZ - 3.3, maxZ: lhZ + 3.3, top: 17.6 });
-  lootPoints.push({ x: lhX + 5.5, z: lhZ }, { x: lhX - 5.5, z: lhZ + 3 });
+  colliders.push({ minX: lhX - 3.8, maxX: lhX + 3.8, minZ: lhZ - 3.8, maxZ: lhZ + 3.8, top: 20.2 });
+  lootPoints.push({ x: lhX + 6.3, z: lhZ }, { x: lhX - 6.3, z: lhZ + 3 });
 
   // ---- Árvores instanciadas ----
   const trunks = [], canopies = [], canopyColors = [];
   for (let i = 0; i < 280; i++) {
     const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 278;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (tooClose(x, z, 8) || Math.abs(x) < 7 || Math.abs(z) < 7) continue;
-    const s = 0.8 + rng() * 0.7;
+    if (tooClose(x, z, 9) || Math.abs(x) < 8 || Math.abs(z) < 8) continue;
+    const s = 0.95 + rng() * 0.8;
     trunks.push({ x, y: 1.1 * s, z, sx: 0.42 * s, sy: 2.2 * s, sz: 0.42 * s });
     canopies.push({ x, y: (2.2 + 1.7) * s, z, sx: 1.9 * s, sy: 3.6 * s, sz: 1.9 * s });
     canopyColors.push([0x2e7d32, 0x388e3c, 0x43a047, 0x558b2f][Math.floor(rng() * 4)]);
-    colliders.push({ minX: x - 0.35, maxX: x + 0.35, minZ: z - 0.35, maxZ: z + 0.35, top: 2.4 * s });
+    colliders.push({ minX: x - 0.42, maxX: x + 0.42, minZ: z - 0.42, maxZ: z + 0.42, top: 2.7 * s });
   }
   scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.65, 1, 7), mat(0x7a5230), trunks));
   scene.add(instanced(new THREE.ConeGeometry(1, 1, 9), mat(0xffffff), canopies, canopyColors));
@@ -168,7 +208,7 @@ export function buildWorld(scene) {
     const x = near ? near.x + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     const z = near ? near.z + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     if (Math.hypot(x, z) > 294) continue;
-    const s = 1.1 + rng() * 0.7;
+    const s = 1.35 + rng() * 0.85;
     const stack = rng() < 0.3 ? 2 : 1;
     for (let k = 0; k < stack; k++) {
       crates.push({ x, y: s / 2 + k * s, z, ry: rng() * 0.6, s });
@@ -179,8 +219,8 @@ export function buildWorld(scene) {
   for (let i = 0; i < 64; i++) {
     const x = (rng() - 0.5) * 2 * (half - 26), z = (rng() - 0.5) * 2 * (half - 26);
     if (Math.hypot(x, z) > 292) continue;
-    barrels.push({ x, y: 0.65, z, sx: 0.62, sy: 1.3, sz: 0.62 });
-    colliders.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45, top: 1.3 });
+    barrels.push({ x, y: 0.78, z, sx: 0.74, sy: 1.55, sz: 0.74 });
+    colliders.push({ minX: x - 0.55, maxX: x + 0.55, minZ: z - 0.55, maxZ: z + 0.55, top: 1.55 });
   }
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xb07a45), crates));
   scene.add(instanced(new THREE.CylinderGeometry(0.72, 0.72, 1, 10), mat(0x3f6d8e), barrels));
@@ -191,7 +231,7 @@ export function buildWorld(scene) {
     const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 268;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (tooClose(x, z, 9)) continue;
-    const s = 1 + rng() * 1.9;
+    const s = 1.25 + rng() * 2.3;
     rocks.push({ x, y: s * 0.42, z, ry: rng() * Math.PI, sx: s, sy: s * 0.85, sz: s });
     colliders.push({ minX: x - s * 0.62, maxX: x + s * 0.62, minZ: z - s * 0.62, maxZ: z + s * 0.62, top: s * 0.85 });
   }
@@ -207,28 +247,28 @@ export function buildWorld(scene) {
   // ---- Torre de observação (marco novo da 1.0) ----
   const tower = new THREE.Group();
   const twX = -165, twZ = 205;
-  for (const [ox, oz] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 15, 0.7), mat(0x7a5230));
-    leg.position.set(ox, 7.5, oz);
+  for (const [ox, oz] of [[-3.0, -3.0], [3.0, -3.0], [-3.0, 3.0], [3.0, 3.0]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.8, 17.2, 0.8), mat(0x7a5230));
+    leg.position.set(ox, 8.6, oz);
     leg.castShadow = true;
     tower.add(leg);
   }
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.7, 8.5), mat(0xb07a45));
-  deck.position.y = 15.2;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.8, 9.8), mat(0xb07a45));
+  deck.position.y = 17.5;
   deck.castShadow = true;
   tower.add(deck);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 5.5), mat(0xf2a65a));
-  cabin.position.y = 17.1;
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(6.3, 3.7, 6.3), mat(0xf2a65a));
+  cabin.position.y = 19.7;
   cabin.castShadow = true;
   tower.add(cabin);
-  const twRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.4, 4), mat(0xc8553d));
-  twRoof.position.y = 19.9;
+  const twRoof = new THREE.Mesh(new THREE.ConeGeometry(5.3, 2.8, 4), mat(0xc8553d));
+  twRoof.position.y = 22.9;
   twRoof.rotation.y = Math.PI / 4;
   tower.add(twRoof);
   tower.position.set(twX, 0, twZ);
   scene.add(tower);
-  colliders.push({ minX: twX - 3, maxX: twX + 3, minZ: twZ - 3, maxZ: twZ + 3, top: 15.5 });
-  lootPoints.push({ x: twX + 6, z: twZ }, { x: twX - 6, z: twZ + 4 }, { x: twX, z: twZ - 7 });
+  colliders.push({ minX: twX - 3.5, maxX: twX + 3.5, minZ: twZ - 3.5, maxZ: twZ + 3.5, top: 17.9 });
+  lootPoints.push({ x: twX + 7, z: twZ }, { x: twX - 7, z: twZ + 4 }, { x: twX, z: twZ - 8 });
 
-  return { colliders, lootPoints, sun };
+  return { colliders, lootPoints, sun, clouds };
 }

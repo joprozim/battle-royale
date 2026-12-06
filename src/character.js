@@ -1,4 +1,7 @@
 // Personagem low-poly montado com caixas (visual próprio, sem assets externos).
+// Altura total 1,90 m (modelo base de 2,00 m x escala 0,95) — versão 1.3.
+export const CHAR_HEIGHT = 1.90;
+export const CHAR_SCALE = 0.95;
 import * as THREE from 'three';
 
 const skinMat = new THREE.MeshLambertMaterial({ color: 0xf2c49b });
@@ -31,8 +34,10 @@ function makeNameSprite(name) {
   return sprite;
 }
 
-export function makeCharacter(shirtColor, isPlayer = false, name = '') {
+export function makeCharacter(shirtColor, isPlayer = false, name = '', visualScale = 1) {
   const group = new THREE.Group();
+  // visualScale: variação leve de altura dos bots (hitbox continua igual).
+  group.scale.setScalar(CHAR_SCALE * visualScale);
   const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
 
   const legs = new THREE.Mesh(legsGeo, pantsMat);

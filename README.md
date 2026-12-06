@@ -1,6 +1,6 @@
 # 🟧 Ilha Laranja — Battle Royale
 
-Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 1.2:** lobby 3D com seu personagem na plataforma da praia, buggy dirigível nas estradas e você pula de paraquedas de um avião sobre uma ilha low-poly gigante contra **49 bots (50 jogadores)**, pega armas e placas de espuma, disputa o airdrop, foge da zona que encolhe e tenta ser o último de pé.
+Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 1.3:** personagens de 1,90 m, casas e objetos maiores com portas e janelas, nuvens, faixas nas estradas, loot mais visível e velocímetro no buggy. Antes: lobby 3D com seu personagem na plataforma da praia, buggy dirigível nas estradas e você pula de paraquedas de um avião sobre uma ilha low-poly gigante contra **49 bots (50 jogadores)**, pega armas e placas de espuma, disputa o airdrop, foge da zona que encolhe e tenta ser o último de pé.
 
 > Identidade, nome, mapa e visual próprios. Inspirado apenas nas mecânicas genéricas do gênero battle royale.
 

@@ -21,6 +21,8 @@ export const VEHICLE_SPOTS = [
 ];
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
+// Buggy 12% maior na 1.3: ~4,7 m de comprimento, proporcional ao personagem de 1,90 m.
+export const BUGGY_SCALE = 1.12;
 
 function makeWheel() {
   const pivot = new THREE.Group();
@@ -36,6 +38,7 @@ function makeWheel() {
 
 export function makeBuggyMesh(color) {
   const g = new THREE.Group();
+  g.scale.setScalar(BUGGY_SCALE);
   const bodyMat = mat(color);
   // Chassi (comprimento no eixo Z, frente para -Z)
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.62, 4.2), bodyMat);
@@ -89,10 +92,10 @@ export function makeBuggyMesh(color) {
 }
 
 export function updateVehicleCollider(car) {
-  // AABB aproximado pela silhueta girada (meia-largura 1.15, meio-comprimento 2.2)
+  // AABB aproximado pela silhueta girada (meia-largura 1.29, meio-comprimento 2.46)
   const c = Math.abs(Math.cos(car.yaw)), s = Math.abs(Math.sin(car.yaw));
-  const ex = c * 1.15 + s * 2.2;
-  const ez = s * 1.15 + c * 2.2;
+  const ex = c * 1.29 + s * 2.46;
+  const ez = s * 1.29 + c * 2.46;
   car.collider.minX = car.x - ex; car.collider.maxX = car.x + ex;
   car.collider.minZ = car.z - ez; car.collider.maxZ = car.z + ez;
 }
@@ -112,7 +115,7 @@ export function createVehicles(parent) {
       group, wheels, color,
       x: spot.x, z: spot.z, yaw: spot.yaw,
       speed: 0, steer: 0,
-      collider: { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 1.55 },
+      collider: { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 1.74 },
     };
     syncVehicle(car);
     return car;

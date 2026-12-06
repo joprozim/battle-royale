@@ -45,21 +45,21 @@ export function buildLobby(scene) {
 
   // Personagem do jogador em destaque (idle: balança e acena)
   const hero = makeCharacter(0xff7b1c, true);
-  hero.group.scale.setScalar(1.55);
+  hero.group.scale.setScalar(1.63); // 1,90 m x 1,63 = destaque de ~3,1 m
   hero.group.position.y = 0.5;
   hero.group.rotation.y = Math.PI; // de frente para a câmera (+Z)
   g.add(hero.group);
 
   // Buggy estacionado ao lado da plataforma
   const buggy = makeBuggyMesh(0xff7b1c);
-  buggy.group.position.set(-5.6, 0.05, 1.6);
+  buggy.group.position.set(-6.1, 0.05, 1.6);
   buggy.group.rotation.y = 0.7;
   g.add(buggy.group);
 
   // Caixas de loot decorativas do outro lado
-  for (const [x, z, s, ry] of [[4.9, 0.6, 1.1, 0.4], [5.9, 1.7, 0.8, -0.3], [5.2, 0.7, 0.75, 0.9]]) {
+  for (const [x, z, s, ry] of [[5.1, 0.6, 1.3, 0.4], [6.3, 1.9, 0.95, -0.3], [5.4, 0.7, 0.9, 0.9]]) {
     const crate = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat(0x8a6a42));
-    crate.position.set(x, s / 2 + (s < 0.8 ? 1.1 : 0), z);
+    crate.position.set(x, s / 2 + (s < 1 ? 1.3 : 0), z);
     crate.rotation.y = ry;
     crate.castShadow = true;
     g.add(crate);

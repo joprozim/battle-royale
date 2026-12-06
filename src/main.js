@@ -149,7 +149,7 @@ function collidersAlongSegment(a, b) {
 }
 
 function makeCombatant(name, isPlayer, color, spawn) {
-  const parts = makeCharacter(color, isPlayer, name);
+  const parts = makeCharacter(color, isPlayer, name, isPlayer ? 1 : rand(0.97, 1.03));
   parts.group.position.set(spawn.x, 0, spawn.z);
   dynamicGroup.add(parts.group);
   return {
@@ -213,15 +213,15 @@ function makePlaneMesh() {
 function makeParachute(color) {
   const g = new THREE.Group();
   const canopy = new THREE.Mesh(
-    new THREE.ConeGeometry(2.5, 1.5, 12, 1, true),
+    new THREE.ConeGeometry(2.7, 1.6, 12, 1, true),
     new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }),
   );
-  canopy.position.y = 3.4;
+  canopy.position.y = 3.6;
   g.add(canopy);
   const cordMat = new THREE.LineBasicMaterial({ color: 0xffffff });
   const pts = [];
-  for (const [cx, cz] of [[-2.2, 0], [2.2, 0], [0, -2.2], [0, 2.2]]) {
-    pts.push(new THREE.Vector3(cx, 2.8, cz), new THREE.Vector3(0, 1.5, 0));
+  for (const [cx, cz] of [[-2.4, 0], [2.4, 0], [0, -2.4], [0, 2.4]]) {
+    pts.push(new THREE.Vector3(cx, 3.0, cz), new THREE.Vector3(0, 1.6, 0));
   }
   g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), cordMat));
   g.visible = false;
@@ -430,15 +430,15 @@ function updatePlayerDrop(dt) {
 }
 
 const LOOT_STYLE = {
-  arma:    { color: 0xffd23f, geo: new THREE.BoxGeometry(0.95, 0.22, 0.3) },
-  municao: { color: 0xffb703, geo: new THREE.BoxGeometry(0.45, 0.3, 0.45) },
-  cura:    { color: 0xffffff, geo: new THREE.BoxGeometry(0.55, 0.4, 0.55) },
-  placa:   { color: 0xff7b1c, geo: new THREE.BoxGeometry(0.8, 0.55, 0.14) },
-  colete:  { color: 0x3fa7ff, geo: new THREE.BoxGeometry(0.6, 0.7, 0.3) },
+  arma:    { color: 0xffd23f, geo: new THREE.BoxGeometry(1.2, 0.28, 0.38) },
+  municao: { color: 0xffb703, geo: new THREE.BoxGeometry(0.58, 0.38, 0.58) },
+  cura:    { color: 0xffffff, geo: new THREE.BoxGeometry(0.7, 0.5, 0.7) },
+  placa:   { color: 0xff7b1c, geo: new THREE.BoxGeometry(1.0, 0.7, 0.18) },
+  colete:  { color: 0x3fa7ff, geo: new THREE.BoxGeometry(0.76, 0.88, 0.38) },
 };
 const lootMats = {};
 for (const [k, v] of Object.entries(LOOT_STYLE)) {
-  lootMats[k] = new THREE.MeshLambertMaterial({ color: v.color, emissive: v.color, emissiveIntensity: 0.35 });
+  lootMats[k] = new THREE.MeshLambertMaterial({ color: v.color, emissive: v.color, emissiveIntensity: 0.55 });
 }
 
 // Grade do loot: pegar item só olha as células vizinhas, não os ~250 itens.
@@ -480,7 +480,7 @@ function spawnLoot() {
     else if (roll < 0.90) type = 'placa';
     else type = 'colete';
     const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMats[type]);
-    mesh.position.set(p.x, 0.55, p.z);
+    mesh.position.set(p.x, 0.68, p.z);
     mesh.rotation.y = rand(0, Math.PI);
     dynamicGroup.add(mesh);
     const item = {
@@ -621,21 +621,21 @@ function placeBarrier(c, yaw) {
   }
   c.barrierCharges--;
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  const x = c.pos.x + fx * 1.8, z = c.pos.z + fz * 1.8;
+  const x = c.pos.x + fx * 2.0, z = c.pos.z + fz * 2.0;
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(2.3, 1.6, 0.22),
+    new THREE.BoxGeometry(2.6, 1.8, 0.24),
     new THREE.MeshLambertMaterial({ color: 0xff7b1c, emissive: 0xcc5500, emissiveIntensity: 0.25 }),
   );
-  mesh.position.set(x, c.pos.y + 0.8, z);
+  mesh.position.set(x, c.pos.y + 0.9, z);
   mesh.rotation.y = yaw;
   mesh.castShadow = true;
   dynamicGroup.add(mesh);
   // AABB aproximada da placa girada
-  const ex = Math.abs(Math.cos(yaw)) * 1.15 + Math.abs(Math.sin(yaw)) * 0.11;
-  const ez = Math.abs(Math.sin(yaw)) * 1.15 + Math.abs(Math.cos(yaw)) * 0.11;
+  const ex = Math.abs(Math.cos(yaw)) * 1.3 + Math.abs(Math.sin(yaw)) * 0.12;
+  const ez = Math.abs(Math.sin(yaw)) * 1.3 + Math.abs(Math.cos(yaw)) * 0.12;
   const barrier = {
-    mesh, hp: 130, expires: matchTime + 25,
-    collider: { minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, top: c.pos.y + 1.6 },
+    mesh, hp: 150, expires: matchTime + 25,
+    collider: { minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, top: c.pos.y + 1.8 },
   };
   barrier.collider.barrier = barrier;
   barriers.push(barrier);
@@ -677,7 +677,7 @@ function kill(target, attacker, headshot = false) {
   // Solta uma cura onde caiu
   if (!target.isPlayer && Math.random() < 0.7) {
     const mesh = new THREE.Mesh(LOOT_STYLE.cura.geo, lootMats.cura);
-    mesh.position.set(target.pos.x, 0.55, target.pos.z);
+    mesh.position.set(target.pos.x, 0.68, target.pos.z);
     dynamicGroup.add(mesh);
     const dropItem = { type: 'cura', mesh, taken: false, weaponId: null, pos: { x: target.pos.x, z: target.pos.z }, phase: 0 };
     lootItems.push(dropItem);
@@ -695,7 +695,7 @@ function kill(target, attacker, headshot = false) {
 // ---------- Tiros ----------
 function gunTip(c) {
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-  return new THREE.Vector3(c.pos.x + fx * 0.7, c.pos.y + 1.35, c.pos.z + fz * 0.7);
+  return new THREE.Vector3(c.pos.x + fx * 0.7, c.pos.y + 1.28, c.pos.z + fz * 0.7);
 }
 
 function playerShoot() {
@@ -733,15 +733,15 @@ function playerShoot() {
     for (const bot of bots) {
       if (!bot.alive || bot.dropState !== 'landed') continue;
       const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.25, bot.pos.z);
-      const head = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.78, bot.pos.z);
+      const head = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.69, bot.pos.z);
       const { dist, t } = distPointSegment(feet, origin, rayEnd);
       const distHead = distPointSegment(head, origin, rayEnd).dist;
       const tDist = t * def.alcance;
-      if ((dist < 0.5 || distHead < 0.34) && tDist < bestT && tDist > 0.5) {
+      if ((dist < 0.48 || distHead < 0.32) && tDist < bestT && tDist > 0.5) {
         bestT = tDist;
         hitBot = bot;
         hitBarrier = null;
-        hitHead = distHead < 0.34 && origin.y + dir.y * tDist > bot.pos.y + 1.42;
+        hitHead = distHead < 0.32 && origin.y + dir.y * tDist > bot.pos.y + 1.35;
       }
     }
     const hitPoint = origin.clone().addScaledVector(dir, bestT);
@@ -775,7 +775,7 @@ function botShoot(bot, enemy) {
   if (d < 85) sfx.shotFar();
   shotsOnMap.push({ x: bot.pos.x, z: bot.pos.z, t: matchTime });
 
-  const chest = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.15, enemy.pos.z);
+  const chest = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.09, enemy.pos.z);
   let hitChance = 0.52 - d / 150;
   if (enemy.isPlayer && input.moveVector().magnitude > 0.4) hitChance -= 0.13;
   if (enemy.isPlayer && input.running) hitChance -= 0.08;
@@ -834,7 +834,7 @@ function updateLoot(dt) {
     item.mesh.visible = near;
     if (!near) continue;
     item.phase += dt * 2.4;
-    item.mesh.position.y = 0.55 + Math.sin(item.phase) * 0.12;
+    item.mesh.position.y = 0.68 + Math.sin(item.phase) * 0.14;
     item.mesh.rotation.y += dt * 1.6;
   }
   // Coleta: cada um só olha o loot das células vizinhas.
@@ -842,7 +842,7 @@ function updateLoot(dt) {
     if (!c.alive || c.dropState !== 'landed') return;
     for (const item of lootNear(c.pos.x, c.pos.z, 3)) {
       if (item.taken) continue;
-      if (Math.hypot(c.pos.x - item.pos.x, c.pos.z - item.pos.z) < 1.7) {
+      if (Math.hypot(c.pos.x - item.pos.x, c.pos.z - item.pos.z) < 1.85) {
         if (tryPickup(c, item)) {
           item.taken = true;
           item.mesh.visible = false;
@@ -862,7 +862,7 @@ function spawnAirdrop() {
   const z = zone.z + Math.sin(a) * rr;
   const group = new THREE.Group();
   const crate = new THREE.Mesh(
-    new THREE.BoxGeometry(1.7, 1.4, 1.7),
+    new THREE.BoxGeometry(1.95, 1.6, 1.95),
     new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.45 }),
   );
   crate.castShadow = true;
@@ -1065,7 +1065,7 @@ function botThink(bot) {
   bot.enemy = null;
   if (nearest && nearestD < 62) {
     const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.5, bot.pos.z);
-    const b = new THREE.Vector3(nearest.pos.x, nearest.pos.y + 1.2, nearest.pos.z);
+    const b = new THREE.Vector3(nearest.pos.x, nearest.pos.y + 1.14, nearest.pos.z);
     if (hasLineOfSight(a, b, collidersAlongSegment(a, b))) bot.enemy = nearest;
   }
 
@@ -1136,7 +1136,7 @@ function updateBot(bot, dt) {
     speed = 4.9;
     if (bot.fireCd <= 0 && bot.burstPause <= 0 && bot.reloadT <= 0 && d < 68) {
       const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.5, bot.pos.z);
-      const b = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.2, enemy.pos.z);
+      const b = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.14, enemy.pos.z);
       if (hasLineOfSight(a, b, collidersAlongSegment(a, b))) botShoot(bot, enemy);
     }
   } else if (bot.target) {
@@ -1229,9 +1229,9 @@ function toggleVehicle() {
     sfx.engineStop();
     // Sai pela lateral direita do carro e resolve qualquer colisão
     player.pos.set(
-      car.x + Math.cos(car.yaw) * 2.4,
+      car.x + Math.cos(car.yaw) * 2.7,
       0,
-      car.z - Math.sin(car.yaw) * 2.4,
+      car.z - Math.sin(car.yaw) * 2.7,
     );
     resolveCollisions(player.pos, 0.42, 0, collidersNear(player.pos.x, player.pos.z, 3));
     player.yaw = car.yaw;
@@ -1281,14 +1281,14 @@ function updateDriving(mv, dt) {
     car.speed *= 0.5;
   }
   _carPos.x = car.x; _carPos.z = car.z;
-  resolveCollisions(_carPos, 1.7, 0, collidersNear(car.x, car.z, 4, car));
+  resolveCollisions(_carPos, 1.85, 0, collidersNear(car.x, car.z, 4, car));
   if (_carPos.x !== car.x || _carPos.z !== car.z) {
     car.x = _carPos.x; car.z = _carPos.z;
     car.speed *= 0.35; // bateu: perde velocidade
   }
   syncVehicle(car);
   // Rodas giram com a velocidade; dianteiras viram com a direção
-  const spin = car.speed * dt / 0.42;
+  const spin = car.speed * dt / 0.47;
   for (const w of Object.values(car.wheels)) w.rotation.x += spin;
   car.wheels.fl.rotation.y = car.wheels.fr.rotation.y = -car.steer * 0.45;
   // Jogador "é" o carro para zona, dano, bots e câmera
@@ -1334,7 +1334,7 @@ function updatePlayer(dt) {
   }
 
   // Câmera atrás do ombro, com colisão simples
-  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? 2.1 : 1.72), player.pos.z);
+  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? 2.25 : 1.63), player.pos.z);
   const back = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
@@ -1342,7 +1342,7 @@ function updatePlayer(dt) {
   );
   const right = new THREE.Vector3(cos, 0, -sin);
   const desired = head.clone()
-    .addScaledVector(back, drivingCar ? 9.5 : 5.4)
+    .addScaledVector(back, drivingCar ? 10.2 : 5.4)
     .addScaledVector(right, drivingCar ? 0 : 0.95)
     .add(new THREE.Vector3(0, 0.55, 0));
   const toCam = desired.clone().sub(head);
@@ -1494,7 +1494,7 @@ function animate() {
       if (vehicleBtn) {
         if (drivingCar) {
           vehicleBtn.style.display = 'flex';
-          vehicleBtn.textContent = '🚪 SAIR';
+          vehicleBtn.textContent = `🚪 SAIR · ${Math.round(Math.abs(drivingCar.speed) * 3.6)} km/h`;
         } else if (player.dropState === 'landed') {
           nearCar = nearestVehicle(player.pos.x, player.pos.z, 4.6);
           vehicleBtn.style.display = nearCar ? 'flex' : 'none';
@@ -1521,6 +1521,7 @@ function animate() {
     }
   }
 
+  if (world.clouds) world.clouds.position.x = Math.sin(performance.now() * 0.00002) * 20;
   renderer.render(scene, camera);
 }
 
