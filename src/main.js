@@ -10,14 +10,17 @@ import { unlockAudio, sfx } from './audio.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-let pixelRatioCap = Math.min(window.devicePixelRatio || 1, 1.6);
+const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+// Celular começa com pixel ratio menor (a qualidade adaptativa ajusta depois).
+const maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 1.6);
+let pixelRatioCap = maxPixelRatio;
 renderer.setPixelRatio(pixelRatioCap);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 950);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1150);
 const world = buildWorld(scene);
 const hud = new Hud();
 
@@ -70,24 +73,58 @@ let airdropSchedule = [70, 200];
 let camYaw = 0, camPitch = 0.32;
 let prevFiring = false;
 let menuAngle = 0;
+let plane = null; // rota/estado do avião da abertura
+let dropSoundT = 0;
 
 const input = new Input(canvas, onAction);
 
+// Grade espacial de colisores: em vez de varrer ~660 caixas por personagem
+// a cada frame, só olhamos as células vizinhas. É o maior ganho de FPS.
+const GRID_CELL = 24;
+let colliderGrid = new Map();
 function refreshColliders() {
   allColliders = world.colliders.concat(barriers.map((b) => b.collider));
-}
-
-function findSpawn(others) {
-  for (let tries = 0; tries < 80; tries++) {
-    const a = rand(0, Math.PI * 2);
-    const r = rand(40, 272);
-    const p = { x: Math.cos(a) * r, z: Math.sin(a) * r };
-    const inside = world.colliders.some((c) => p.x > c.minX - 1 && p.x < c.maxX + 1 && p.z > c.minZ - 1 && p.z < c.maxZ + 1);
-    if (inside) continue;
-    if (others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 21)) continue;
-    return p;
+  colliderGrid = new Map();
+  for (const c of allColliders) {
+    const cx1 = Math.floor(c.minX / GRID_CELL), cx2 = Math.floor(c.maxX / GRID_CELL);
+    const cz1 = Math.floor(c.minZ / GRID_CELL), cz2 = Math.floor(c.maxZ / GRID_CELL);
+    for (let cx = cx1; cx <= cx2; cx++) {
+      for (let cz = cz1; cz <= cz2; cz++) {
+        const key = cx + ',' + cz;
+        let arr = colliderGrid.get(key);
+        if (!arr) { arr = []; colliderGrid.set(key, arr); }
+        arr.push(c);
+      }
+    }
   }
-  return { x: rand(-60, 60), z: rand(-60, 60) };
+}
+const _nearColliders = [];
+function collidersNear(x, z, r = 2) {
+  _nearColliders.length = 0;
+  const cx1 = Math.floor((x - r) / GRID_CELL), cx2 = Math.floor((x + r) / GRID_CELL);
+  const cz1 = Math.floor((z - r) / GRID_CELL), cz2 = Math.floor((z + r) / GRID_CELL);
+  for (let cx = cx1; cx <= cx2; cx++) {
+    for (let cz = cz1; cz <= cz2; cz++) {
+      const arr = colliderGrid.get(cx + ',' + cz);
+      if (arr) for (const c of arr) if (!_nearColliders.includes(c)) _nearColliders.push(c);
+    }
+  }
+  return _nearColliders;
+}
+// Colisores ao longo de um segmento (tiros / linha de visão).
+function collidersAlongSegment(a, b) {
+  const len = Math.hypot(b.x - a.x, b.z - a.z);
+  const steps = Math.max(1, Math.ceil(len / 18));
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const x = a.x + (b.x - a.x) * (i / steps);
+    const z = a.z + (b.z - a.z) * (i / steps);
+    for (const c of collidersNear(x, z, 6)) {
+      if (!seen.has(c)) { seen.add(c); out.push(c); }
+    }
+  }
+  return out;
 }
 
 function makeCombatant(name, isPlayer, color, spawn) {
@@ -103,10 +140,270 @@ function makeCombatant(name, isPlayer, color, spawn) {
     reserve: { pistola: 48, leve: 60, sub: 72, rifle: 48, escopeta: 18, sniper: 10 },
     heals: 1, barrierCharges: 2,
     fireCd: 0, reloadT: 0, healT: 0, kills: 0, damageDealt: 0, updateAcc: 0,
+    // Salto de paraquedas: 'plane' | 'falling' | 'chute' | 'landed'
+    dropState: 'landed', fallVel: 0, dropVX: 0, dropVZ: 0,
+    dropTarget: null, jumpAt: 0, chute: null, shadowOn: true,
     // IA
     target: null, enemy: null, thinkT: rand(0, 0.3), strafeDir: 1, strafeT: 0,
     burstPause: 0, walkPhase: rand(0, 6), stuckT: 0, lastPos: null,
   };
+}
+
+// ---------- Avião e salto de paraquedas ----------
+const PLANE_ALT = 150;   // altura do avião
+const CHUTE_ALT = 58;    // paraquedas abre sozinho aqui
+const PLANE_SPEED = 56;  // m/s cruzando a ilha
+
+function makePlaneMesh() {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0xf4f6f8 });
+  const orangeMat = new THREE.MeshLambertMaterial({ color: 0xff7b1c });
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x33566b });
+  // Fuselagem apontando para -Z local (frente do avião)
+  const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.7, 26, 14), bodyMat);
+  fuselage.rotation.x = Math.PI / 2;
+  g.add(fuselage);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(2.05, 5.5, 14), orangeMat);
+  nose.rotation.x = -Math.PI / 2;
+  nose.position.z = -15.5;
+  g.add(nose);
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.14, 2.14, 3.2, 14), orangeMat);
+  stripe.rotation.x = Math.PI / 2;
+  stripe.position.z = 4;
+  g.add(stripe);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(34, 0.45, 4.6), darkMat);
+  wing.position.set(0, -0.4, -2);
+  g.add(wing);
+  const tailWing = new THREE.Mesh(new THREE.BoxGeometry(12, 0.4, 3), darkMat);
+  tailWing.position.set(0, 1.6, 12.4);
+  g.add(tailWing);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.2, 4), orangeMat);
+  fin.position.set(0, 3.4, 12.2);
+  g.add(fin);
+  for (const sx of [-8.5, 8.5]) {
+    const engine = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 4.4, 10), darkMat);
+    engine.rotation.x = Math.PI / 2;
+    engine.position.set(sx, -1.5, -2.6);
+    g.add(engine);
+  }
+  return g;
+}
+
+function makeParachute(color) {
+  const g = new THREE.Group();
+  const canopy = new THREE.Mesh(
+    new THREE.ConeGeometry(2.5, 1.5, 12, 1, true),
+    new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }),
+  );
+  canopy.position.y = 3.4;
+  g.add(canopy);
+  const cordMat = new THREE.LineBasicMaterial({ color: 0xffffff });
+  const pts = [];
+  for (const [cx, cz] of [[-2.2, 0], [2.2, 0], [0, -2.2], [0, 2.2]]) {
+    pts.push(new THREE.Vector3(cx, 2.8, cz), new THREE.Vector3(0, 1.5, 0));
+  }
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), cordMat));
+  g.visible = false;
+  return g;
+}
+
+// Rota aleatória cruzando a ilha; bots saltam espalhados ao longo dela.
+function setupDrop() {
+  const angle = rand(0, Math.PI * 2);
+  const dirX = Math.cos(angle), dirZ = Math.sin(angle);
+  const perpX = -dirZ, perpZ = dirX;
+  const offset = rand(-115, 115);
+  const halfRoute = 395;
+  const startX = -dirX * halfRoute + perpX * offset;
+  const startZ = -dirZ * halfRoute + perpZ * offset;
+  const group = makePlaneMesh();
+  group.position.set(startX, PLANE_ALT, startZ);
+  group.rotation.y = Math.atan2(-dirX, -dirZ);
+  scene.add(group);
+  plane = {
+    group, dirX, dirZ, perpX, perpZ, startX, startZ,
+    endX: dirX * halfRoute + perpX * offset,
+    endZ: dirZ * halfRoute + perpZ * offset,
+    t: 0, duration: (halfRoute * 2) / PLANE_SPEED, gone: false,
+    x: startX, z: startZ,
+  };
+  dropSoundT = 0;
+  camera.far = 1150;
+  camera.updateProjectionMatrix();
+
+  player.dropState = 'plane';
+  player.pos.set(startX, PLANE_ALT, startZ);
+  player.parts.group.visible = false;
+  camYaw = Math.atan2(-dirX, -dirZ);
+  camPitch = 0.42;
+  player.yaw = camYaw;
+
+  // Ordem de salto embaralhada para os bots caírem espalhados.
+  const order = bots.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  bots.forEach((bot, i) => {
+    const f = 0.04 + 0.9 * (order[i] / Math.max(1, bots.length - 1)) + rand(-0.015, 0.015);
+    bot.jumpAt = plane.duration * clamp(f, 0.02, 0.96);
+    const jx = startX + dirX * PLANE_SPEED * bot.jumpAt;
+    const jz = startZ + dirZ * PLANE_SPEED * bot.jumpAt;
+    let tx = jx + perpX * rand(-105, 105) + dirX * rand(-40, 40);
+    let tz = jz + perpZ * rand(-105, 105) + dirZ * rand(-40, 40);
+    const rr = Math.hypot(tx, tz);
+    if (rr > 282) { tx *= 282 / rr; tz *= 282 / rr; }
+    bot.dropTarget = { x: tx, z: tz };
+    bot.dropState = 'plane';
+    bot.pos.set(startX, PLANE_ALT, startZ);
+    bot.parts.group.visible = false;
+  });
+}
+
+function jumpFromPlane(c) {
+  if (!plane || c.dropState !== 'plane') return;
+  c.dropState = 'falling';
+  c.pos.set(plane.x, PLANE_ALT - 3, plane.z);
+  c.fallVel = -3;
+  c.dropVX = plane.dirX * PLANE_SPEED * 0.55;
+  c.dropVZ = plane.dirZ * PLANE_SPEED * 0.55;
+  c.parts.group.visible = true;
+  c.parts.group.position.copy(c.pos);
+  c.parts.group.rotation.x = -0.95; // deitado no ar
+  if (c.isPlayer) {
+    hud.setDrop('', false);
+    sfx.wind();
+    hud.centerMessage('🪂 Você pulou! Mire onde quer pousar', 2.2);
+  }
+}
+
+function landCombatant(c) {
+  c.dropState = 'landed';
+  c.fallVel = 0;
+  c.velY = 0;
+  c.dropVX = 0; c.dropVZ = 0;
+  if (c.chute) c.chute.visible = false;
+  c.parts.group.rotation.x = 0;
+  c.parts.group.position.set(c.pos.x, c.pos.y, c.pos.z);
+  if (c.isPlayer) {
+    hud.setDrop('', false);
+    hud.centerMessage('🪂 Você pousou! Pegue loot e sobreviva!', 2.4);
+    sfx.land();
+    camera.far = 680; // depois do pouso, desenha menos longe = mais FPS
+    camera.updateProjectionMatrix();
+    prevFiring = input.firing;
+  }
+}
+
+// Física da queda (queda livre -> paraquedas -> chão).
+// desiredVX/VZ = velocidade horizontal que o controle/IA quer.
+function updateDropPhysics(c, dt, desiredVX, desiredVZ) {
+  const inChute = c.dropState === 'chute';
+  const targetFall = inChute ? -7.5 : -40;
+  const accel = inChute ? 26 : 55;
+  c.fallVel += clamp(targetFall - c.fallVel, -accel * dt, accel * dt);
+  const blend = Math.min(1, dt * (inChute ? 2.2 : 1.1));
+  c.dropVX += (desiredVX - c.dropVX) * blend;
+  c.dropVZ += (desiredVZ - c.dropVZ) * blend;
+  c.pos.x += c.dropVX * dt;
+  c.pos.z += c.dropVZ * dt;
+  const r = Math.hypot(c.pos.x, c.pos.z);
+  if (r > MAP_RADIUS) { c.pos.x *= MAP_RADIUS / r; c.pos.z *= MAP_RADIUS / r; }
+  c.pos.y += c.fallVel * dt;
+
+  if (!inChute && c.pos.y <= CHUTE_ALT) {
+    c.dropState = 'chute';
+    if (!c.chute) {
+      c.chute = makeParachute(c.isPlayer ? 0xff7b1c : 0xf4f6f8);
+      c.parts.group.add(c.chute);
+    }
+    c.chute.visible = true;
+    c.parts.group.rotation.x = -0.12;
+    if (c.isPlayer) { sfx.chute(); hud.toast('🪂 Paraquedas aberto!'); }
+  }
+
+  const g = groundHeight(c.pos, c.pos.y, collidersNear(c.pos.x, c.pos.z, 2));
+  if (c.pos.y <= g + 0.02 && c.fallVel < 0) {
+    c.pos.y = g;
+    landCombatant(c);
+    return;
+  }
+  c.parts.group.position.set(c.pos.x, c.pos.y, c.pos.z);
+  c.parts.group.rotation.y = c.yaw;
+  if (c.parts.nameSprite) c.parts.nameSprite.visible = distXZ(c.pos, player.pos) < 90;
+  if (c.parts.hpSprite) c.parts.hpSprite.visible = false;
+}
+
+function updatePlane(dt) {
+  if (!plane) return;
+  plane.t += dt;
+  plane.x = plane.startX + plane.dirX * PLANE_SPEED * plane.t;
+  plane.z = plane.startZ + plane.dirZ * PLANE_SPEED * plane.t;
+  plane.group.position.set(plane.x, PLANE_ALT, plane.z);
+
+  dropSoundT -= dt;
+  if (player.dropState === 'plane' && dropSoundT <= 0) { sfx.plane(); dropSoundT = 1.35; }
+  else if ((player.dropState === 'falling' || player.dropState === 'chute') && dropSoundT <= 0) {
+    sfx.wind(); dropSoundT = player.dropState === 'falling' ? 0.85 : 1.6;
+  }
+
+  for (const bot of bots) {
+    if (bot.alive && bot.dropState === 'plane' && plane.t >= bot.jumpAt) jumpFromPlane(bot);
+  }
+  if (player.alive && player.dropState === 'plane') {
+    player.pos.set(plane.x, PLANE_ALT, plane.z);
+    if (plane.t >= plane.duration - 0.4) jumpFromPlane(player); // fim da rota
+  }
+  if (!plane.gone && plane.t > plane.duration + 5) {
+    plane.gone = true;
+    scene.remove(plane.group);
+  }
+}
+
+// Câmera e controle do jogador durante avião/queda/paraquedas.
+function updatePlayerDrop(dt) {
+  const look = input.consumeLook();
+  if (player.dropState === 'plane') {
+    const alt = Math.round(PLANE_ALT);
+    hud.setDrop(`✈️ Altitude ${alt} m · pule quando quiser!`, true);
+    camera.position.set(
+      plane.x - plane.dirX * 34 + plane.perpX * 7,
+      PLANE_ALT + 10,
+      plane.z - plane.dirZ * 34 + plane.perpZ * 7,
+    );
+    camera.lookAt(plane.x + plane.dirX * 90, 45, plane.z + plane.dirZ * 90);
+    return;
+  }
+  const sens = input.isTouch ? 0.0039 : 0.0023;
+  camYaw -= look.dx * sens;
+  camPitch = clamp(camPitch + look.dy * sens, -0.5, 1.15);
+  player.yaw = camYaw;
+  const mv = input.moveVector();
+  const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+  const maxSpeed = player.dropState === 'chute' ? 14 : 25;
+  const desiredVX = (-sin * mv.y + cos * mv.x) * maxSpeed;
+  const desiredVZ = (-cos * mv.y - sin * mv.x) * maxSpeed;
+  updateDropPhysics(player, dt, desiredVX, desiredVZ);
+  if (player.dropState === 'landed') return;
+  hud.setDrop(
+    player.dropState === 'chute'
+      ? `🪂 Paraquedas · ${Math.max(0, Math.round(player.pos.y))} m`
+      : `🪂 Queda livre · ${Math.max(0, Math.round(player.pos.y))} m`,
+    false,
+  );
+  const back = player.dropState === 'chute' ? 8.5 : 10.5;
+  camera.position.set(
+    player.pos.x + Math.sin(camYaw) * back,
+    player.pos.y + 4.2,
+    player.pos.z + Math.cos(camYaw) * back,
+  );
+  camera.lookAt(
+    player.pos.x - Math.sin(camYaw) * 14,
+    player.pos.y - 6,
+    player.pos.z - Math.cos(camYaw) * 14,
+  );
+  world.sun.position.set(player.pos.x + 90, 140, player.pos.z + 60);
+  world.sun.target.position.set(player.pos.x, 0, player.pos.z);
 }
 
 const LOOT_STYLE = {
@@ -121,7 +418,30 @@ for (const [k, v] of Object.entries(LOOT_STYLE)) {
   lootMats[k] = new THREE.MeshLambertMaterial({ color: v.color, emissive: v.color, emissiveIntensity: 0.35 });
 }
 
+// Grade do loot: pegar item só olha as células vizinhas, não os ~250 itens.
+let lootGrid = new Map();
+const LOOT_CELL = 18;
+function addLootToGrid(item) {
+  const key = Math.floor(item.pos.x / LOOT_CELL) + ',' + Math.floor(item.pos.z / LOOT_CELL);
+  let arr = lootGrid.get(key);
+  if (!arr) { arr = []; lootGrid.set(key, arr); }
+  arr.push(item);
+}
+function lootNear(x, z, r) {
+  const out = [];
+  const cx1 = Math.floor((x - r) / LOOT_CELL), cx2 = Math.floor((x + r) / LOOT_CELL);
+  const cz1 = Math.floor((z - r) / LOOT_CELL), cz2 = Math.floor((z + r) / LOOT_CELL);
+  for (let cx = cx1; cx <= cx2; cx++) {
+    for (let cz = cz1; cz <= cz2; cz++) {
+      const arr = lootGrid.get(cx + ',' + cz);
+      if (arr) out.push(...arr);
+    }
+  }
+  return out;
+}
+
 function spawnLoot() {
+  lootGrid = new Map();
   const points = world.lootPoints.slice();
   // embaralha
   for (let i = points.length - 1; i > 0; i--) {
@@ -140,11 +460,13 @@ function spawnLoot() {
     mesh.position.set(p.x, 0.55, p.z);
     mesh.rotation.y = rand(0, Math.PI);
     dynamicGroup.add(mesh);
-    lootItems.push({
+    const item = {
       type, mesh, taken: false,
       weaponId: type === 'arma' ? choice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'sniper']) : null,
       pos: { x: p.x, z: p.z }, phase: rand(0, Math.PI * 2),
-    });
+    };
+    lootItems.push(item);
+    addLootToGrid(item);
   }
 }
 
@@ -158,21 +480,15 @@ function resetMatch() {
   matchTime = 0;
   endTimer = -1;
 
-  const spawns = [];
-  const playerSpawn = findSpawn(spawns);
-  spawns.push(playerSpawn);
-  player = makeCombatant('Você', true, 0xff7b1c, playerSpawn);
-  camYaw = Math.atan2(-playerSpawn.x, -playerSpawn.z); // olhando para o centro
-  camPitch = 0.30;
-  player.yaw = camYaw;
-
+  if (plane && !plane.gone) scene.remove(plane.group);
+  plane = null;
+  player = makeCombatant('Você', true, 0xff7b1c, { x: 0, z: 0 });
   for (let i = 0; i < BOT_COUNT; i++) {
-    const s = findSpawn(spawns);
-    spawns.push(s);
-    bots.push(makeCombatant(BOT_NAMES[i % BOT_NAMES.length], false, BOT_COLORS[i % BOT_COLORS.length], s));
+    bots.push(makeCombatant(BOT_NAMES[i % BOT_NAMES.length], false, BOT_COLORS[i % BOT_COLORS.length], { x: 0, z: 0 }));
   }
 
   spawnLoot();
+  setupDrop(); // todo mundo começa no avião e pula de paraquedas
 
   zone = {
     x: 0, z: 0, r: 294, phase: 0, mode: 'espera',
@@ -192,7 +508,7 @@ function startMatch() {
   document.getElementById('menu').classList.add('hidden');
   document.getElementById('end-screen').classList.add('hidden');
   hud.show();
-  hud.centerMessage('🏝️ 50 jogadores! Seja o último de pé!', 2.6);
+  hud.centerMessage('✈️ 50 jogadores no avião! Pule quando quiser!', 2.6);
   if (!input.isTouch) canvas.requestPointerLock?.();
 }
 
@@ -209,6 +525,8 @@ function endMatch(won, position) {
   document.getElementById('end-stats').textContent =
     `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Tempo de partida: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')}`;
   document.getElementById('end-screen').classList.remove('hidden');
+  hud.setDrop('', false);
+  if (plane && !plane.gone) { plane.gone = true; scene.remove(plane.group); }
   hud.hide();
   if (won) sfx.win(); else sfx.lose();
 }
@@ -231,6 +549,11 @@ function startReload(c) {
 
 function onAction(action) {
   if (gameState !== 'playing' || !player.alive) return;
+  if (player.dropState === 'plane') {
+    if (action === 'jump' || action === 'barrier') jumpFromPlane(player);
+    return;
+  }
+  if (player.dropState !== 'landed') return; // caindo: sem atirar/usar item
   if (action === 'jump') tryJump(player);
   else if (action === 'reload') startReload(player);
   else if (action === 'swap') swapWeapon(player);
@@ -241,7 +564,7 @@ function onAction(action) {
 }
 
 function tryJump(c) {
-  const g = groundHeight(c.pos, c.pos.y, allColliders);
+  const g = groundHeight(c.pos, c.pos.y, collidersNear(c.pos.x, c.pos.z, 2));
   if (c.pos.y <= g + 0.05) c.velY = 8.4;
 }
 
@@ -293,7 +616,7 @@ function placeBarrier(c, yaw) {
 
 // ---------- Dano e morte ----------
 function damage(target, amount, attacker, headshot = false) {
-  if (!target.alive || gameState !== 'playing') return;
+  if (!target.alive || gameState !== 'playing' || target.dropState !== 'landed') return;
   let rest = amount;
   if (target.shield > 0) {
     const absorbed = Math.min(target.shield, rest);
@@ -322,7 +645,9 @@ function kill(target, attacker, headshot = false) {
     const mesh = new THREE.Mesh(LOOT_STYLE.cura.geo, lootMats.cura);
     mesh.position.set(target.pos.x, 0.55, target.pos.z);
     dynamicGroup.add(mesh);
-    lootItems.push({ type: 'cura', mesh, taken: false, weaponId: null, pos: { x: target.pos.x, z: target.pos.z }, phase: 0 });
+    const dropItem = { type: 'cura', mesh, taken: false, weaponId: null, pos: { x: target.pos.x, z: target.pos.z }, phase: 0 };
+    lootItems.push(dropItem);
+    addLootToGrid(dropItem);
   }
   if (target.isPlayer) {
     endTimer = 1.4;
@@ -362,7 +687,8 @@ function playerShoot() {
 
     let bestT = def.alcance;
     let hitBot = null, hitHead = false, hitBarrier = null;
-    for (const c of allColliders) {
+    const rayEnd = origin.clone().addScaledVector(dir, def.alcance);
+    for (const c of collidersAlongSegment(origin, rayEnd)) {
       const t = rayVsAABB(origin, dir, c, bestT);
       if (t < bestT) { bestT = t; hitBot = null; hitBarrier = c.barrier || null; }
     }
@@ -370,9 +696,8 @@ function playerShoot() {
       const tGround = -origin.y / dir.y;
       if (tGround > 0 && tGround < bestT) { bestT = tGround; hitBot = null; hitBarrier = null; }
     }
-    const rayEnd = origin.clone().addScaledVector(dir, def.alcance);
     for (const bot of bots) {
-      if (!bot.alive) continue;
+      if (!bot.alive || bot.dropState !== 'landed') continue;
       const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.25, bot.pos.z);
       const head = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.78, bot.pos.z);
       const { dist, t } = distPointSegment(feet, origin, rayEnd);
@@ -468,22 +793,31 @@ function tryPickup(c, item) {
 }
 
 function updateLoot(dt) {
-  const everyone = [player, ...bots].filter((c) => c.alive);
+  // Visual: só anima/mostra loot perto do jogador (o resto nem desenha).
   for (const item of lootItems) {
     if (item.taken) continue;
+    const near = Math.hypot(player.pos.x - item.pos.x, player.pos.z - item.pos.z) < 165;
+    item.mesh.visible = near;
+    if (!near) continue;
     item.phase += dt * 2.4;
     item.mesh.position.y = 0.55 + Math.sin(item.phase) * 0.12;
     item.mesh.rotation.y += dt * 1.6;
-    for (const c of everyone) {
+  }
+  // Coleta: cada um só olha o loot das células vizinhas.
+  const tryFor = (c) => {
+    if (!c.alive || c.dropState !== 'landed') return;
+    for (const item of lootNear(c.pos.x, c.pos.z, 3)) {
+      if (item.taken) continue;
       if (Math.hypot(c.pos.x - item.pos.x, c.pos.z - item.pos.z) < 1.7) {
         if (tryPickup(c, item)) {
           item.taken = true;
           item.mesh.visible = false;
         }
-        break;
       }
     }
-  }
+  };
+  tryFor(player);
+  for (const bot of bots) tryFor(bot);
 }
 
 // ---------- Airdrop (caixa de suprimentos) ----------
@@ -532,7 +866,7 @@ function updateAirdrops(dt) {
     }
     drop.group.rotation.y += dt * 0.8;
     for (const c of [player, ...bots]) {
-      if (!c.alive) continue;
+      if (!c.alive || c.dropState !== 'landed') continue;
       if (Math.hypot(c.pos.x - drop.x, c.pos.z - drop.z) < 2.4) {
         drop.taken = true;
         drop.group.visible = false;
@@ -591,7 +925,7 @@ function updateZone(dt) {
   zoneMesh.scale.set(zone.r, 1, zone.r);
 
   for (const c of [player, ...bots]) {
-    if (!c.alive) continue;
+    if (!c.alive || c.dropState !== 'landed') continue;
     if (Math.hypot(c.pos.x - zone.x, c.pos.z - zone.z) > zone.r) {
       damage(c, zone.dano * dt, null);
     }
@@ -599,6 +933,8 @@ function updateZone(dt) {
 }
 
 function zoneHudText() {
+  if (player.dropState === 'plane') return { text: '✈️ No avião — escolha onde pular', warn: false };
+  if (player.dropState !== 'landed') return { text: '🪂 Caindo… a zona espera você pousar', warn: false };
   const secs = Math.max(0, Math.ceil(zone.timer));
   const mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const playerOut = Math.hypot(player.pos.x - zone.x, player.pos.z - zone.z) > zone.r;
@@ -622,9 +958,10 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
     c.pos.x *= MAP_RADIUS / r;
     c.pos.z *= MAP_RADIUS / r;
   }
-  resolveCollisions(c.pos, 0.42, c.pos.y, allColliders);
+  const nearColliders = collidersNear(c.pos.x, c.pos.z, 2.5);
+  resolveCollisions(c.pos, 0.42, c.pos.y, nearColliders);
   // Gravidade / chão
-  const g = groundHeight(c.pos, c.pos.y, allColliders);
+  const g = groundHeight(c.pos, c.pos.y, nearColliders);
   c.velY -= 23 * dt;
   c.pos.y += c.velY * dt;
   if (c.pos.y <= g) { c.pos.y = g; c.velY = 0; }
@@ -635,6 +972,19 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   c.parts.group.rotation.y = c.yaw;
   c.parts.armL.rotation.x = moving > 0 ? Math.sin(c.walkPhase) * 0.7 : 0;
   c.parts.legs.rotation.x = moving > 0 ? Math.sin(c.walkPhase) * 0.22 : 0;
+  if (!c.isPlayer) {
+    // Longe demais nem desenha o boneco (49 bots x 7 peças = muito draw call);
+    // sombra só de quem está perto.
+    const dPlayer = distXZ(c.pos, player.pos);
+    c.parts.group.visible = c.alive && dPlayer < 235;
+    const wantShadow = dPlayer < 95;
+    if (c.shadowOn !== wantShadow) {
+      c.shadowOn = wantShadow;
+      for (const part of c.parts.group.children) {
+        if (part.isMesh) part.castShadow = wantShadow;
+      }
+    }
+  }
   if (c.parts.nameSprite) {
     c.parts.nameSprite.visible = c.alive && distXZ(c.pos, player.pos) < 58;
   }
@@ -670,17 +1020,19 @@ function tickTimers(c, dt) {
 
 // ---------- Bots ----------
 function botThink(bot) {
-  const everyone = [player, ...bots].filter((c) => c.alive && c !== bot);
   let nearest = null, nearestD = Infinity;
-  for (const c of everyone) {
+  const consider = (c) => {
+    if (!c.alive || c === bot || c.dropState !== 'landed') return;
     const d = distXZ(bot.pos, c.pos);
     if (d < nearestD) { nearestD = d; nearest = c; }
-  }
+  };
+  consider(player);
+  for (const c of bots) consider(c);
   bot.enemy = null;
   if (nearest && nearestD < 62) {
     const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.5, bot.pos.z);
     const b = new THREE.Vector3(nearest.pos.x, nearest.pos.y + 1.2, nearest.pos.z);
-    if (hasLineOfSight(a, b, allColliders)) bot.enemy = nearest;
+    if (hasLineOfSight(a, b, collidersAlongSegment(a, b))) bot.enemy = nearest;
   }
 
   const distZone = Math.hypot(bot.pos.x - zone.x, bot.pos.z - zone.z);
@@ -698,9 +1050,10 @@ function botThink(bot) {
     bot.target = { x: zone.x + Math.cos(a) * rr, z: zone.z + Math.sin(a) * rr };
   } else if (!bot.target || Math.hypot(bot.pos.x - bot.target.x, bot.pos.z - bot.target.z) < 4 || Math.random() < 0.25) {
     // Vai atrás de loot próximo ou patrulha dentro da zona
-    const lootNear = lootItems.filter((i) => !i.taken && Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) < 70);
-    if (lootNear.length && Math.random() < 0.75) {
-      const item = choice(lootNear);
+    const lootAround = lootNear(bot.pos.x, bot.pos.z, 70)
+      .filter((i) => !i.taken && Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) < 70);
+    if (lootAround.length && Math.random() < 0.75) {
+      const item = choice(lootAround);
       bot.target = { x: item.pos.x, z: item.pos.z };
     } else {
       const a = rand(0, Math.PI * 2), rr = rand(0, zone.r * 0.8);
@@ -711,6 +1064,18 @@ function botThink(bot) {
 
 function updateBot(bot, dt) {
   if (!bot.alive) return;
+  if (bot.dropState === 'plane') return; // ainda no avião
+  if (bot.dropState !== 'landed') {
+    // Caindo: mira no ponto de pouso sorteado na rota.
+    const t = bot.dropTarget || { x: bot.pos.x, z: bot.pos.z };
+    const dx = t.x - bot.pos.x, dz = t.z - bot.pos.z;
+    const d = Math.hypot(dx, dz);
+    const maxSpeed = bot.dropState === 'chute' ? 11 : 21;
+    const want = d > 3 ? Math.min(maxSpeed, d * 0.55) : 0;
+    bot.yaw = Math.atan2(-dx, -dz);
+    updateDropPhysics(bot, dt, d > 0.1 ? (dx / d) * want : 0, d > 0.1 ? (dz / d) * want : 0);
+    return;
+  }
   tickTimers(bot, dt);
   bot.thinkT -= dt;
   if (bot.thinkT <= 0) {
@@ -719,7 +1084,7 @@ function updateBot(bot, dt) {
   }
 
   let dirX = 0, dirZ = 0, speed = 4.6;
-  const enemy = bot.enemy && bot.enemy.alive ? bot.enemy : null;
+  const enemy = bot.enemy && bot.enemy.alive && bot.enemy.dropState === 'landed' ? bot.enemy : null;
 
   if (bot.healT > 0) {
     speed = 1.2;
@@ -738,7 +1103,7 @@ function updateBot(bot, dt) {
     if (bot.fireCd <= 0 && bot.burstPause <= 0 && bot.reloadT <= 0 && d < 68) {
       const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.5, bot.pos.z);
       const b = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.2, enemy.pos.z);
-      if (hasLineOfSight(a, b, allColliders)) botShoot(bot, enemy);
+      if (hasLineOfSight(a, b, collidersAlongSegment(a, b))) botShoot(bot, enemy);
     }
   } else if (bot.target) {
     const dx = bot.target.x - bot.pos.x;
@@ -778,7 +1143,7 @@ function applyAimAssist(dt) {
   const head = { x: player.pos.x, y: player.pos.y + 1.72, z: player.pos.z };
   let best = null;
   for (const bot of bots) {
-    if (!bot.alive) continue;
+    if (!bot.alive || bot.dropState !== 'landed') continue;
     const chest = { x: bot.pos.x, y: bot.pos.y + 1.15, z: bot.pos.z };
     const dx = chest.x - head.x, dy = chest.y - head.y, dz = chest.z - head.z;
     const horiz = Math.hypot(dx, dz);
@@ -792,7 +1157,7 @@ function applyAimAssist(dt) {
     const pitchDiff = wantPitch - camPitch;
     const angle = Math.hypot(yawDiff, pitchDiff);
     if (angle > 0.16 || angle < 0.008) continue;
-    if (!hasLineOfSight(head, chest, allColliders)) continue;
+    if (!hasLineOfSight(head, chest, collidersAlongSegment(head, chest))) continue;
     if (!best || angle < best.angle) best = { angle, yawDiff, pitchDiff };
   }
   if (!best) return;
@@ -845,7 +1210,7 @@ function updatePlayer(dt) {
   const camDist = toCam.length();
   const camDir = toCam.clone().normalize();
   let allowed = camDist;
-  for (const c of allColliders) {
+  for (const c of collidersNear(player.pos.x, player.pos.z, 9)) {
     const t = rayVsAABB(head, camDir, c, camDist);
     if (t < allowed) allowed = Math.max(0.7, t - 0.25);
   }
@@ -862,18 +1227,42 @@ function updatePlayer(dt) {
 // ---------- Loop principal ----------
 const clock = new THREE.Clock();
 let fpsTime = 0, fpsFrames = 0;
+let qualityLevel = 0; // 0 = cheio … 3 = leve (FPS baixo)
+let goodFpsStreak = 0;
+let hudAcc = 1, minimapAcc = 1;
+const fpsEl = document.getElementById('fps');
+const showFps = new URLSearchParams(window.location.search).has('fps');
+if (showFps && fpsEl) fpsEl.classList.remove('hidden');
+
+function applyQuality() {
+  pixelRatioCap = Math.max(1, maxPixelRatio - qualityLevel * 0.22);
+  renderer.setPixelRatio(pixelRatioCap);
+  const shadowSize = qualityLevel >= 2 ? 512 : 1024;
+  if (world.sun.shadow.mapSize.x !== shadowSize) {
+    world.sun.shadow.mapSize.set(shadowSize, shadowSize);
+    if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
+  }
+  world.sun.castShadow = qualityLevel < 3;
+}
 
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  // Qualidade adaptativa simples
+  // Qualidade adaptativa: FPS baixo reduz pixel ratio e sombra;
+  // FPS alto por um tempo restaura. No PC bom nada muda.
   fpsTime += dt; fpsFrames++;
-  if (fpsTime > 2.5) {
+  if (fpsTime > 2) {
     const fps = fpsFrames / fpsTime;
-    if (fps < 28 && pixelRatioCap > 1) {
-      pixelRatioCap = Math.max(1, pixelRatioCap - 0.3);
-      renderer.setPixelRatio(pixelRatioCap);
+    if (showFps && fpsEl) fpsEl.textContent = `${Math.round(fps)} FPS · qualidade ${3 - qualityLevel}/3`;
+    if (fps < 27 && qualityLevel < 3) {
+      qualityLevel++;
+      goodFpsStreak = 0;
+      applyQuality();
+    } else if (fps > 56 && qualityLevel > 0) {
+      if (++goodFpsStreak >= 3) { qualityLevel--; goodFpsStreak = 0; applyQuality(); }
+    } else {
+      goodFpsStreak = 0;
     }
     fpsTime = 0; fpsFrames = 0;
   }
@@ -891,17 +1280,26 @@ function animate() {
     camera.lookAt(0, 4, 0);
   } else if (gameState === 'playing' || gameState === 'ended') {
     if (gameState === 'playing') {
-      matchTime += dt;
-      updateZone(dt);
+      updatePlane(dt);
+      // Zona/airdrop só contam depois que o jogador pousa (justo para quem
+      // espera no avião); bots já pousados lutam e pegam loot normalmente.
+      if (player.dropState === 'landed') {
+        matchTime += dt;
+        updateZone(dt);
+        updateAirdrops(dt);
+      }
       updateLoot(dt);
-      updateAirdrops(dt);
       for (const bot of bots) {
         // Performance com 49 bots: quem está longe e fora de combate
         // atualiza a cada 2 frames com o dobro do dt.
-        const far = player && bot.alive && !bot.enemy && distXZ(bot.pos, player.pos) > 150;
+        if (!bot.alive) {
+          if (bot.parts.group.visible && distXZ(bot.pos, player.pos) > 235) bot.parts.group.visible = false;
+          continue;
+        }
+        const far = player && !bot.enemy && bot.dropState === 'landed' && distXZ(bot.pos, player.pos) > 150;
         if (far) {
           bot.updateAcc += dt;
-          if (bot.updateAcc < 1 / 30) continue;
+          if (bot.updateAcc < 1 / 24) continue;
           updateBot(bot, Math.min(bot.updateAcc, 0.08));
           bot.updateAcc = 0;
         } else {
@@ -923,12 +1321,16 @@ function animate() {
       }
     }
     if (player) {
-      if (gameState === 'playing' && player.alive) updatePlayer(dt);
+      if (gameState === 'playing' && player.alive && player.dropState !== 'landed') updatePlayerDrop(dt);
+      else if (gameState === 'playing' && player.alive) updatePlayer(dt);
       else if (gameState === 'playing') {
         // Morto aguardando a tela final: câmera sobe
         camera.position.y += dt * 3;
         camera.lookAt(player.pos.x, player.pos.y + 1, player.pos.z);
       }
+      // HUD em DOM a ~20 Hz e minimapa a ~12 Hz: bem menos custo por frame.
+      hudAcc += dt; minimapAcc += dt;
+      if (hudAcc >= 0.05) {
       const zt = zoneHudText();
       const w = currentWeapon(player);
       hud.update({
@@ -939,14 +1341,23 @@ function animate() {
         mag: w.mag, reserve: player.reserve[w.id],
         reloading: player.reloadT > 0,
         zoneText: zt.text, zoneWarn: zt.warn,
-        firing: input.firing && player.alive,
-      }, dt);
+        firing: input.firing && player.alive && player.dropState === 'landed',
+      }, hudAcc);
+      hudAcc = 0;
+      }
+      if (minimapAcc >= 0.085) {
+      minimapAcc = 0;
       hud.drawMinimap(player.pos, camYaw, {
         x: zone.x, z: zone.z, r: zone.r,
         nextX: zone.mode === 'encolhendo' ? zone.toX : null,
         nextZ: zone.toZ, nextR: zone.mode === 'encolhendo' ? zone.toR : null,
       }, shotsOnMap.filter((s) => Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < 90),
-      airdrops.find((d) => !d.taken) || null);
+      airdrops.find((d) => !d.taken) || null,
+      plane && !plane.gone ? {
+        x1: plane.startX, z1: plane.startZ, x2: plane.endX, z2: plane.endZ,
+        x: plane.x, z: plane.z, active: player.dropState === 'plane',
+      } : null);
+      }
     }
   }
 
@@ -964,6 +1375,11 @@ onResize();
 
 document.getElementById('btn-play').addEventListener('click', startMatch);
 document.getElementById('btn-again').addEventListener('click', startMatch);
+const btnDrop = document.getElementById('btn-drop');
+btnDrop.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (gameState === 'playing' && player && player.alive) jumpFromPlane(player);
+});
 
 // Gancho de teste (não afeta a jogabilidade)
 window.ILHA = {
@@ -977,6 +1393,9 @@ window.ILHA = {
   get camPitch() { return camPitch; },
   get firing() { return input.firing; },
   get airdrops() { return airdrops; },
+  get dropState() { return player ? player.dropState : null; },
+  get plane() { return plane; },
+  jump: () => { if (player) jumpFromPlane(player); },
   input,
 };
 
