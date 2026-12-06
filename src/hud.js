@@ -1,0 +1,144 @@
+// HUD em DOM + minimapa 2D em canvas.
+import { MAP_RADIUS } from './config.js';
+
+const $ = (id) => document.getElementById(id);
+
+export class Hud {
+  constructor() {
+    this.els = {
+      hud: $('hud'), alive: $('alive'), kills: $('kills'),
+      zoneText: $('zone-text'), zoneBox: $('zone-box'), feed: $('feed'),
+      hpBar: $('hp-bar'), hpText: $('hp-text'), shieldBar: $('shield-bar'),
+      heals: $('heals'), barriers: $('barriers'),
+      weaponName: $('weapon-name'), mag: $('mag'), reserve: $('reserve'),
+      reloadText: $('reload-text'), toast: $('toast'), centerMsg: $('center-msg'),
+      hitmarker: $('hitmarker'), vignette: $('damage-vignette'),
+      minimap: $('minimap'),
+    };
+    this.toastTimer = 0;
+    this.centerTimer = 0;
+    this.hitTimer = 0;
+  }
+
+  show() { this.els.hud.classList.remove('hidden'); }
+  hide() { this.els.hud.classList.add('hidden'); }
+
+  update(state, dt) {
+    const e = this.els;
+    e.alive.textContent = state.alive;
+    e.kills.textContent = state.kills;
+    const hp = Math.max(0, Math.ceil(state.hp));
+    e.hpBar.style.width = `${hp}%`;
+    e.hpBar.classList.toggle('low', hp <= 35);
+    e.hpText.textContent = hp;
+    e.shieldBar.style.width = `${Math.max(0, Math.min(100, state.shield * 2))}%`;
+    e.heals.textContent = state.heals;
+    e.barriers.textContent = state.barriers;
+    e.weaponName.textContent = state.weaponName;
+    e.mag.textContent = state.mag;
+    e.reserve.textContent = `/ ${state.reserve}`;
+    e.reloadText.classList.toggle('hidden', !state.reloading);
+    e.zoneText.textContent = state.zoneText;
+    e.zoneBox.classList.toggle('warn', state.zoneWarn);
+
+    if (this.toastTimer > 0) {
+      this.toastTimer -= dt;
+      if (this.toastTimer <= 0) e.toast.classList.add('hidden');
+    }
+    if (this.centerTimer > 0) {
+      this.centerTimer -= dt;
+      if (this.centerTimer <= 0) e.centerMsg.classList.add('hidden');
+    }
+    if (this.hitTimer > 0) {
+      this.hitTimer -= dt;
+      if (this.hitTimer <= 0) e.hitmarker.classList.remove('show');
+    }
+  }
+
+  toast(text) {
+    this.els.toast.textContent = text;
+    this.els.toast.classList.remove('hidden');
+    this.toastTimer = 2.2;
+  }
+
+  centerMessage(text, seconds = 2.6) {
+    this.els.centerMsg.textContent = text;
+    this.els.centerMsg.classList.remove('hidden');
+    this.centerTimer = seconds;
+  }
+
+  feed(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    this.els.feed.prepend(div);
+    while (this.els.feed.children.length > 5) this.els.feed.lastChild.remove();
+    setTimeout(() => div.remove(), 5200);
+  }
+
+  clearFeed() { this.els.feed.innerHTML = ''; }
+
+  hit() {
+    this.els.hitmarker.classList.add('show');
+    this.hitTimer = 0.16;
+  }
+
+  damageFlash() {
+    this.els.vignette.style.opacity = '1';
+    setTimeout(() => { this.els.vignette.style.opacity = '0'; }, 130);
+  }
+
+  drawMinimap(player, yaw, zone, shots) {
+    const c = this.els.minimap;
+    const ctx = c.getContext('2d');
+    const S = c.width;
+    const scale = S / (MAP_RADIUS * 2.15);
+    const toMap = (x, z) => [S / 2 + x * scale, S / 2 + z * scale];
+    ctx.clearRect(0, 0, S, S);
+    // Ilha
+    ctx.fillStyle = '#67b34d';
+    ctx.beginPath();
+    ctx.arc(S / 2, S / 2, MAP_RADIUS * scale, 0, Math.PI * 2);
+    ctx.fill();
+    // Zona atual
+    const [zx, zy] = toMap(zone.x, zone.z);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(zx, zy, zone.r * scale, 0, Math.PI * 2);
+    ctx.stroke();
+    // Próxima zona
+    if (zone.nextR && Math.abs(zone.nextR - zone.r) > 1) {
+      const [nx, ny] = toMap(zone.nextX, zone.nextZ);
+      ctx.strokeStyle = '#ffd23f';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(nx, ny, zone.nextR * scale, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Tiros recentes próximos
+    ctx.fillStyle = '#ff4040';
+    for (const s of shots) {
+      const [sx, sy] = toMap(s.x, s.z);
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Jogador (seta na direção da câmera)
+    const [px, py] = toMap(player.x, player.z);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-yaw);
+    // yaw=0 olha para -Z (norte do mapa, para cima)
+    ctx.fillStyle = '#ff7b1c';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(5.5, 6);
+    ctx.lineTo(-5.5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
