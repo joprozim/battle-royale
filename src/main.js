@@ -17,7 +17,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 950);
 const world = buildWorld(scene);
 const hud = new Hud();
 
@@ -65,6 +65,8 @@ let zone = null;
 let matchTime = 0;
 let endTimer = -1;
 let shotsOnMap = [];
+let airdrops = [];
+let airdropSchedule = [70, 200];
 let camYaw = 0, camPitch = 0.32;
 let prevFiring = false;
 let menuAngle = 0;
@@ -78,18 +80,18 @@ function refreshColliders() {
 function findSpawn(others) {
   for (let tries = 0; tries < 80; tries++) {
     const a = rand(0, Math.PI * 2);
-    const r = rand(30, 148);
+    const r = rand(40, 272);
     const p = { x: Math.cos(a) * r, z: Math.sin(a) * r };
     const inside = world.colliders.some((c) => p.x > c.minX - 1 && p.x < c.maxX + 1 && p.z > c.minZ - 1 && p.z < c.maxZ + 1);
     if (inside) continue;
-    if (others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 26)) continue;
+    if (others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 21)) continue;
     return p;
   }
   return { x: rand(-60, 60), z: rand(-60, 60) };
 }
 
 function makeCombatant(name, isPlayer, color, spawn) {
-  const parts = makeCharacter(color, isPlayer);
+  const parts = makeCharacter(color, isPlayer, name);
   parts.group.position.set(spawn.x, 0, spawn.z);
   dynamicGroup.add(parts.group);
   return {
@@ -98,9 +100,9 @@ function makeCombatant(name, isPlayer, color, spawn) {
     velY: 0, yaw: rand(0, Math.PI * 2), hp: PLAYER_HP, shield: 0, alive: true,
     weapons: [{ id: 'pistola', mag: WEAPONS.pistola.pente }],
     current: 0,
-    reserve: { pistola: 48, leve: 60, rifle: 48, escopeta: 18 },
+    reserve: { pistola: 48, leve: 60, sub: 72, rifle: 48, escopeta: 18, sniper: 10 },
     heals: 1, barrierCharges: 2,
-    fireCd: 0, reloadT: 0, healT: 0, kills: 0,
+    fireCd: 0, reloadT: 0, healT: 0, kills: 0, damageDealt: 0, updateAcc: 0,
     // IA
     target: null, enemy: null, thinkT: rand(0, 0.3), strafeDir: 1, strafeT: 0,
     burstPause: 0, walkPhase: rand(0, 6), stuckT: 0, lastPos: null,
@@ -140,7 +142,7 @@ function spawnLoot() {
     dynamicGroup.add(mesh);
     lootItems.push({
       type, mesh, taken: false,
-      weaponId: type === 'arma' ? choice(['leve', 'rifle', 'escopeta']) : null,
+      weaponId: type === 'arma' ? choice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'sniper']) : null,
       pos: { x: p.x, z: p.z }, phase: rand(0, Math.PI * 2),
     });
   }
@@ -151,6 +153,8 @@ function resetMatch() {
   bots = []; lootItems = []; barriers = [];
   refreshColliders();
   shotsOnMap = [];
+  airdrops = [];
+  airdropSchedule = [70, 200];
   matchTime = 0;
   endTimer = -1;
 
@@ -171,9 +175,9 @@ function resetMatch() {
   spawnLoot();
 
   zone = {
-    x: 0, z: 0, r: 168, phase: 0, mode: 'espera',
+    x: 0, z: 0, r: 294, phase: 0, mode: 'espera',
     timer: ZONE_PHASES[0].espera,
-    fromX: 0, fromZ: 0, fromR: 168, toX: 0, toZ: 0, toR: ZONE_PHASES[0].raio,
+    fromX: 0, fromZ: 0, fromR: 294, toX: 0, toZ: 0, toR: ZONE_PHASES[0].raio,
     dano: ZONE_PHASES[0].dano,
   };
   zoneMesh.visible = true;
@@ -188,7 +192,7 @@ function startMatch() {
   document.getElementById('menu').classList.add('hidden');
   document.getElementById('end-screen').classList.add('hidden');
   hud.show();
-  hud.centerMessage('🏝️ Seja o último de pé!', 2.6);
+  hud.centerMessage('🏝️ 50 jogadores! Seja o último de pé!', 2.6);
   if (!input.isTouch) canvas.requestPointerLock?.();
 }
 
@@ -203,7 +207,7 @@ function endMatch(won, position) {
     ? 'Você foi o último de pé na Ilha Laranja!'
     : 'Você caiu na ilha… mas a próxima partida é sua.';
   document.getElementById('end-stats').textContent =
-    `Eliminações: ${player.kills} · Tempo de partida: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')}`;
+    `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Tempo de partida: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')}`;
   document.getElementById('end-screen').classList.remove('hidden');
   hud.hide();
   if (won) sfx.win(); else sfx.lose();
@@ -297,8 +301,9 @@ function damage(target, amount, attacker, headshot = false) {
     rest -= absorbed;
   }
   target.hp -= rest;
+  if (attacker) attacker.damageDealt += amount;
   if (target.isPlayer) { hud.damageFlash(); sfx.hurt(); }
-  if (attacker && attacker.isPlayer && !target.isPlayer) { hud.hit(); sfx.hit(); }
+  if (attacker && attacker.isPlayer && !target.isPlayer) { hud.hit(); hud.damageNumber(amount, headshot); sfx.hit(); }
   if (target.hp <= 0) kill(target, attacker, headshot);
 }
 
@@ -308,6 +313,7 @@ function kill(target, attacker, headshot = false) {
   target.parts.group.rotation.x = -Math.PI / 2; // cai no chão
   target.parts.group.position.y = target.pos.y + 0.25;
   if (target.parts.hpSprite) target.parts.hpSprite.visible = false;
+  if (target.parts.nameSprite) target.parts.nameSprite.visible = false;
   if (attacker && attacker !== target) attacker.kills++;
   const who = attacker ? attacker.name : 'A zona';
   hud.feed(`${who} eliminou ${target.name}${headshot ? ' 🎯' : ''} · ${aliveCount()} vivos`);
@@ -480,6 +486,78 @@ function updateLoot(dt) {
   }
 }
 
+// ---------- Airdrop (caixa de suprimentos) ----------
+function spawnAirdrop() {
+  const a = rand(0, Math.PI * 2);
+  const rr = rand(0, Math.max(10, zone.r * 0.7));
+  const x = zone.x + Math.cos(a) * rr;
+  const z = zone.z + Math.sin(a) * rr;
+  const group = new THREE.Group();
+  const crate = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7, 1.4, 1.7),
+    new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.45 }),
+  );
+  crate.castShadow = true;
+  group.add(crate);
+  const chute = new THREE.Mesh(
+    new THREE.ConeGeometry(2.1, 1.1, 10, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
+  );
+  chute.position.y = 2.4;
+  group.add(chute);
+  group.position.set(x, 65, z);
+  dynamicGroup.add(group);
+  airdrops.push({ group, chute, x, z, y: 65, landed: false, taken: false });
+  hud.centerMessage('📦 Um airdrop está caindo! Veja o minimapa', 3);
+  sfx.zone();
+}
+
+function updateAirdrops(dt) {
+  if (airdropSchedule.length && matchTime >= airdropSchedule[0]) {
+    airdropSchedule.shift();
+    spawnAirdrop();
+  }
+  for (const drop of airdrops) {
+    if (drop.taken) continue;
+    if (!drop.landed) {
+      drop.y = Math.max(0.75, drop.y - dt * 7.5);
+      drop.group.position.y = drop.y;
+      drop.group.rotation.y += dt * 0.6;
+      if (drop.y <= 0.75) {
+        drop.landed = true;
+        drop.chute.visible = false;
+        hud.toast('📦 O airdrop pousou!');
+      }
+      continue;
+    }
+    drop.group.rotation.y += dt * 0.8;
+    for (const c of [player, ...bots]) {
+      if (!c.alive) continue;
+      if (Math.hypot(c.pos.x - drop.x, c.pos.z - drop.z) < 2.4) {
+        drop.taken = true;
+        drop.group.visible = false;
+        const id = Math.random() < 0.5 ? 'sniper' : 'rifle';
+        if (!c.weapons.some((w) => w.id === id)) {
+          if (c.weapons.length < 2) c.weapons.push({ id, mag: WEAPONS[id].pente });
+          else c.weapons[c.current] = { id, mag: WEAPONS[id].pente };
+          c.current = c.weapons.findIndex((w) => w.id === id);
+        }
+        c.reserve[id] += WEAPONS[id].pente * 2;
+        c.heals += 2;
+        c.barrierCharges += 3;
+        c.shield = 50;
+        if (c.isPlayer) {
+          hud.toast(`📦 Airdrop: ${WEAPONS[id].nome} + curas + placas + colete!`);
+          sfx.pickup();
+        } else {
+          hud.feed(`📦 ${c.name} pegou o airdrop!`);
+        }
+        break;
+      }
+    }
+  }
+}
+
 // ---------- Zona ----------
 function updateZone(dt) {
   const phase = ZONE_PHASES[zone.phase];
@@ -557,6 +635,9 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   c.parts.group.rotation.y = c.yaw;
   c.parts.armL.rotation.x = moving > 0 ? Math.sin(c.walkPhase) * 0.7 : 0;
   c.parts.legs.rotation.x = moving > 0 ? Math.sin(c.walkPhase) * 0.22 : 0;
+  if (c.parts.nameSprite) {
+    c.parts.nameSprite.visible = c.alive && distXZ(c.pos, player.pos) < 58;
+  }
   if (c.parts.hpSprite) {
     const show = c.alive && c.hp < PLAYER_HP && distXZ(c.pos, player.pos) < 65;
     c.parts.hpSprite.visible = show;
@@ -806,14 +887,28 @@ function animate() {
 
   if (gameState === 'menu') {
     menuAngle += dt * 0.05;
-    camera.position.set(Math.cos(menuAngle) * 95, 42, Math.sin(menuAngle) * 95);
+    camera.position.set(Math.cos(menuAngle) * 165, 72, Math.sin(menuAngle) * 165);
     camera.lookAt(0, 4, 0);
   } else if (gameState === 'playing' || gameState === 'ended') {
     if (gameState === 'playing') {
       matchTime += dt;
       updateZone(dt);
       updateLoot(dt);
-      for (const bot of bots) updateBot(bot, dt);
+      updateAirdrops(dt);
+      for (const bot of bots) {
+        // Performance com 49 bots: quem está longe e fora de combate
+        // atualiza a cada 2 frames com o dobro do dt.
+        const far = player && bot.alive && !bot.enemy && distXZ(bot.pos, player.pos) > 150;
+        if (far) {
+          bot.updateAcc += dt;
+          if (bot.updateAcc < 1 / 30) continue;
+          updateBot(bot, Math.min(bot.updateAcc, 0.08));
+          bot.updateAcc = 0;
+        } else {
+          bot.updateAcc = 0;
+          updateBot(bot, dt);
+        }
+      }
       // Placas expiram
       for (const b of barriers.slice()) {
         if (matchTime > b.expires) removeBarrier(b);
@@ -850,7 +945,8 @@ function animate() {
         x: zone.x, z: zone.z, r: zone.r,
         nextX: zone.mode === 'encolhendo' ? zone.toX : null,
         nextZ: zone.toZ, nextR: zone.mode === 'encolhendo' ? zone.toR : null,
-      }, shotsOnMap.filter((s) => Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < 70));
+      }, shotsOnMap.filter((s) => Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < 90),
+      airdrops.find((d) => !d.taken) || null);
     }
   }
 
@@ -880,6 +976,7 @@ window.ILHA = {
   get camYaw() { return camYaw; },
   get camPitch() { return camPitch; },
   get firing() { return input.firing; },
+  get airdrops() { return airdrops; },
   input,
 };
 
