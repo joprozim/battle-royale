@@ -14,6 +14,12 @@ export const SKINS = [
     arma: 0x2b2b30, brilho: 0,
   },
   {
+    id: 'noel', nome: 'Papai Noel', emoji: '🎅', preco: 55000,
+    camisa: 0xc62828, calca: 0xb71c1c, bone: 0xc62828, cabelo: 0xffffff,
+    estilo: 'noel', mochila: 0x2e7d32, colete: 0xc62828, tenis: 0x171717,
+    arma: 0xffd23f, brilho: 0xffb300,
+  },
+  {
     id: 'praia', nome: 'Praia Tropical', emoji: '🏖️', preco: 16000,
     camisa: 0x00bfa5, calca: 0xf4e3c1, bone: 0xe53935, cabelo: 0x2b2118,
     estilo: 'bandana', mochila: 0xff8a65, colete: 0x00897b, tenis: 0xffffff,
@@ -108,7 +114,7 @@ export function loadShop(storage = globalThis.localStorage) {
     if (!raw) return defaultState();
     const data = JSON.parse(raw);
     const owned = Array.isArray(data.owned)
-      ? data.owned.filter((id) => SKINS.some((s) => s.id === id))
+      ? [...new Set(data.owned.filter((id) => SKINS.some((s) => s.id === id)))]
       : [];
     if (!owned.includes('laranja')) owned.unshift('laranja');
     // Migração 1.4 -> 2.0: bônus único para acompanhar a economia nova.

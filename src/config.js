@@ -1,7 +1,7 @@
-// Balanceamento central do Ilha Laranja — 2.2: buffs gerais, bosses com
-// armas de ouro ultra raras e sistema de agachar (sobre a base 2.0/2.1).
-export const MAP_SIZE = 1400;         // ilha jogável de 1400 x 1400 m (2.1)
-export const MAP_RADIUS = 655;        // limite de movimento a partir do centro
+// Balanceamento central do Ilha Laranja — 2.5: mapa maior (1700×1700),
+// Papai Noel, casas/lobby refinados e otimizações (sobre a base 2.4.1).
+export const MAP_SIZE = 1700;         // ilha jogável de 1700 x 1700 m (2.5)
+export const MAP_RADIUS = 795;        // limite de movimento a partir do centro
 export const BOT_COUNT = 99;          // 99 bots + você = 100 jogadores
 export const PLAYER_HP = 100;
 
@@ -43,12 +43,12 @@ export const BOSS_HEIGHT = 3.9; // 2.3: boss continua bem maior que o personagem
 // Zona: espera -> encolhe até o raio, com dano por segundo fora dela.
 // Tempos maiores porque o mapa 1.0 é bem maior.
 export const ZONE_PHASES = [
-  { espera: 70, encolhe: 48, raio: 430, dano: 2 },
-  { espera: 52, encolhe: 40, raio: 268, dano: 4 },
-  { espera: 42, encolhe: 32, raio: 152, dano: 7 },
-  { espera: 34, encolhe: 26, raio: 74,  dano: 11 },
-  { espera: 28, encolhe: 20, raio: 32,  dano: 14 },
-  { espera: 9999, encolhe: 1, raio: 32, dano: 17 },
+  { espera: 78, encolhe: 54, raio: 520, dano: 2 },
+  { espera: 58, encolhe: 45, raio: 325, dano: 4 },
+  { espera: 46, encolhe: 36, raio: 185, dano: 7 },
+  { espera: 36, encolhe: 28, raio: 90,  dano: 11 },
+  { espera: 30, encolhe: 22, raio: 38,  dano: 14 },
+  { espera: 9999, encolhe: 1, raio: 38, dano: 17 },
 ];
 
 export const BOT_NAMES = [

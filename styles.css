@@ -308,3 +308,82 @@ body.touch.hud-portrait #btn-vehicle { bottom: calc(var(--hud-edge) + env(safe-a
 #btn-drop { bottom: calc(16vmin + env(safe-area-inset-bottom)); padding: calc(13px * var(--hud-scale)) calc(34px * var(--hud-scale)); font-size: calc(22px * var(--hud-scale)); }
 #toast { bottom: 27%; padding: 6px 13px; font-size: calc(13px * var(--hud-scale)); max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
 #center-msg { top: 16%; font-size: clamp(18px, 4vmin, 32px); max-width: 92vw; }
+
+
+/* ---------- 2.5: lobby refinado + transição suave ---------- */
+#fade { position:fixed; inset:0; z-index:30; pointer-events:none; background:#071c2b;
+  opacity:0; transition:opacity .22s ease; }
+#fade.on { opacity:1; }
+#menu { background:linear-gradient(180deg, rgba(16,34,64,.42), transparent 25%, transparent 58%, rgba(7,24,38,.58)); }
+#profile-card, .currency, #mode-card, .side-btn, #lobby-panel {
+  backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+}
+#profile-card { border-radius:18px; box-shadow:0 10px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.22); }
+#profile-avatar { box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 5px 14px rgba(0,0,0,.35); }
+#lobby-title { text-shadow:0 3px 0 rgba(168,63,0,.9), 0 10px 30px rgba(0,0,0,.62); }
+.currency { box-shadow:0 8px 24px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.18); }
+.side-btn { border-radius:15px; box-shadow:0 7px 20px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.16); }
+.side-btn:focus-visible, .shop-card:focus-visible, .pass-card:focus-visible,
+#btn-play:focus-visible, #panel-close:focus-visible { outline:3px solid #ffd23f; outline-offset:2px; }
+#lobby-panel { border-radius:22px; box-shadow:0 24px 60px rgba(0,0,0,.64), inset 0 1px 0 rgba(255,255,255,.16);
+  scrollbar-width:thin; scrollbar-color:#ff8c1a rgba(255,255,255,.12); }
+#lobby-panel::-webkit-scrollbar { width:8px; }
+#lobby-panel::-webkit-scrollbar-thumb { background:#ff8c1a; border-radius:99px; }
+#mode-card { border-radius:18px; box-shadow:0 12px 30px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.18); }
+#btn-play { box-shadow:0 8px 0 #a85a00, 0 18px 38px rgba(0,0,0,.58), inset 0 2px 0 rgba(255,255,255,.55); }
+#btn-play:disabled { filter:grayscale(.25) brightness(.85); cursor:wait; animation:none; }
+#lobby-version { background:rgba(7,32,47,.58); border:1px solid rgba(255,255,255,.18);
+  border-radius:999px; padding:4px 10px; backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
+.shop-card[data-skin="noel"] { border-color:rgba(255,210,63,.9);
+  background:linear-gradient(145deg, rgba(198,40,40,.42), rgba(46,125,50,.3)); }
+.shop-card[data-skin="noel"] .shop-swatch { background:linear-gradient(135deg,#c62828 58%,#ffffff 58%) !important; }
+#end-screen .menu-card { animation:endin .28s ease-out; }
+@keyframes endin { from { opacity:0; transform:translateY(14px) scale(.98); } to { opacity:1; transform:none; } }
+
+/* Celular deitado baixo: lobby inteiro sem sobrepor perfil/menu/JOGAR */
+@media (orientation:landscape) and (max-height:500px) {
+  #lobby-top { top:calc(7px + env(safe-area-inset-top)); }
+  #profile-card { padding:5px 10px 5px 6px; border-radius:14px; }
+  #profile-avatar { width:34px; height:34px; font-size:19px; border-radius:10px; }
+  #profile-name { font-size:14px; }
+  #profile-level { font-size:11px; }
+  #level-bar { width:62px; }
+  #lobby-title { font-size:clamp(22px,4.6vw,34px); }
+  .currency { padding:5px 9px; font-size:12.5px; }
+  #lobby-side { gap:5px; }
+  .side-btn { padding:6px 10px 6px 8px; font-size:12.5px; border-radius:11px; }
+  .side-btn span { font-size:15px; }
+  #lobby-panel { max-height:88dvh; padding:14px 16px; }
+  #lobby-bottom { bottom:calc(10px + env(safe-area-inset-bottom)); gap:6px; }
+  #mode-card { padding:7px 12px; border-radius:13px; }
+  #mode-name { font-size:15px; }
+  #mode-detail { font-size:11px; }
+  #btn-play { padding:12px 46px; font-size:24px; border-radius:15px; }
+  #lobby-version { font-size:11px; bottom:calc(7px + env(safe-area-inset-bottom)); }
+}
+/* Retrato: menu em 2 colunas acima da versão, painel abaixo do topo */
+@media (orientation:portrait) and (max-width:640px) {
+  #lobby-top { gap:7px; }
+  #currency-row { flex-direction:column; align-items:flex-end; gap:5px; }
+  #lobby-side { display:grid; grid-template-columns:1fr 1fr; gap:6px;
+    width:min(318px,calc(100vw - 24px)); bottom:calc(112px + env(safe-area-inset-bottom)); }
+  .side-btn { padding:8px 9px; font-size:12.5px; justify-content:flex-start; }
+  .side-btn span { font-size:15px; }
+  #lobby-panel { max-height:48dvh; }
+  #mode-card { max-width:58vw; }
+}
+
+/* Correções visuais da validação 2.5: painel aberto não cobre o card do
+   modo/título; botão PULAR fica acima da barra de vida. */
+#mode-card, #lobby-title { transition:opacity .18s ease; }
+#menu:has(#lobby-panel.open) #mode-card,
+#menu:has(#lobby-panel.open) #lobby-title { opacity:0; pointer-events:none; }
+#btn-drop { bottom:calc(23vmin + env(safe-area-inset-bottom)); }
+
+/* Retrato corrigido na validação: menu acima do card/JOGAR e versão sem
+   sobrepor o botão. */
+@media (orientation:portrait) and (max-width:640px) {
+  #lobby-side { bottom:calc(190px + env(safe-area-inset-bottom)); }
+  #lobby-version { bottom:calc(160px + env(safe-area-inset-bottom));
+    max-width:calc(100vw - 24px); font-size:11px; }
+}

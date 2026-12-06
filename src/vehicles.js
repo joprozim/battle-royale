@@ -3,7 +3,7 @@
 // Só o jogador dirige; bots não dirigem.
 // Convenção de yaw igual à dos personagens: frente = (-sin(yaw), -cos(yaw)).
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=2.4.1';
+import { getTexture } from './textures.js?v=2.5';
 
 const CAR_COLORS = [0xff7b1c, 0x21e6ff, 0xff2bd6, 0xffd23f, 0x8dff9a, 0xff5252, 0x4ce4ff, 0xf4f6f8, 0x9b59b6, 0x2ecc71];
 
@@ -14,36 +14,42 @@ export const VEHICLE_TYPES = {
   picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 10.4, camH: 2.8, enterR: 5.4, exitOff: 3.4, radius: 2.35, halfW: 1.62, halfL: 3.3, top: 2.3, engine: 0.8 },
 };
 
-// Pontos nas estradas do mapa 1400x1400: {x, z, yaw, tipo}
+// Pontos nas estradas do mapa 1700x1700 (2.5): {x, z, yaw, tipo}
 export const VEHICLE_SPOTS = [
-  { x: 30, z: 4, yaw: -Math.PI / 2, tipo: 'buggy' },
-  { x: -70, z: -4, yaw: Math.PI / 2, tipo: 'moto' },
-  { x: 150, z: 3, yaw: Math.PI / 2, tipo: 'picape' },
-  { x: -190, z: 4, yaw: -Math.PI / 2, tipo: 'buggy' },
-  { x: 300, z: -4, yaw: Math.PI / 2, tipo: 'moto' },
-  { x: -330, z: 3, yaw: -Math.PI / 2, tipo: 'picape' },
-  { x: 4, z: 120, yaw: 0, tipo: 'moto' },
-  { x: -4, z: -170, yaw: Math.PI, tipo: 'buggy' },
-  { x: 3.5, z: 280, yaw: 0, tipo: 'picape' },
-  { x: -3.5, z: -320, yaw: Math.PI, tipo: 'moto' },
-  { x: 4, z: -430, yaw: 0, tipo: 'buggy' },
-  { x: -4, z: 430, yaw: Math.PI, tipo: 'buggy' },
-  { x: 248, z: -110, yaw: 0, tipo: 'buggy' },
-  { x: -282, z: 95, yaw: Math.PI, tipo: 'moto' },
-  { x: 120, z: -282, yaw: Math.PI / 2, tipo: 'picape' },
-  { x: -140, z: 232, yaw: -Math.PI / 2, tipo: 'buggy' },
-  { x: 70, z: 232, yaw: Math.PI / 2, tipo: 'moto' },
-  { x: -160, z: -282, yaw: -Math.PI / 2, tipo: 'buggy' },
-  { x: 300, z: 150, yaw: 0, tipo: 'moto' },
-  { x: -250, z: -250, yaw: Math.PI / 2, tipo: 'picape' },
-  { x: 420, z: 4, yaw: Math.PI / 2, tipo: 'picape' },
-  { x: -430, z: -4, yaw: -Math.PI / 2, tipo: 'moto' },
-  { x: 560, z: 4, yaw: Math.PI / 2, tipo: 'buggy' },
-  { x: -560, z: -4, yaw: -Math.PI / 2, tipo: 'picape' },
-  { x: 4, z: 560, yaw: 0, tipo: 'moto' },
-  { x: -4, z: -560, yaw: Math.PI, tipo: 'buggy' },
-  { x: 322, z: 180, yaw: 0, tipo: 'moto' },
-  { x: -366, z: -180, yaw: Math.PI, tipo: 'picape' },
+  { x: 35, z: 5, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: -83, z: -5, yaw: Math.PI / 2, tipo: 'moto' },
+  { x: 177, z: 4, yaw: Math.PI / 2, tipo: 'picape' },
+  { x: -224, z: 5, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: 354, z: -5, yaw: Math.PI / 2, tipo: 'moto' },
+  { x: -389, z: 4, yaw: -Math.PI / 2, tipo: 'picape' },
+  { x: 5, z: 142, yaw: 0, tipo: 'moto' },
+  { x: -5, z: -201, yaw: Math.PI, tipo: 'buggy' },
+  { x: 4, z: 330, yaw: 0, tipo: 'picape' },
+  { x: -4, z: -378, yaw: Math.PI, tipo: 'moto' },
+  { x: 5, z: -507, yaw: 0, tipo: 'buggy' },
+  { x: -5, z: 507, yaw: Math.PI, tipo: 'buggy' },
+  { x: 293, z: -130, yaw: 0, tipo: 'buggy' },
+  { x: -333, z: 112, yaw: Math.PI, tipo: 'moto' },
+  { x: 142, z: -333, yaw: Math.PI / 2, tipo: 'picape' },
+  { x: -165, z: 274, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: 83, z: 274, yaw: Math.PI / 2, tipo: 'moto' },
+  { x: -189, z: -333, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: 354, z: 177, yaw: 0, tipo: 'moto' },
+  { x: -295, z: -295, yaw: Math.PI / 2, tipo: 'picape' },
+  { x: 496, z: 5, yaw: Math.PI / 2, tipo: 'picape' },
+  { x: -507, z: -5, yaw: -Math.PI / 2, tipo: 'moto' },
+  { x: 661, z: 5, yaw: Math.PI / 2, tipo: 'buggy' },
+  { x: -661, z: -5, yaw: -Math.PI / 2, tipo: 'picape' },
+  { x: 5, z: 661, yaw: 0, tipo: 'moto' },
+  { x: -5, z: -661, yaw: Math.PI, tipo: 'buggy' },
+  { x: 380, z: 212, yaw: 0, tipo: 'moto' },
+  { x: -432, z: -212, yaw: Math.PI, tipo: 'picape' },
+  { x: 680, z: 4, yaw: Math.PI / 2, tipo: 'moto' },
+  { x: -680, z: -4, yaw: -Math.PI / 2, tipo: 'buggy' },
+  { x: 4, z: 680, yaw: 0, tipo: 'picape' },
+  { x: -4, z: -680, yaw: Math.PI, tipo: 'moto' },
+  { x: 391, z: 430, yaw: 0, tipo: 'buggy' },
+  { x: -444, z: -430, yaw: Math.PI, tipo: 'picape' },
 ];
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });

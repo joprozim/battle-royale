@@ -6,7 +6,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=2.4.1';
+import { getTexture } from './textures.js?v=2.5';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
@@ -139,9 +139,11 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(group, eyeGeo, mats.escuro, -0.1, 1.74, -0.21);
   add(group, eyeGeo, mats.escuro, 0.1, 1.74, -0.21);
   add(group, mouthGeo, mats.escuro, 0, 1.58, -0.21);
-  // 2.2: óculos escuros (jogador sempre; ~40% dos bots, determinístico)
+  // 2.2: óculos escuros (jogador sempre; ~40% dos bots, determinístico).
+  // 2.5: guardado para sumir na skin Papai Noel (barba/gorro aparecem).
+  let glasses = null;
   if (isPlayer || r2 < 0.4) {
-    add(group, new THREE.BoxGeometry(0.38, 0.1, 0.05),
+    glasses = add(group, new THREE.BoxGeometry(0.38, 0.1, 0.05),
       new THREE.MeshBasicMaterial({ color: 0x101418 }), 0, 1.74, -0.22);
   }
 
@@ -169,6 +171,23 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(helmetGroup, new THREE.BoxGeometry(0.42, 0.16, 0.06),
     new THREE.MeshBasicMaterial({ color: 0x9fe3ff }), 0, 1.74, -0.27);
   estilos.capacete = helmetGroup;
+  // 2.5: Papai Noel — gorro vermelho caído com faixa/pompom brancos,
+  // barba e bigode brancos. O restante da roupa fica em santaParts.
+  const santaWhite = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const santaRed = new THREE.MeshLambertMaterial({ color: 0xc62828 });
+  const santaBlack = new THREE.MeshLambertMaterial({ color: 0x171717 });
+  const santaGold = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.45 });
+  const noelGroup = new THREE.Group();
+  add(noelGroup, new THREE.CylinderGeometry(0.27, 0.29, 0.16, 12), santaWhite, 0, 1.93, 0, true);
+  const santaHat = add(noelGroup, new THREE.ConeGeometry(0.3, 0.62, 12), santaRed, 0.1, 2.22, 0.03, true);
+  santaHat.rotation.z = -0.42;
+  add(noelGroup, new THREE.SphereGeometry(0.13, 10, 8), santaWhite, 0.34, 2.42, 0.03);
+  const beard = add(noelGroup, new THREE.ConeGeometry(0.3, 0.72, 10), santaWhite, 0, 1.28, -0.2, true);
+  beard.rotation.x = Math.PI;
+  beard.scale.set(1, 1, 0.62);
+  add(noelGroup, new THREE.BoxGeometry(0.34, 0.09, 0.08), santaWhite, 0, 1.58, -0.23);
+  add(noelGroup, new THREE.BoxGeometry(0.44, 0.42, 0.1), santaWhite, 0, 1.72, 0.19);
+  estilos.noel = noelGroup;
   for (const [key, g] of Object.entries(estilos)) {
     g.visible = key === (look.estilo || 'bone');
     group.add(g);
@@ -201,6 +220,25 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(gun, gunStockGeo, mats.arma, 0, -0.02, 0.48);
   group.add(gun);
 
+  // 2.5: detalhes da roupa do Papai Noel (faixa branca central, barra,
+  // cinto preto com fivela dourada, punhos brancos e botas pretas).
+  // Criados uma vez e ligados/desligados pela skin, sem custo nas outras.
+  const santaParts = [];
+  const santaAdd = (parent, geo, material, x, y, z) => {
+    const part = add(parent, geo, material, x, y, z);
+    part.visible = false;
+    santaParts.push(part);
+    return part;
+  };
+  santaAdd(group, new THREE.BoxGeometry(0.16, 0.78, 0.05), santaWhite, 0, 1.12, -0.24);
+  santaAdd(group, new THREE.BoxGeometry(0.7, 0.16, 0.48), santaWhite, 0, 0.76, 0);
+  santaAdd(group, new THREE.BoxGeometry(0.72, 0.18, 0.5), santaBlack, 0, 0.91, 0);
+  santaAdd(group, new THREE.BoxGeometry(0.24, 0.15, 0.06), santaGold, 0, 0.91, -0.27);
+  santaAdd(armL, new THREE.BoxGeometry(0.23, 0.16, 0.23), santaWhite, 0, -0.55, 0);
+  santaAdd(armR, new THREE.BoxGeometry(0.23, 0.16, 0.23), santaWhite, 0, -0.55, 0);
+  santaAdd(legL, new THREE.BoxGeometry(0.3, 0.24, 0.46), santaBlack, 0, -0.7, -0.05);
+  santaAdd(legR, new THREE.BoxGeometry(0.3, 0.24, 0.46), santaBlack, 0, -0.7, -0.05);
+
   // Barra de vida flutuante (só bots, aparece quando machucado)
   let hpSprite = null;
   if (!isPlayer) {
@@ -232,7 +270,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.03;
   group.add(blob);
-  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, hpSprite, nameSprite, baseScale: CHAR_SCALE * visualScale };
+  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, santaParts, glasses, hpSprite, nameSprite, baseScale: CHAR_SCALE * visualScale };
   if (skin) applySkinToCharacter(parts, skin);
   return parts;
 }
@@ -257,4 +295,7 @@ export function applySkinToCharacter(parts, skin) {
   for (const [key, g] of Object.entries(parts.estilos)) {
     g.visible = key === (skin.estilo || 'bone');
   }
+  const isSanta = skin.estilo === 'noel' || skin.id === 'noel';
+  for (const part of parts.santaParts || []) part.visible = isSanta;
+  if (parts.glasses) parts.glasses.visible = !isSanta;
 }

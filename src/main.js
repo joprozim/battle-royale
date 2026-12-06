@@ -1,17 +1,17 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=2.4.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest } from './utils.js?v=2.4.1';
-import { getTexture } from './textures.js?v=2.4.1';
-import { buildWorld } from './world.js?v=2.4.1';
-import { makeCharacter } from './character.js?v=2.4.1';
-import { createVehicles, syncVehicle } from './vehicles.js?v=2.4.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=2.4.1';
-import { Input } from './input.js?v=2.4.1';
-import { Hud } from './hud.js?v=2.4.1';
-import { unlockAudio, sfx } from './audio.js?v=2.4.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.4.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.4.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=2.5';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest } from './utils.js?v=2.5';
+import { getTexture } from './textures.js?v=2.5';
+import { buildWorld } from './world.js?v=2.5';
+import { makeCharacter } from './character.js?v=2.5';
+import { createVehicles, syncVehicle } from './vehicles.js?v=2.5';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=2.5';
+import { Input } from './input.js?v=2.5';
+import { Hud } from './hud.js?v=2.5';
+import { unlockAudio, sfx } from './audio.js?v=2.5';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=2.5';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=2.5';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -91,7 +91,7 @@ let matchTime = 0;
 let endTimer = -1;
 let shotsOnMap = [];
 let airdrops = [];
-let airdropSchedule = [90, 260, 430];
+let airdropSchedule = [100, 290, 480]; // 2.5: mapa maior
 let camYaw = 0, camPitch = 0.32;
 let prevFiring = false;
 let menuAngle = 0;
@@ -104,9 +104,7 @@ let lastVehicleToggle = 0;
 if (vehicleBtn) vehicleBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault(); onAction('vehicle');
 });
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyE' && !e.repeat) onAction('vehicle');
-});
+// (2.5: removido listener duplicado da tecla E — o Input já mapeia E->vehicle)
 let dropSoundT = 0;
 let matchAwarded = false; // moedas da partida já pagas?
 let adsT = 0;              // 0..1 quanto a mira ADS está aberta
@@ -117,6 +115,9 @@ let autoFireAim = true;
 try { autoFireAim = localStorage.getItem('ilha-autofire') !== '0'; } catch { /* padrão ligado */ }
 let smokes = [];           // nuvens de fumaça ativas {mesh,x,z,t}
 let bosses = [];           // 2.2: bosses (não contam nos 100 vivos)
+let targetList = [];       // bots+bosses p/ tiros/mira sem alocar arrays
+let lastHurtFx = -9;       // throttle do flash/som de dano (zona ticka todo frame)
+let startingMatch = false; // trava clique duplo no JOGAR durante a transição
 let planeCamYaw = 0, planeCamPitch = 0.35; // câmera orbitável no avião (2.2)
 
 const input = new Input(canvas, onAction);
@@ -142,24 +143,76 @@ function refreshColliders() {
   }
 }
 const _nearColliders = [];
+let colliderQueryId = 0;
+// 2.5 otimização: dedupe por carimbo no colisor (O(n)) em vez de
+// includes() dentro do laço (O(n²)) — chamado dezenas de vezes/frame.
 function collidersNear(x, z, r = 2, excludeCar = null) {
   _nearColliders.length = 0;
+  const qid = ++colliderQueryId;
   const cx1 = Math.floor((x - r) / GRID_CELL), cx2 = Math.floor((x + r) / GRID_CELL);
   const cz1 = Math.floor((z - r) / GRID_CELL), cz2 = Math.floor((z + r) / GRID_CELL);
   for (let cx = cx1; cx <= cx2; cx++) {
     for (let cz = cz1; cz <= cz2; cz++) {
       const arr = colliderGrid.get(cx + ',' + cz);
-      if (arr) for (const c of arr) if (!_nearColliders.includes(c)) _nearColliders.push(c);
+      if (arr) for (const c of arr) {
+        if (c._q !== qid) { c._q = qid; _nearColliders.push(c); }
+      }
     }
   }
-  // Carros são poucos (10): entra o colisor de quem estiver perto.
   for (const car of vehicles) {
     if (car === excludeCar) continue;
-    if (Math.hypot(car.x - x, car.z - z) < r + 3.4 && !_nearColliders.includes(car.collider)) {
+    if (Math.hypot(car.x - x, car.z - z) < r + 3.4 && car.collider._q !== qid) {
+      car.collider._q = qid;
       _nearColliders.push(car.collider);
     }
   }
   return _nearColliders;
+}
+// Grade das portas das casas: bot procurando porta não varre ~250 portas.
+const DOOR_CELL = 70;
+const doorGrid = new Map();
+for (const d of world.houseDoors) {
+  const key = Math.floor(d.ix / DOOR_CELL) + ',' + Math.floor(d.iz / DOOR_CELL);
+  let arr = doorGrid.get(key);
+  if (!arr) { arr = []; doorGrid.set(key, arr); }
+  arr.push(d);
+}
+function nearestHouseDoor(x, z) {
+  let best = null, bestD = Infinity;
+  const cx = Math.floor(x / DOOR_CELL), cz = Math.floor(z / DOOR_CELL);
+  for (let ring = 0; ring <= 2 && !best; ring++) {
+    for (let ix = cx - ring; ix <= cx + ring; ix++) {
+      for (let iz = cz - ring; iz <= cz + ring; iz++) {
+        if (ring && Math.abs(ix - cx) !== ring && Math.abs(iz - cz) !== ring) continue;
+        const arr = doorGrid.get(ix + ',' + iz);
+        if (!arr) continue;
+        for (const d of arr) {
+          const dd = Math.hypot(d.ix - x, d.iz - z);
+          if (dd < bestD) { bestD = dd; best = d; }
+        }
+      }
+    }
+  }
+  return best;
+}
+// Libera GPU dos objetos da partida anterior (personagens, loot, veículos,
+// avião, placas...). Geometrias/texturas compartilhadas só perdem o buffer
+// da GPU e são recriadas no próximo desenho — sem vazamento entre partidas.
+function disposeObject(root) {
+  root.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+    for (const m of mats) {
+      if (m.map) m.map.dispose();
+      m.dispose();
+    }
+  });
+}
+function clearDynamicGroup() {
+  for (const child of [...dynamicGroup.children]) {
+    dynamicGroup.remove(child);
+    disposeObject(child);
+  }
 }
 // Colisores ao longo de um segmento (tiros / linha de visão).
 function collidersAlongSegment(a, b) {
@@ -278,6 +331,43 @@ function makePlaneMesh() {
     g.add(lamp);
     lights.push(lampMat);
   }
+  // 2.5: pintura mais caprichada — faixa laranja lateral, barriga azul,
+  // cauda afunilada, winglets, portas e disco translúcido das hélices.
+  for (const side of [-1, 1]) {
+    const cheatline = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 19), orangeMat);
+    cheatline.position.set(side * 2.1, -0.05, -1.5);
+    g.add(cheatline);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.55, 0.85), darkMat);
+    door.position.set(side * 2.08, 0.05, -10.8);
+    g.add(door);
+    const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.7, 2.2), orangeMat);
+    winglet.position.set(side * 17.1, 0.55, -2);
+    winglet.rotation.z = side * -0.22;
+    g.add(winglet);
+    const intake = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.18, 8, 16), orangeMat);
+    intake.position.set(side * 8.5, -1.5, -4.82);
+    g.add(intake);
+    const propDisc = new THREE.Mesh(new THREE.CircleGeometry(1.18, 20),
+      new THREE.MeshBasicMaterial({ color: 0xdfe9f2, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    propDisc.position.set(side * 8.5, -1.5, -5.02);
+    g.add(propDisc);
+  }
+  const belly = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.35, 17, 12), darkMat);
+  belly.rotation.x = Math.PI / 2;
+  belly.position.set(0, -0.72, 2.5);
+  belly.scale.set(0.82, 1, 1);
+  g.add(belly);
+  const tailCone = new THREE.Mesh(new THREE.ConeGeometry(1.55, 5.2, 12), orangeMat);
+  tailCone.rotation.x = Math.PI / 2;
+  tailCone.position.z = 15.2;
+  g.add(tailCone);
+  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff3040 });
+  beaconMat.userData.base = new THREE.Color(0xff3040);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), beaconMat);
+  beacon.position.set(0, 2.25, 1.5);
+  g.add(beacon);
+  lights.push(beaconMat);
+  g.rotation.order = 'YXZ'; // yaw da rota + balanço suave sem torcer
   g.userData.fans = fans;
   g.userData.lights = lights;
   return g;
@@ -313,23 +403,24 @@ function setupDrop() {
   const angle = rand(0, Math.PI * 2);
   const dirX = Math.cos(angle), dirZ = Math.sin(angle);
   const perpX = -dirZ, perpZ = dirX;
-  const offset = rand(-250, 250);
-  const halfRoute = 840;
+  const offset = rand(-300, 300);
+  const halfRoute = 1020; // 2.5: rota cobre o mapa 1700
   const startX = -dirX * halfRoute + perpX * offset;
   const startZ = -dirZ * halfRoute + perpZ * offset;
   const group = makePlaneMesh();
   group.position.set(startX, PLANE_ALT, startZ);
   group.rotation.y = Math.atan2(-dirX, -dirZ);
+  const planeYaw = group.rotation.y;
   scene.add(group);
   plane = {
     group, dirX, dirZ, perpX, perpZ, startX, startZ,
     endX: dirX * halfRoute + perpX * offset,
     endZ: dirZ * halfRoute + perpZ * offset,
-    t: 0, duration: (halfRoute * 2) / PLANE_SPEED, gone: false,
+    t: 0, duration: (halfRoute * 2) / PLANE_SPEED, gone: false, yaw: planeYaw,
     x: startX, z: startZ,
   };
   dropSoundT = 0;
-  camera.far = 1700;
+  camera.far = 2100;
   camera.updateProjectionMatrix();
 
   player.dropState = 'plane';
@@ -337,7 +428,7 @@ function setupDrop() {
   player.parts.group.visible = false;
   camYaw = Math.atan2(-dirX, -dirZ);
   camPitch = 0.42;
-  planeCamYaw = Math.atan2(dirX, dirZ); // câmera atrás do avião (2.2: arrastar orbita)
+  planeCamYaw = Math.atan2(-dirX, -dirZ); // câmera ATRÁS do avião (2.5: sinal corrigido; arrastar orbita)
   planeCamPitch = 0.35;
   player.yaw = camYaw;
 
@@ -352,10 +443,10 @@ function setupDrop() {
     bot.jumpAt = plane.duration * clamp(f, 0.02, 0.96);
     const jx = startX + dirX * PLANE_SPEED * bot.jumpAt;
     const jz = startZ + dirZ * PLANE_SPEED * bot.jumpAt;
-    let tx = jx + perpX * rand(-230, 230) + dirX * rand(-75, 75);
-    let tz = jz + perpZ * rand(-230, 230) + dirZ * rand(-75, 75);
+    let tx = jx + perpX * rand(-285, 285) + dirX * rand(-90, 90);
+    let tz = jz + perpZ * rand(-285, 285) + dirZ * rand(-90, 90);
     const rr = Math.hypot(tx, tz);
-    if (rr > 615) { tx *= 615 / rr; tz *= 615 / rr; }
+    if (rr > 748) { tx *= 748 / rr; tz *= 748 / rr; }
     bot.dropTarget = { x: tx, z: tz };
     bot.dropState = 'plane';
     bot.pos.set(startX, PLANE_ALT, startZ);
@@ -394,7 +485,7 @@ function landCombatant(c) {
     hud.setDrop('', false);
     hud.centerMessage('🪂 Você pousou! Pegue loot e sobreviva!', 2.4);
     sfx.land();
-    camera.far = 920; // depois do pouso, desenha menos longe = mais FPS
+    camera.far = 1280; // depois do pouso, desenha menos longe = mais FPS (mapa 1700)
     camera.updateProjectionMatrix();
     prevFiring = input.firing;
   }
@@ -444,7 +535,11 @@ function updatePlane(dt) {
   plane.t += dt;
   plane.x = plane.startX + plane.dirX * PLANE_SPEED * plane.t;
   plane.z = plane.startZ + plane.dirZ * PLANE_SPEED * plane.t;
-  plane.group.position.set(plane.x, PLANE_ALT, plane.z);
+  // 2.5: voo suave (sobe/desce e balança de leve, sem tremer a câmera)
+  plane.group.position.set(plane.x, PLANE_ALT + Math.sin(plane.t * 0.65) * 1.25, plane.z);
+  plane.group.rotation.y = plane.yaw;
+  plane.group.rotation.z = Math.sin(plane.t * 0.48) * 0.035;
+  plane.group.rotation.x = Math.sin(plane.t * 0.8) * 0.012;
   // 2.2: hélices girando e luzes piscando
   for (const fan of plane.group.userData.fans || []) fan.rotation.z += dt * 38;
   const blink = Math.sin(plane.t * 7) > 0;
@@ -466,6 +561,7 @@ function updatePlane(dt) {
   if (!plane.gone && plane.t > plane.duration + 5) {
     plane.gone = true;
     scene.remove(plane.group);
+    disposeObject(plane.group);
   }
 }
 
@@ -480,12 +576,14 @@ function updatePlayerDrop(dt) {
     planeCamYaw -= look.dx * sensP;
     planeCamPitch = clamp(planeCamPitch + look.dy * sensP, -0.25, 1.15);
     const distP = 40;
-    camera.position.set(
+    const camGoal = new THREE.Vector3(
       plane.x + Math.sin(planeCamYaw) * Math.cos(planeCamPitch) * distP,
       PLANE_ALT + Math.sin(planeCamPitch) * distP + 4,
       plane.z + Math.cos(planeCamYaw) * Math.cos(planeCamPitch) * distP,
     );
-    camera.lookAt(plane.x + plane.dirX * 26, PLANE_ALT - 16, plane.z + plane.dirZ * 26);
+    if (camera.position.distanceTo(camGoal) > 90) camera.position.copy(camGoal);
+    else camera.position.lerp(camGoal, 1 - Math.exp(-dt * 11));
+    camera.lookAt(plane.x + plane.dirX * 18, PLANE_ALT - 8, plane.z + plane.dirZ * 18);
     world.sun.position.set(plane.x + 90, PLANE_ALT + 120, plane.z + 60);
     world.sun.target.position.set(plane.x, 0, plane.z);
     return;
@@ -508,11 +606,13 @@ function updatePlayerDrop(dt) {
     false,
   );
   const back = player.dropState === 'chute' ? 8.5 : 10.5;
-  camera.position.set(
+  const dropCamGoal = new THREE.Vector3(
     player.pos.x + Math.sin(camYaw) * back,
     player.pos.y + 4.2,
     player.pos.z + Math.cos(camYaw) * back,
   );
+  if (camera.position.distanceTo(dropCamGoal) > 45) camera.position.copy(dropCamGoal);
+  else camera.position.lerp(dropCamGoal, 1 - Math.exp(-dt * 12));
   camera.lookAt(
     player.pos.x - Math.sin(camYaw) * 14,
     player.pos.y - 6,
@@ -601,8 +701,16 @@ function spawnBosses() {
   for (let i = 0; i < BOSS_COUNT; i++) {
     const def = BOSS_DEFS[i % BOSS_DEFS.length];
     const a = baseAngle + (i / BOSS_COUNT) * Math.PI * 2 + rand(-0.4, 0.4);
-    const r = rand(170, 430);
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    // 2.5: espalha pelo mapa maior e evita nascer dentro de casa/prédio
+    let x = 0, z = 0;
+    for (let tries = 0; tries < 24; tries++) {
+      const r = rand(210, 540);
+      x = Math.cos(a + rand(-0.25, 0.25)) * r;
+      z = Math.sin(a + rand(-0.25, 0.25)) * r;
+      const blocked = collidersNear(x, z, 2).some((c) => !c.floor && c.top > 2.4 &&
+        x > c.minX - 1.4 && x < c.maxX + 1.4 && z > c.minZ - 1.4 && z < c.maxZ + 1.4);
+      if (!blocked) break;
+    }
     const parts = makeBossMesh();
     parts.group.position.set(x, 0, z);
     dynamicGroup.add(parts.group);
@@ -658,9 +766,9 @@ function killBoss(boss, attacker) {
     const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMats[type]);
     mesh.scale.setScalar(1.18); // 2.3: loot maior
     const ox = boss.pos.x + rand(-2.4, 2.4), oz = boss.pos.z + rand(-2.4, 2.4);
-    mesh.position.set(ox, 0.68, oz);
+    mesh.position.set(ox, boss.pos.y + 0.68, oz);
     dynamicGroup.add(mesh);
-    const it = { type, mesh, taken: false, weaponId: null, pos: { x: ox, z: oz }, baseY: 0.68, phase: rand(0, 6), inside: false };
+    const it = { type, mesh, taken: false, weaponId: null, pos: { x: ox, z: oz }, baseY: boss.pos.y + 0.68, phase: rand(0, 6), inside: false };
     lootItems.push(it);
     addLootToGrid(it);
   }
@@ -825,6 +933,7 @@ function spawnLoot() {
     mesh.scale.setScalar(1.18); // 2.3: loot maior
     mesh.position.set(p.x, (p.y || 0) + 0.68, p.z);
     mesh.rotation.y = rand(0, Math.PI);
+    mesh.visible = false; // updateLoot liga só o loot perto (FPS)
     dynamicGroup.add(mesh);
     const item = {
       type, mesh, taken: false,
@@ -837,40 +946,51 @@ function spawnLoot() {
 }
 
 function resetMatch() {
-  while (dynamicGroup.children.length) dynamicGroup.remove(dynamicGroup.children[0]);
-  bots = []; lootItems = []; barriers = [];
+  clearDynamicGroup(); // 2.5: libera GPU da partida anterior (sem vazamento)
+  bots = []; lootItems = []; barriers = []; bosses = []; targetList = [];
+  lootVisible = [];
   refreshColliders();
   shotsOnMap = [];
   airdrops = [];
-  airdropSchedule = [90, 260, 430];
+  airdropSchedule = [100, 290, 480];
   smokes = [];
   adsT = 0;
+  prevFiring = false;
+  input.firing = false; input.mouseFiring = false;
+  input.aimTouch = false; input.aimKey = false; input.aimMouse = false;
+  if (input.syncAiming) input.syncAiming();
   matchTime = 0;
   endTimer = -1;
   matchAwarded = false;
+  for (const t of tracers) { t.life = 0; t.line.material.opacity = 0; }
+  for (const fx of explosions) { fx.life = 0; fx.mesh.visible = false; }
 
-  if (plane && !plane.gone) scene.remove(plane.group);
+  if (plane && !plane.gone) { scene.remove(plane.group); disposeObject(plane.group); }
   plane = null;
   const skin = getSkin(shopState.equipada);
   player = makeCombatant('Você', true, skin.camisa, { x: 0, z: 0 }, skin);
   const botSkins = SKINS.filter((sk) => !sk.passe);
+  const santaSkin = getSkin('noel');
   for (let i = 0; i < BOT_COUNT; i++) {
-    // ~1/3 dos bots usa skin da loja; o resto, cores variadas
-    const skin = Math.random() < 0.34 ? botSkins[Math.floor(Math.random() * botSkins.length)] : null;
+    // ~1/3 dos bots usa skin da loja; o resto, cores variadas.
+    // 2.5: alguns bots garantidos de Papai Noel 🎅 pela ilha.
+    const skin = i % 23 === 7 ? santaSkin
+      : Math.random() < 0.34 ? botSkins[Math.floor(Math.random() * botSkins.length)] : null;
     bots.push(makeCombatant(BOT_NAMES[i % BOT_NAMES.length], false, BOT_COLORS[i % BOT_COLORS.length], { x: 0, z: 0 }, skin));
   }
 
   spawnLoot();
   spawnBosses(); // 2.2: 3 bosses com arma de ouro
+  targetList = bots.concat(bosses);
   if (drivingCar) { sfx.engineStop(); drivingCar = null; }
   nearCar = null;
   vehicles = createVehicles(dynamicGroup); // buggies nas estradas
   setupDrop(); // todo mundo começa no avião e pula de paraquedas
 
   zone = {
-    x: 0, z: 0, r: 640, phase: 0, mode: 'espera',
+    x: 0, z: 0, r: 780, phase: 0, mode: 'espera',
     timer: ZONE_PHASES[0].espera,
-    fromX: 0, fromZ: 0, fromR: 640, toX: 0, toZ: 0, toR: ZONE_PHASES[0].raio,
+    fromX: 0, fromZ: 0, fromR: 780, toX: 0, toZ: 0, toR: ZONE_PHASES[0].raio,
     dano: ZONE_PHASES[0].dano,
   };
   zoneMesh.visible = true;
@@ -889,6 +1009,24 @@ function startMatch() {
   hud.show();
   hud.centerMessage('✈️ 100 jogadores no avião! Pule quando quiser!', 2.6);
   if (!input.isTouch) canvas.requestPointerLock?.();
+}
+
+// 2.5: transição suave lobby->avião (fade rápido + trava clique duplo).
+// O reset pesado roda depois do fade, sem travar no clique.
+function startMatchWithTransition() {
+  if (startingMatch) return;
+  startingMatch = true;
+  const fade = document.getElementById('fade');
+  const playBtn = document.getElementById('btn-play');
+  if (playBtn) playBtn.disabled = true;
+  if (fade) fade.classList.add('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    try { startMatch(); } finally {
+      if (fade) fade.classList.remove('on');
+      if (playBtn) playBtn.disabled = false;
+      startingMatch = false;
+    }
+  }));
 }
 
 function endMatch(won, position) {
@@ -916,7 +1054,7 @@ function endMatch(won, position) {
     `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Tempo: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')} · 🪙 +${reward.toLocaleString('pt-BR')} moedas · ⭐ +${xpGain} XP do passe (Nv. ${passLvl})`;
   document.getElementById('end-screen').classList.remove('hidden');
   hud.setDrop('', false);
-  if (plane && !plane.gone) { plane.gone = true; scene.remove(plane.group); }
+  if (plane && !plane.gone) { plane.gone = true; scene.remove(plane.group); disposeObject(plane.group); }
   hud.hide();
   if (won) sfx.win(); else sfx.lose();
 }
@@ -925,8 +1063,12 @@ function endMatch(won, position) {
 function returnToLobby() {
   gameState = 'menu';
   input.active = false;
-  input.firing = false;
+  input.firing = false; input.mouseFiring = false;
+  input.aimTouch = false; input.aimKey = false; input.aimMouse = false;
+  if (input.syncAiming) input.syncAiming();
+  adsT = 0;
   if (drivingCar) { sfx.engineStop(); drivingCar = null; }
+  if (plane && !plane.gone) { plane.gone = true; scene.remove(plane.group); disposeObject(plane.group); }
   dynamicGroup.visible = false;
   zoneMesh.visible = false;
   document.getElementById('end-screen').classList.add('hidden');
@@ -939,7 +1081,9 @@ function returnToLobby() {
 }
 
 function aliveCount() {
-  return (player.alive ? 1 : 0) + bots.filter((b) => b.alive).length;
+  let n = player && player.alive ? 1 : 0;
+  for (const b of bots) if (b.alive) n++;
+  return n;
 }
 
 // ---------- Ações do jogador ----------
@@ -1028,11 +1172,11 @@ function placeBarrier(c, yaw) {
   mesh.castShadow = true;
   dynamicGroup.add(mesh);
   // AABB aproximada da placa girada
-  const ex = Math.abs(Math.cos(yaw)) * 1.3 + Math.abs(Math.sin(yaw)) * 0.12;
-  const ez = Math.abs(Math.sin(yaw)) * 1.3 + Math.abs(Math.cos(yaw)) * 0.12;
+  const ex = Math.abs(Math.cos(yaw)) * 1.45 + Math.abs(Math.sin(yaw)) * 0.13;
+  const ez = Math.abs(Math.sin(yaw)) * 1.45 + Math.abs(Math.cos(yaw)) * 0.13;
   const barrier = {
     mesh, hp: 180, expires: matchTime + 25, // buff 2.2: placa 150->180 HP
-    collider: { minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, top: c.pos.y + 1.8 },
+    collider: { minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, top: c.pos.y + 1.9, bottom: c.pos.y },
   };
   barrier.collider.barrier = barrier;
   barriers.push(barrier);
@@ -1050,27 +1194,29 @@ function throwSmoke(c) {
     new THREE.SphereGeometry(6.5, 14, 10),
     new THREE.MeshLambertMaterial({ color: 0xd7dee6, transparent: true, opacity: 0.82 }),
   );
-  mesh.position.set(x, 3.2, z);
+  mesh.position.set(x, c.pos.y + 3.2, z); // 2.5: respeita telhado/2º andar
   mesh.scale.y = 0.72;
   dynamicGroup.add(mesh);
-  smokes.push({ mesh, x, z, t: 14 });
+  smokes.push({ mesh, x, y: c.pos.y + 2.2, z, t: 14 });
   sfx.barrier();
   if (c.isPlayer) hud.toast('💨 Fumaça lançada!');
 }
 function updateSmokes(dt) {
-  for (const sm of smokes.slice()) {
+  for (let i = smokes.length - 1; i >= 0; i--) {
+    const sm = smokes[i];
     sm.t -= dt;
     if (sm.t < 2.5) sm.mesh.material.opacity = Math.max(0, sm.t / 2.5) * 0.82;
     if (sm.t <= 0) {
       dynamicGroup.remove(sm.mesh);
-      smokes = smokes.filter((o) => o !== sm);
+      disposeObject(sm.mesh);
+      smokes.splice(i, 1);
     }
   }
 }
 // A linha a->b passa por alguma nuvem de fumaça?
 function smokeBlocks(a, b) {
   for (const sm of smokes) {
-    const { dist, t } = distPointSegment({ x: sm.x, y: 2.2, z: sm.z }, a, b);
+    const { dist, t } = distPointSegment({ x: sm.x, y: sm.y || 2.2, z: sm.z }, a, b);
     if (dist < 6.2 && t > 0.05 && t < 0.95) return true;
   }
   return false;
@@ -1087,7 +1233,11 @@ function damage(target, amount, attacker, headshot = false) {
   }
   target.hp -= rest;
   if (attacker) attacker.damageDealt += amount;
-  if (target.isPlayer) { hud.damageFlash(); sfx.hurt(); }
+  if (target.isPlayer && matchTime - lastHurtFx > 0.35) {
+    // Zona chama damage() todo frame: sem throttle era flash/som contínuo.
+    lastHurtFx = matchTime;
+    hud.damageFlash(); sfx.hurt();
+  }
   if (attacker && attacker.isPlayer && !target.isPlayer) { hud.hit(); hud.damageNumber(amount, headshot); sfx.hit(); }
   if (target.hp <= 0) { if (target.isBoss) killBoss(target, attacker); else kill(target, attacker, headshot); }
 }
@@ -1110,9 +1260,9 @@ function kill(target, attacker, headshot = false) {
   // Solta uma cura onde caiu
   if (!target.isPlayer && Math.random() < 0.7) {
     const mesh = new THREE.Mesh(LOOT_STYLE.cura.geo, lootMats.cura);
-    mesh.position.set(target.pos.x, 0.68, target.pos.z);
+    mesh.position.set(target.pos.x, target.pos.y + 0.68, target.pos.z);
     dynamicGroup.add(mesh);
-    const dropItem = { type: 'cura', mesh, taken: false, weaponId: null, pos: { x: target.pos.x, z: target.pos.z }, phase: 0 };
+    const dropItem = { type: 'cura', mesh, taken: false, weaponId: null, pos: { x: target.pos.x, z: target.pos.z }, baseY: target.pos.y + 0.68, phase: 0, inside: false };
     lootItems.push(dropItem);
     addLootToGrid(dropItem);
   }
@@ -1144,7 +1294,7 @@ function explodeAt(point, def, attacker) {
   fx.maxR = raio;
   sfx.explosion();
   let acertou = false;
-  for (const c of [player, ...bots, ...bosses]) {
+  for (const c of [player, ...targetList]) {
     if (!c.alive || c.dropState !== 'landed') continue;
     const d = Math.hypot(c.pos.x - point.x, (c.pos.y + 1) - point.y, c.pos.z - point.z);
     if (d > raio) continue;
@@ -1200,7 +1350,7 @@ function playerShoot() {
       if (tGround > 0 && tGround < bestT) { bestT = tGround; hitBot = null; hitBarrier = null; }
     }
     // 2.2: acerto no corpo INTEIRO (cápsula pés->cabeça), bots e bosses.
-    for (const bot of [...bots, ...bosses]) {
+    for (const bot of targetList) {
       if (!bot.alive || bot.dropState !== 'landed') continue;
       const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.87 - 0.55 * (bot.crouchT || 0); // 2.3: cápsula do corpo maior
       const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.18, bot.pos.z);
@@ -1233,6 +1383,7 @@ function playerShoot() {
 
 function removeBarrier(barrier) {
   dynamicGroup.remove(barrier.mesh);
+  disposeObject(barrier.mesh);
   barriers = barriers.filter((b) => b !== barrier);
   refreshColliders();
 }
@@ -1333,7 +1484,7 @@ function tryPickup(c, item) {
   return true;
 }
 
-let lootVisAcc = 1, lootVisible = [];
+let lootVisAcc = 1, lootVisible = [], lootBotParity = 0;
 function updateLoot(dt) {
   // 2.1 otimização: visibilidade do loot recalculada a ~7 Hz pela grade
   // espacial (só itens a <175 m); animação só nos visíveis.
@@ -1357,29 +1508,48 @@ function updateLoot(dt) {
       });
     }
   }
-  // Coleta: cada um só olha o loot das células vizinhas.
+  // Coleta: cada um só olha as células vizinhas, sem alocar array por
+  // bot/frame (2.5). Bots alternam metade por frame; jogador todo frame.
   const tryFor = (c) => {
     if (!c.alive || c.dropState !== 'landed') return;
-    for (const item of lootNear(c.pos.x, c.pos.z, 3)) {
-      if (item.taken) continue;
-      if (Math.hypot(c.pos.x - item.pos.x, c.pos.z - item.pos.z) < 1.85 && Math.abs(c.pos.y - ((item.baseY || 0.68) - 0.68)) < 2.2) {
-        if (tryPickup(c, item)) {
-          item.taken = true;
-          item.mesh.visible = false;
+    const cx1 = Math.floor((c.pos.x - 3) / LOOT_CELL), cx2 = Math.floor((c.pos.x + 3) / LOOT_CELL);
+    const cz1 = Math.floor((c.pos.z - 3) / LOOT_CELL), cz2 = Math.floor((c.pos.z + 3) / LOOT_CELL);
+    for (let cx = cx1; cx <= cx2; cx++) {
+      for (let cz = cz1; cz <= cz2; cz++) {
+        const arr = lootGrid.get(cx + ',' + cz);
+        if (!arr) continue;
+        for (const item of arr) {
+          if (item.taken) continue;
+          if (Math.hypot(c.pos.x - item.pos.x, c.pos.z - item.pos.z) < 1.85 && Math.abs(c.pos.y - ((item.baseY || 0.68) - 0.68)) < 2.2) {
+            if (tryPickup(c, item)) {
+              item.taken = true;
+              item.mesh.visible = false;
+            }
+          }
         }
       }
     }
   };
   tryFor(player);
-  for (const bot of bots) tryFor(bot);
+  lootBotParity = 1 - lootBotParity;
+  for (let i = lootBotParity; i < bots.length; i += 2) tryFor(bots[i]);
 }
 
 // ---------- Airdrop (caixa de suprimentos) ----------
 function spawnAirdrop() {
-  const a = rand(0, Math.PI * 2);
-  const rr = rand(0, Math.max(10, zone.r * 0.7));
-  const x = zone.x + Math.cos(a) * rr;
-  const z = zone.z + Math.sin(a) * rr;
+  // 2.5: tenta cair em lugar alcançável (não dentro de casa/prédio/água)
+  let x = zone.x, z = zone.z;
+  for (let tries = 0; tries < 16; tries++) {
+    const a = rand(0, Math.PI * 2);
+    const rr = rand(0, Math.max(10, zone.r * 0.7));
+    x = zone.x + Math.cos(a) * rr;
+    z = zone.z + Math.sin(a) * rr;
+    const rrMap = Math.hypot(x, z);
+    if (rrMap > MAP_RADIUS - 24) { x *= (MAP_RADIUS - 24) / rrMap; z *= (MAP_RADIUS - 24) / rrMap; }
+    const blocked = collidersNear(x, z, 2).some((c) => !c.floor && c.top > 2.4 &&
+      x > c.minX - 1.6 && x < c.maxX + 1.6 && z > c.minZ - 1.6 && z < c.maxZ + 1.6);
+    if (!blocked) break;
+  }
   const group = new THREE.Group();
   const crate = new THREE.Mesh(
     new THREE.BoxGeometry(1.95, 1.6, 1.95),
@@ -1649,13 +1819,9 @@ function botThink(bot) {
       .filter((i) => !i.taken && (i.baseY || 0.68) < 1.5 && Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) < 70);
     if (lootAround.length && Math.random() < 0.75) {
       const item = choice(lootAround);
-      if (item.inside && world.houseDoors.length) {
+      const door = item.inside ? nearestHouseDoor(item.pos.x, item.pos.z) : null;
+      if (door) {
         // Loot dentro de casa: primeiro vai até a porta, depois entra
-        let door = null, doorD = Infinity;
-        for (const d of world.houseDoors) {
-          const dd = Math.hypot(d.ix - item.pos.x, d.iz - item.pos.z);
-          if (dd < doorD) { doorD = dd; door = d; }
-        }
         bot.target = { x: door.x, z: door.z };
         bot.afterDoor = { x: item.pos.x, z: item.pos.z };
       } else {
@@ -1754,7 +1920,7 @@ function updateBot(bot, dt) {
 function applyAimAssist(dt) {
   const head = { x: player.pos.x, y: player.pos.y + 1.72, z: player.pos.z };
   let best = null;
-  for (const bot of [...bots, ...bosses]) {
+  for (const bot of targetList) {
     if (!bot.alive || bot.dropState !== 'landed') continue;
     const chest = { x: bot.pos.x, y: bot.pos.y + (bot.isBoss ? 2.2 : 1.15), z: bot.pos.z };
     const dx = chest.x - head.x, dy = chest.y - head.y, dz = chest.z - head.z;
@@ -1898,7 +2064,7 @@ function enemyUnderCrosshair() {
     const tGround = -origin.y / dir.y;
     if (tGround > 0 && tGround < wallT) wallT = tGround;
   }
-  for (const bot of [...bots, ...bosses]) {
+  for (const bot of targetList) {
     if (!bot.alive || bot.dropState !== 'landed') continue;
     const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.9 - 0.55 * (bot.crouchT || 0);
     const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.12, bot.pos.z);
@@ -2000,7 +2166,7 @@ const clock = new THREE.Clock();
 let fpsTime = 0, fpsFrames = 0;
 let qualityLevel = 0; // 0 = cheio … 3 = leve (FPS baixo)
 let goodFpsStreak = 0;
-let hudAcc = 1, minimapAcc = 1;
+let hudAcc = 1, minimapAcc = 1, vehicleVisAcc = 1;
 const fpsEl = document.getElementById('fps');
 const showFps = new URLSearchParams(window.location.search).has('fps');
 if (showFps && fpsEl) fpsEl.classList.remove('hidden');
@@ -2112,8 +2278,8 @@ function animate() {
         }
       }
       // Placas expiram
-      for (const b of barriers.slice()) {
-        if (matchTime > b.expires) removeBarrier(b);
+      for (let i = barriers.length - 1; i >= 0; i--) {
+        if (matchTime > barriers[i].expires) removeBarrier(barriers[i]);
       }
       shotsOnMap = shotsOnMap.filter((s) => matchTime - s.t < 2.5);
       if (endTimer > 0) {
@@ -2133,7 +2299,13 @@ function animate() {
         camera.lookAt(player.pos.x, player.pos.y + 1, player.pos.z);
       }
       // HUD em DOM a ~20 Hz e minimapa a ~12 Hz: bem menos custo por frame.
-      hudAcc += dt; minimapAcc += dt;
+      hudAcc += dt; minimapAcc += dt; vehicleVisAcc += dt;
+      if (vehicleVisAcc >= 0.25) {
+        vehicleVisAcc = 0;
+        for (const car of vehicles) {
+          car.group.visible = car === drivingCar || Math.hypot(car.x - player.pos.x, car.z - player.pos.z) < 280;
+        }
+      }
       if (hudAcc >= 0.05) {
       const zt = zoneHudText();
       const w = currentWeapon(player);
@@ -2205,7 +2377,7 @@ function onResize() {
 window.addEventListener('resize', onResize);
 onResize();
 
-document.getElementById('btn-play').addEventListener('click', startMatch);
+document.getElementById('btn-play').addEventListener('click', startMatchWithTransition);
 // Botões laterais do lobby: abrem/fecham o painel de informações.
 const lobbyPanel = document.getElementById('lobby-panel');
 for (const btn of document.querySelectorAll('[data-panel]')) {
@@ -2223,7 +2395,7 @@ document.getElementById('panel-close')?.addEventListener('click', () => {
   lobbyPanel.classList.remove('open');
   for (const b of document.querySelectorAll('[data-panel]')) b.classList.remove('active');
 });
-document.getElementById('btn-again').addEventListener('click', startMatch);
+document.getElementById('btn-again').addEventListener('click', startMatchWithTransition);
 document.getElementById('btn-lobby')?.addEventListener('click', returnToLobby);
 
 // ---------- Loja de skins (1.4) ----------

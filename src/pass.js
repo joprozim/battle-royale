@@ -70,7 +70,7 @@ export function loadPass(storage = globalThis.localStorage) {
     return {
       owned: !!d.owned,
       xp: Math.max(0, Math.floor(Number(d.xp) || 0)),
-      claimed: Array.isArray(d.claimed) ? d.claimed.filter((n) => n >= 1 && n <= PASS_LEVELS) : [],
+      claimed: Array.isArray(d.claimed) ? [...new Set(d.claimed.filter((n) => Number.isInteger(n) && n >= 1 && n <= PASS_LEVELS))] : [],
       titulo: typeof d.titulo === 'string' ? d.titulo : '',
       emote: typeof d.emote === 'string' ? d.emote : base.emote,
       paraquedas: Number(d.paraquedas) || base.paraquedas,
@@ -120,6 +120,7 @@ export function buyPass(pass, shop) {
 
 // Resgata a recompensa de um nível já alcançado. Aplica moedas/skin na loja.
 export function claimReward(pass, shop, level) {
+  if (!Number.isInteger(level) || level < 1 || level > PASS_LEVELS) return { ok: false, msg: 'Nível inválido.' };
   if (!pass.owned) return { ok: false, msg: 'Compre o passe para resgatar recompensas.' };
   if (level > passLevel(pass)) return { ok: false, msg: `Alcance o nível ${level} jogando para resgatar.` };
   if (pass.claimed.includes(level)) return { ok: false, msg: 'Recompensa já resgatada.' };

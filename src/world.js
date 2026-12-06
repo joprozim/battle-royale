@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=2.4.1';
-import { MAP_SIZE } from './config.js?v=2.4.1';
+import { seededRng } from './utils.js?v=2.5';
+import { MAP_SIZE } from './config.js?v=2.5';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 
@@ -100,7 +100,7 @@ export function buildWorld(scene) {
 
   // Céu, névoa e luzes
   scene.background = new THREE.Color(0x8fd3f4);
-  scene.fog = new THREE.Fog(0x8fd3f4, 330, 1280);
+  scene.fog = new THREE.Fog(0x8fd3f4, 390, 1580); // 2.5: mapa maior
   scene.add(new THREE.HemisphereLight(0xd8f2ff, 0x5d8a4a, 0.95));
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.65);
   sun.position.set(120, 180, 80);
@@ -114,26 +114,58 @@ export function buildWorld(scene) {
   scene.add(sun.target);
 
   // Água, areia e grama
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(4600, 4600), mat(0x1b7fb8));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(5800, 5800), mat(0x1677ad));
   water.rotation.x = -Math.PI / 2;
   water.position.y = -1.4;
   scene.add(water);
 
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(688, 704, 2.4, 64), mat(0xffffff, { map: TEX.sand }));
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(836, 856, 2.4, 72), mat(0xffffff, { map: TEX.sand }));
   sand.position.y = -1.2;
   sand.receiveShadow = true;
   scene.add(sand);
 
-  const grass = new THREE.Mesh(new THREE.CircleGeometry(668, 64), mat(0xffffff, { map: TEX.grass }));
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(812, 72), mat(0xffffff, { map: TEX.grass }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = 0.02;
   grass.receiveShadow = true;
   scene.add(grass);
 
+  // 2.5: água rasa turquesa + espuma na beira da praia (2 draw calls).
+  const shallow = new THREE.Mesh(new THREE.RingGeometry(826, 902, 72),
+    new THREE.MeshBasicMaterial({ color: 0x35c4d8, transparent: true, opacity: 0.42, depthWrite: false }));
+  shallow.rotation.x = -Math.PI / 2;
+  shallow.position.y = -0.72;
+  scene.add(shallow);
+  const foam = new THREE.Mesh(new THREE.RingGeometry(832, 846, 72),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
+  foam.rotation.x = -Math.PI / 2;
+  foam.position.y = -0.18;
+  scene.add(foam);
+
+  // 2.5: montanhas/colinas ao fundo, fora da ilha (instanciadas, sem
+  // colisão) para o horizonte não ficar vazio no mapa maior.
+  const hills = [], hillColors = [], snowCaps = [];
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2 + rng() * 0.12;
+    const r = 1280 + rng() * 380;
+    const h = 68 + rng() * 82; // abaixo da rota do avião (150 m)
+    const w = 150 + rng() * 190;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    hills.push({ x, y: h / 2 - 8, z, ry: rng() * Math.PI, sx: w, sy: h, sz: w * (0.72 + rng() * 0.4) });
+    hillColors.push([0x4d7c5f, 0x5d8a68, 0x6b7f74, 0x55705f][Math.floor(rng() * 4)]);
+    if (h > 128) snowCaps.push({ x, y: h - 18, z, ry: rng() * Math.PI, sx: w * 0.24, sy: 34, sz: w * 0.2 });
+  }
+  const hillMesh = instanced(new THREE.ConeGeometry(1, 1, 7), mat(0xffffff, { map: TEX.stone }), hills, hillColors);
+  hillMesh.castShadow = false; hillMesh.receiveShadow = false;
+  scene.add(hillMesh);
+  const snowMesh = instanced(new THREE.ConeGeometry(1, 1, 7), mat(0xf7fbff), snowCaps);
+  snowMesh.castShadow = false; snowMesh.receiveShadow = false;
+  scene.add(snowMesh);
+
   // Manchas de grama de outro tom (instanciadas, sem colisão)
   const patches = [];
-  for (let i = 0; i < 560; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 642;
+  for (let i = 0; i < 680; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 782;
     patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 5 + rng() * 13 });
   }
   const patchMesh = instanced(new THREE.CircleGeometry(1, 10), mat(0x5aa544), patches);
@@ -142,16 +174,37 @@ export function buildWorld(scene) {
 
   // Estradas de terra cruzando a ilha
   const roadMat = mat(0xffffff, { map: TEX.road });
-  for (const [w, d, x, z] of [[1260, 11, 0, 0], [11, 1260, 0, 0], [960, 9, -104, 302], [9, 960, 322, -86], [850, 9, 86, -366], [9, 850, -366, 65], [730, 8, -325, -325], [8, 730, 390, 312], [700, 8, -430, 430], [8, 700, 470, -300]]) {
+  for (const [w, d, x, z] of [[1480, 12, 0, 0], [12, 1480, 0, 0], [1165, 10, -126, 367], [10, 1165, 391, -104], [1030, 10, 104, -444], [10, 1030, -444, 79], [885, 9, -394, -394], [9, 885, 473, 379], [850, 9, -522, 522], [9, 850, 570, -364], [760, 8, -610, 120], [8, 760, 610, -120]]) {
     const road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), roadMat);
     road.position.set(x, 0.035, z);
     road.receiveShadow = true;
     scene.add(road);
   }
 
+  // 2.5: calçadas claras nas avenidas principais + faixas de pedestres
+  // perto do centro/praça/mercado (instanciadas, sem colisão).
+  const sidewalks = [];
+  for (const side of [-1, 1]) {
+    sidewalks.push({ x: 0, y: 0.075, z: side * 7.4, sx: 1480, sy: 0.05, sz: 2.6 });
+    sidewalks.push({ x: side * 7.4, y: 0.075, z: 0, sx: 2.6, sy: 0.05, sz: 1480 });
+  }
+  const sidewalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.concrete }), sidewalks);
+  sidewalkMesh.castShadow = false;
+  scene.add(sidewalkMesh);
+  const crosswalks = [];
+  for (const cx of [-18, 18, 36]) {
+    for (let i = -4; i <= 4; i++) crosswalks.push({ x: cx, y: 0.095, z: i * 1.25, sx: 3.2, sy: 0.035, sz: 0.62 });
+  }
+  for (const cz of [-18, 18, 58]) {
+    for (let i = -4; i <= 4; i++) crosswalks.push({ x: i * 1.25, y: 0.095, z: cz, sx: 0.62, sy: 0.035, sz: 3.2 });
+  }
+  const crosswalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xf8f4e8), crosswalks);
+  crosswalkMesh.castShadow = false;
+  scene.add(crosswalkMesh);
+
   // Faixas centrais das estradas principais (instanciadas, sem colisão)
   const dashes = [];
-  for (let t = -600; t <= 600; t += 9) {
+  for (let t = -735; t <= 735; t += 9) {
     if (Math.abs(t) > 7) {
       dashes.push({ x: t, y: 0.085, z: 0, sx: 3.4, sy: 0.03, sz: 0.45 });
       dashes.push({ x: 0, y: 0.085, z: t, sx: 0.45, sy: 0.03, sz: 3.4 });
@@ -163,8 +216,8 @@ export function buildWorld(scene) {
 
   // Nuvens baixas instanciadas (deriva leve no loop principal)
   const cloudTransforms = [];
-  for (let i = 0; i < 72; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 730;
+  for (let i = 0; i < 84; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 890;
     const s = 11 + rng() * 20;
     cloudTransforms.push({ x: Math.cos(a) * r, y: 82 + rng() * 55, z: Math.sin(a) * r, sx: s, sy: s * 0.24, sz: s * 0.55, ry: rng() * Math.PI });
   }
@@ -185,15 +238,22 @@ export function buildWorld(scene) {
     { x: -350, z: -315, n: 9 }, { x: 350, z: 325, n: 9 }, { x: 310, z: -350, n: 8 },
     { x: -390, z: 180, n: 8 }, { x: 395, z: 150, n: 8 }, { x: -180, z: -390, n: 8 },
     { x: 190, z: 400, n: 8 }, { x: -400, z: -60, n: 8 }, { x: 410, z: -120, n: 7 },
-  ].map((v) => ({ x: Math.round(v.x * 1.3), z: Math.round(v.z * 1.3), n: v.n })).concat([
-    { x: -520, z: -430, n: 7 }, { x: 530, z: -420, n: 7 }, { x: -500, z: 460, n: 7 },
-    { x: 510, z: 450, n: 7 }, { x: -90, z: -560, n: 7 }, { x: 150, z: 565, n: 7 },
+  ].map((v) => ({ x: Math.round(v.x * 1.52), z: Math.round(v.z * 1.52), n: v.n + 1 })).concat([
+    { x: -610, z: -500, n: 8 }, { x: 620, z: -490, n: 8 }, { x: -590, z: 540, n: 8 },
+    { x: 600, z: 530, n: 8 }, { x: -110, z: -660, n: 8 }, { x: 180, z: 665, n: 8 },
+    // 2.5: 6 bairros novos nos vazios do mapa 1700 (30 no total)
+    { x: -660, z: 90, n: 7 }, { x: 665, z: -80, n: 7 }, { x: -250, z: 620, n: 7 },
+    { x: 300, z: -625, n: 7 }, { x: -470, z: -610, n: 7 }, { x: 485, z: 600, n: 7 },
   ]);
   // 2.0: casas ENTERÁVEIS — paredes com vão de porta (lado +X), janelas
   // nas laterais, piso, móveis e loot dentro. Colisor por parede.
   const houseWalls = [], wallColors = [], houseRoofs = [], roofColors = [];
   const houseFoundations = [], houseFloors = [], houseGlass = [], openDoors = [];
   const furniture = [], furnitureColors = [];
+  // 2.5: acabamento profissional instanciado (molduras, beiral, varanda,
+  // degrau, chaminé, tapete e guirlanda de Natal sobre a porta).
+  const houseTrim = [], houseEaves = [], housePorches = [], houseChimneys = [];
+  const houseRugs = [], rugColors = [], wreaths = [], wreathBerries = [];
   const houseDoors = []; // {x,z} da porta de cada casa (bots usam p/ entrar)
   const palettes = [
     [0xf6e3c5, 0xf9c784, 0xffe8a3], [0xcfe3f2, 0xa8cbe8, 0xdfe7e2],
@@ -211,6 +271,13 @@ export function buildWorld(scene) {
   ];
   const placed = [];
   const tooClose = (x, z, d) => placed.some((p) => Math.hypot(p.x - x, p.z - z) < d);
+  // 2.5: retângulos das casas/prédios + corredor da porta. Árvores, caixas,
+  // barris, pedras e cercas não nascem dentro da casa nem tampando a porta
+  // (a validação achou caixas/cerca bloqueando 11 portas).
+  const houseRects = [];
+  const blocksHouseOrDoor = (x, z, pad = 0) => houseRects.some((r) =>
+    (x > r.minX - pad && x < r.maxX + pad && z > r.minZ - pad && z < r.maxZ + pad) ||
+    (x > r.cx && x < r.doorX + 2.6 && Math.abs(z - r.cz) < 1.75 + pad));
   const WT = 0.38; // espessura da parede
   const wall = (x, y, z, sx, sy, sz, color, bottom = 0) => {
     houseWalls.push({ x, y, z, sx, sy, sz });
@@ -225,14 +292,15 @@ export function buildWorld(scene) {
     for (let i = 0; i < v.n; i++) {
       let x = 0, z = 0, ok = false;
       for (let tries = 0; tries < 30 && !ok; tries++) {
-        x = v.x + (rng() - 0.5) * 122;
-        z = v.z + (rng() - 0.5) * 122;
-        ok = Math.hypot(x, z) < 612 && !tooClose(x, z, 22) && Math.abs(x) > 14 && Math.abs(z) > 14
+        x = v.x + (rng() - 0.5) * 134;
+        z = v.z + (rng() - 0.5) * 134;
+        ok = Math.hypot(x, z) < 748 && !tooClose(x, z, 23) && Math.abs(x) > 14 && Math.abs(z) > 14
           && Math.hypot(x - 36, z - 36) > 30 && Math.hypot(x + 42, z - 58) > 30;
       }
       if (!ok) continue;
       placed.push({ x, z });
       const w = 10.5 + rng() * 5.5, d = 10.5 + rng() * 5.5, h = 4.9 + rng() * 2.2; // 2.3: casas +12%
+      houseRects.push({ cx: x, cz: z, minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, doorX: x + w / 2 + 1.6 });
       const palette = palettes[villageIdx % palettes.length];
       const color = palette[Math.floor(rng() * palette.length)];
       const roofsOfVillage = roofPalettes[villageIdx % roofPalettes.length];
@@ -240,6 +308,29 @@ export function buildWorld(scene) {
       houseRoofs.push({ x, y: h + 1.7, z, ry: Math.PI / 4, sx: w * 0.82, sy: 3.4, sz: d * 0.82 });
       houseFoundations.push({ x, y: 0.16, z, sx: w + 0.7, sy: 0.32, sz: d + 0.7 });
       houseFloors.push({ x, y: 0.34, z, sx: w - 0.4, sy: 0.1, sz: d - 0.4 });
+      // Beiral/fascia sob o telhado + cantoneiras claras da fachada
+      houseEaves.push({ x, y: h + 0.08, z, sx: w + 1.35, sy: 0.28, sz: d + 1.35 });
+      for (const cx of [-1, 1]) for (const cz of [-1, 1]) {
+        houseTrim.push({ x: x + cx * (w / 2 - 0.05), y: h / 2, z: z + cz * (d / 2 - 0.05), sx: 0.34, sy: h, sz: 0.34 });
+      }
+      // Moldura da porta, varanda com cobertura/postes fora do vão e degrau
+      houseTrim.push({ x: x + w / 2 + 0.08, y: 1.48, z: z - 1.08, sx: 0.22, sy: 2.96, sz: 0.28 });
+      houseTrim.push({ x: x + w / 2 + 0.08, y: 1.48, z: z + 1.08, sx: 0.22, sy: 2.96, sz: 0.28 });
+      houseTrim.push({ x: x + w / 2 + 0.08, y: 3.02, z, sx: 0.22, sy: 0.3, sz: 2.44 });
+      housePorches.push({ x: x + w / 2 + 1.05, y: 0.18, z, sx: 2.1, sy: 0.36, sz: 3.7 });
+      housePorches.push({ x: x + w / 2 + 1.0, y: 3.28, z, sx: 2.25, sy: 0.2, sz: 4.0 });
+      for (const pz of [-1.72, 1.72]) {
+        housePorches.push({ x: x + w / 2 + 1.92, y: 1.72, z: z + pz, sx: 0.24, sy: 3.1, sz: 0.24 });
+        colliders.push({ minX: x + w / 2 + 1.8, maxX: x + w / 2 + 2.04, minZ: z + pz - 0.12, maxZ: z + pz + 0.12, top: 3.2 });
+      }
+      colliders.push({ minX: x + w / 2, maxX: x + w / 2 + 2.1, minZ: z - 1.85, maxZ: z + 1.85, top: 0.36, floor: true });
+      if (rng() < 0.62) houseChimneys.push({ x: x - w / 4, y: h + 2.15, z: z - d / 5, sx: 0.85, sy: 2.3, sz: 0.85 });
+      // Guirlanda natalina sobre a porta (torus + frutinhas instanciadas)
+      wreaths.push({ x: x + w / 2 + 0.28, y: 3.55, z, ry: Math.PI / 2, s: 0.58 });
+      for (let bi = 0; bi < 6; bi++) {
+        const ba = (bi / 6) * Math.PI * 2;
+        wreathBerries.push({ x: x + w / 2 + 0.36, y: 3.55 + Math.sin(ba) * 0.58, z: z + Math.cos(ba) * 0.58, s: 0.11 });
+      }
       // Parede dos fundos (-X) inteira
       wall(x - w / 2 + WT / 2, h / 2, z, WT, h, d, color);
       // Parede da frente (+X) com vão de porta de 1,7 m no meio + lintel
@@ -260,7 +351,14 @@ export function buildWorld(scene) {
         pillar(x, 1.6);
         pillar(x + w / 2 - 0.7, 1.4);
         for (const off of [-0.25, 0.25]) {
-          houseGlass.push({ x: x + off * w, y: 1.85, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
+          const wx = x + off * w;
+          houseGlass.push({ x: wx, y: 1.85, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
+          const fz = wz + side * 0.24;
+          houseTrim.push({ x: wx, y: 2.58, z: fz, sx: w * 0.38, sy: 0.2, sz: 0.18 });
+          houseTrim.push({ x: wx, y: 1.08, z: fz, sx: w * 0.42, sy: 0.18, sz: 0.3 }); // peitoril
+          houseTrim.push({ x: wx - w * 0.19, y: 1.85, z: fz, sx: 0.2, sy: 1.55, sz: 0.18 });
+          houseTrim.push({ x: wx + w * 0.19, y: 1.85, z: fz, sx: 0.2, sy: 1.55, sz: 0.18 });
+          houseTrim.push({ x: wx, y: 1.85, z: fz, sx: 0.12, sy: 1.35, sz: 0.14 }); // cruzeta
         }
       }
       // Móveis simples dentro: mesa, caixas e cama (com colisor baixo)
@@ -273,6 +371,13 @@ export function buildWorld(scene) {
       furn(x - w / 2 + 1.5, z + d / 2 - 1.6, 1.3, 1.3, 1.3, 0xb07a45); // caixa
       if (rng() < 0.7) furn(x + w / 4, z + d / 2 - 1.4, 2.6, 0.65, 1.5, 0x5d7fa8); // cama
       if (rng() < 0.5) furn(x - w / 2 + 1.4, z - d / 2 + 1.4, 1.1, 2.0, 1.1, 0x6b4a2b); // armário
+      // 2.5: interior mais completo (sofá, bancada, estante e tapete),
+      // sempre longe do vão da porta (+X, centro) para não travar entrada.
+      furn(x - w / 4, z + d / 4, 3.0, 0.85, 1.25, [0x7a4a6b, 0x3f6d8e, 0x8a5a3b][Math.floor(rng() * 3)]); // sofá
+      furn(x - w / 2 + 1.15, z, 1.15, 1.05, 3.2, 0xd8cfc0); // bancada/cozinha
+      if (rng() < 0.75) furn(x + w / 4, z - d / 2 + 1.0, 2.6, 1.8, 0.65, 0x6b4a2b); // estante
+      houseRugs.push({ x, y: 0.42, z, sx: w * 0.46, sy: 0.045, sz: d * 0.42 });
+      rugColors.push([0xb84a39, 0x3f6d8e, 0x7a4a6b, 0x2e7d6b][Math.floor(rng() * 4)]);
       // Loot: dois dentro da casa, um na porta
       lootPoints.push({ x: x + (rng() - 0.5) * (w - 4), z: z + (rng() - 0.5) * (d - 4), inside: true });
       lootPoints.push({ x: x - w / 4 + 1.8, z: z - d / 4, inside: true });
@@ -289,26 +394,66 @@ export function buildWorld(scene) {
     new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45 }), houseGlass);
   glassMesh.castShadow = false;
   scene.add(glassMesh);
+  for (const [geoMat, arr] of [
+    [mat(0xf7f1e3), houseTrim],
+    [mat(0xffffff, { map: TEX.wood }), houseEaves],
+    [mat(0xffffff, { map: TEX.concrete }), housePorches],
+  ]) {
+    const m = instanced(new THREE.BoxGeometry(1, 1, 1), geoMat, arr);
+    m.castShadow = false; // acabamento não precisa projetar sombra (FPS)
+    scene.add(m);
+  }
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wall }), houseChimneys));
+  const rugMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), houseRugs, rugColors);
+  rugMesh.castShadow = false;
+  scene.add(rugMesh);
+  const wreathMesh = instanced(new THREE.TorusGeometry(1, 0.22, 7, 16), mat(0x1e6b34, { map: TEX.leaf }), wreaths);
+  wreathMesh.castShadow = false;
+  scene.add(wreathMesh);
+  const berryMesh = instanced(new THREE.SphereGeometry(1, 7, 5),
+    new THREE.MeshBasicMaterial({ color: 0xe53935 }), wreathBerries);
+  berryMesh.castShadow = false;
+  scene.add(berryMesh);
 
   // ---- 2.1: PRÉDIOS de 2 andares enteráveis (escada interna) ----
   const buildingSpots = [
-    [-120, -150], [150, -190], [-210, 90], [240, 120], [-60, 300], [90, -330],
-    [-380, -260], [400, -300], [-420, 300], [430, 330], [0, 470], [-300, -470],
-    [330, 470], [520, 60], [-540, -80], [60, -520],
+    [-142, -178], [178, -225], [-249, 107], [284, 142], [-71, 355], [107, -391],
+    [-450, -308], [474, -355], [-497, 355], [509, 391], [0, 556], [-355, -556],
+    [391, 556], [616, 71], [-639, -95], [71, -616],
+    // 2.5: prédios extras nos bairros novos/bordas do mapa maior
+    [-620, 430], [640, -430], [-180, -650], [430, 620], [650, 250], [-650, -250],
   ];
   const bWalls = [], bColors = [], bSlabs = [], bGlass = [], bStairs = [];
+  const bTrim = [], bFurniture = [], bFurnitureColors = []; // 2.5 acabamento/interior
   let buildingCount = 0;
   const buildingPalette = [0xd8dde2, 0xc9d6e2, 0xe2d4c2, 0xd2e0d4, 0xe6cfc9, 0xcfd8dc];
   for (const [bx, bz] of buildingSpots) {
-    if (tooClose(bx, bz, 26) || Math.hypot(bx, bz) > 620) continue;
+    if (tooClose(bx, bz, 28) || Math.hypot(bx, bz) > 752) continue;
     placed.push({ x: bx, z: bz });
     buildingCount++;
     const w = 16.5 + rng() * 4.5, d = 15.5 + rng() * 4.5, fh = 3.9; // 2.3: prédios maiores, pé-direito 3,9 m
+    houseRects.push({ cx: bx, cz: bz, minX: bx - w / 2, maxX: bx + w / 2, minZ: bz - d / 2, maxZ: bz + d / 2, doorX: bx + w / 2 + 1.8 });
     const color = buildingPalette[Math.floor(rng() * buildingPalette.length)];
     const bwall = (x, y, z, sx, sy, sz, bottom = 0) => {
       bWalls.push({ x, y, z, sx, sy, sz }); bColors.push(color);
       colliders.push({ minX: x - sx / 2, maxX: x + sx / 2, minZ: z - sz / 2, maxZ: z + sz / 2, top: y + sy / 2, bottom });
     };
+    // 2.5: faixa entre andares, platibanda, marquise/degrau da entrada e
+    // caixas de ar-condicionado no telhado (tudo instanciado).
+    for (const side of [-1, 1]) {
+      bTrim.push({ x: bx, y: fh, z: bz + side * (d / 2 + 0.12), sx: w + 0.55, sy: 0.34, sz: 0.3 });
+      bTrim.push({ x: bx + side * (w / 2 + 0.12), y: fh, z: bz, sx: 0.3, sy: 0.34, sz: d + 0.55 });
+    }
+    bTrim.push({ x: bx, y: fh * 2 + 0.48, z: bz, sx: w + 1.0, sy: 0.42, sz: d + 1.0 });
+    bTrim.push({ x: bx + w / 2 + 1.15, y: 3.28, z: bz, sx: 2.5, sy: 0.22, sz: 4.4 });
+    bTrim.push({ x: bx + w / 2 + 1.1, y: 0.18, z: bz, sx: 2.3, sy: 0.36, sz: 4.0 });
+    for (const pz of [-1.9, 1.9]) {
+      bTrim.push({ x: bx + w / 2 + 2.15, y: 1.7, z: bz + pz, sx: 0.26, sy: 3.15, sz: 0.26 });
+      colliders.push({ minX: bx + w / 2 + 2.02, maxX: bx + w / 2 + 2.28, minZ: bz + pz - 0.13, maxZ: bz + pz + 0.13, top: 3.25 });
+    }
+    colliders.push({ minX: bx + w / 2, maxX: bx + w / 2 + 2.25, minZ: bz - 2.0, maxZ: bz + 2.0, top: 0.36, floor: true });
+    bTrim.push({ x: bx - w / 4, y: fh * 2 + 0.85, z: bz + d / 5, sx: 1.8, sy: 1.05, sz: 1.3 });
+    bTrim.push({ x: bx + w / 5, y: fh * 2 + 0.72, z: bz - d / 5, sx: 1.35, sy: 0.8, sz: 1.1 });
     for (let floor = 0; floor < 2; floor++) {
       const y0 = floor * fh;
       bwall(bx - w / 2 + WT / 2, y0 + fh / 2, bz, WT, fh, d, y0);
@@ -334,6 +479,12 @@ export function buildWorld(scene) {
         bwall(bx + w / 2 - 0.9, y0 + 1.8, wz, 1.8, 1.4, WT, y0 + 1.1);
         bGlass.push({ x: bx - w / 4, y: y0 + 1.8, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
         bGlass.push({ x: bx + w / 4, y: y0 + 1.8, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
+        for (const wx of [bx - w / 4, bx + w / 4]) {
+          const fz = wz + side * 0.24;
+          bTrim.push({ x: wx, y: y0 + 2.54, z: fz, sx: w * 0.38, sy: 0.2, sz: 0.18 });
+          bTrim.push({ x: wx, y: y0 + 1.04, z: fz, sx: w * 0.42, sy: 0.18, sz: 0.3 });
+          bTrim.push({ x: wx, y: y0 + 1.8, z: fz, sx: 0.13, sy: 1.4, sz: 0.14 });
+        }
       }
     }
     const slabZ = bz + 1.6, slabD = d - 3.2;
@@ -349,6 +500,17 @@ export function buildWorld(scene) {
       colliders.push({ minX: sx - 0.75, maxX: sx + 0.75, minZ: stairZ - 1.3, maxZ: stairZ + 1.3, top, floor: true });
     }
     bSlabs.push({ x: bx, y: 0.1, z: bz, sx: w, sy: 0.2, sz: d });
+    // 2.5: móveis nos dois andares, longe da escada (z negativo) e da porta.
+    const bfurn = (fx, fy, fz, sx, sy, sz, c) => {
+      bFurniture.push({ x: fx, y: fy + sy / 2, z: fz, sx, sy, sz });
+      bFurnitureColors.push(c);
+      colliders.push({ minX: fx - sx / 2, maxX: fx + sx / 2, minZ: fz - sz / 2, maxZ: fz + sz / 2, top: fy + sy, bottom: fy });
+    };
+    bfurn(bx - w / 4, 0.2, bz + d / 4, 3.4, 0.9, 1.4, 0x3f6d8e);       // sofá térreo
+    bfurn(bx - w / 2 + 1.2, 0.2, bz + d / 5, 1.2, 1.05, 3.6, 0xd8cfc0); // bancada
+    bfurn(bx + w / 5, 0.2, bz + d / 2 - 1.1, 3.0, 1.9, 0.7, 0x6b4a2b);  // estante
+    bfurn(bx - w / 4, fh, bz + d / 4, 3.2, 0.75, 1.8, 0x7a4a6b);        // cama 2º andar
+    bfurn(bx + w / 5, fh, bz + d / 2 - 1.1, 2.8, 1.0, 0.9, 0x8a6a42);   // mesa 2º andar
     lootPoints.push({ x: bx - w / 4, z: bz + d / 4, inside: true });
     lootPoints.push({ x: bx + w / 4, z: bz - d / 5, inside: true });
     lootPoints.push({ x: bx - w / 4, z: bz + d / 4, y: fh, inside: true });
@@ -362,6 +524,12 @@ export function buildWorld(scene) {
     new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45 }), bGlass);
   bGlassMesh.castShadow = false;
   scene.add(bGlassMesh);
+  const bTrimMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xf2ede2), bTrim);
+  bTrimMesh.castShadow = false;
+  scene.add(bTrimMesh);
+  const bFurnMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), bFurniture, bFurnitureColors);
+  bFurnMesh.castShadow = false;
+  scene.add(bFurnMesh);
 
   // ---- Farol (marco central da ilha) ----
   const lighthouse = new THREE.Group();
@@ -387,10 +555,10 @@ export function buildWorld(scene) {
 
   // ---- Árvores instanciadas ----
   const trunks = [], canopies = [], canopyColors = [];
-  for (let i = 0; i < 780; i++) {
-    const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 602;
+  for (let i = 0; i < 920; i++) {
+    const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 735;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (tooClose(x, z, 11) || Math.abs(x) < 9 || Math.abs(z) < 9) continue;
+    if (tooClose(x, z, 11) || Math.abs(x) < 9 || Math.abs(z) < 9 || blocksHouseOrDoor(x, z, 1)) continue;
     const s = 1.1 + rng() * 0.92; // 2.3: árvores maiores
     trunks.push({ x, y: 1.1 * s, z, sx: 0.42 * s, sy: 2.2 * s, sz: 0.42 * s });
     canopies.push({ x, y: (2.2 + 1.7) * s, z, sx: 1.9 * s, sy: 3.6 * s, sz: 1.9 * s });
@@ -402,11 +570,11 @@ export function buildWorld(scene) {
 
   // ---- Caixas e barris (cobertura baixa) ----
   const crates = [], barrels = [];
-  for (let i = 0; i < 430; i++) {
+  for (let i = 0; i < 510; i++) {
     const near = placed.length && rng() < 0.65 ? placed[Math.floor(rng() * placed.length)] : null;
     const x = near ? near.x + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     const z = near ? near.z + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
-    if (Math.hypot(x, z) > 638) continue;
+    if (Math.hypot(x, z) > 775 || blocksHouseOrDoor(x, z, 1.4)) continue;
     const s = 1.55 + rng() * 0.98; // 2.3: caixas maiores
     const stack = rng() < 0.3 ? 2 : 1;
     for (let k = 0; k < stack; k++) {
@@ -415,9 +583,9 @@ export function buildWorld(scene) {
     colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, top: s * stack });
     if (rng() < 0.5) lootPoints.push({ x: x + s, z: z + s * 0.6 });
   }
-  for (let i = 0; i < 175; i++) {
+  for (let i = 0; i < 210; i++) {
     const x = (rng() - 0.5) * 2 * (half - 26), z = (rng() - 0.5) * 2 * (half - 26);
-    if (Math.hypot(x, z) > 636) continue;
+    if (Math.hypot(x, z) > 772 || blocksHouseOrDoor(x, z, 1)) continue;
     barrels.push({ x, y: 0.9, z, sx: 0.85, sy: 1.8, sz: 0.85 });
     colliders.push({ minX: x - 0.63, maxX: x + 0.63, minZ: z - 0.63, maxZ: z + 0.63, top: 1.8 });
   }
@@ -426,10 +594,10 @@ export function buildWorld(scene) {
 
   // ---- Pedras ----
   const rocks = [];
-  for (let i = 0; i < 225; i++) {
-    const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 592;
+  for (let i = 0; i < 265; i++) {
+    const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 725;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (tooClose(x, z, 11)) continue;
+    if (tooClose(x, z, 11) || blocksHouseOrDoor(x, z, 1.4)) continue;
     const s = 1.44 + rng() * 2.65; // 2.3: pedras maiores
     rocks.push({ x, y: s * 0.42, z, ry: rng() * Math.PI, sx: s, sy: s * 0.85, sz: s });
     colliders.push({ minX: x - s * 0.62, maxX: x + s * 0.62, minZ: z - s * 0.62, maxZ: z + s * 0.62, top: s * 0.85 });
@@ -437,15 +605,15 @@ export function buildWorld(scene) {
   scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(0xffffff, { map: TEX.stone }), rocks));
 
   // Pontos de loot espalhados pelo campo
-  for (let i = 0; i < 230; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 622;
+  for (let i = 0; i < 310; i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 758;
     lootPoints.push({ x: Math.cos(a) * r, z: Math.sin(a) * r });
   }
 
 
   // ---- Torre de observação (marco novo da 1.0) ----
   const tower = new THREE.Group();
-  const twX = -354, twZ = 440;
+  const twX = -418, twZ = 519; // 2.5: afastada no mapa maior
   for (const [ox, oz] of [[-3.0, -3.0], [3.0, -3.0], [-3.0, 3.0], [3.0, 3.0]]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.8, 17.2, 0.8), mat(0x7a5230));
     leg.position.set(ox, 8.6, oz);
@@ -526,30 +694,30 @@ export function buildWorld(scene) {
 
   // Píer na praia sul (195, 448 -> 486): deck baixo andável com loot.
   const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(8, 0.4, 46), mat(0xffffff, { map: TEX.wood }));
-  pierDeck.position.set(255, 0.2, 612);
+  pierDeck.position.set(285, 0.2, 700);
   pierDeck.receiveShadow = true;
   pierDeck.castShadow = true;
   scene.add(pierDeck);
-  colliders.push({ minX: 255 - 4, maxX: 255 + 4, minZ: 612 - 23, maxZ: 612 + 23, top: 0.4 });
+  colliders.push({ minX: 285 - 4, maxX: 285 + 4, minZ: 700 - 23, maxZ: 700 + 23, top: 0.4 });
   const pierPosts = [];
-  for (const pz of [596, 608, 620, 632]) {
-    pierPosts.push({ x: 251.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
-    pierPosts.push({ x: 258.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
+  for (const pz of [684, 696, 708, 720]) {
+    pierPosts.push({ x: 281.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
+    pierPosts.push({ x: 288.5, y: 0.4, z: pz, sx: 0.45, sy: 2.4, sz: 0.45 });
   }
   scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 7), mat(0xffffff, { map: TEX.wood }), pierPosts));
-  lootPoints.push({ x: 255, z: 630 }, { x: 255, z: 618 }, { x: 252, z: 624 });
+  lootPoints.push({ x: 285, z: 718 }, { x: 285, z: 706 }, { x: 282, z: 712 });
 
   // Postes de luz ao longo das estradas principais (fora da pista).
   const lampPoles = [], lampHeads = [];
-  for (let t = -546; t <= 546; t += 42) {
+  for (let t = -672; t <= 672; t += 46) {
     if (Math.abs(t) < 14) continue;
     for (const side of [-1, 1]) {
-      lampPoles.push({ x: t, y: 2.6, z: side * 7.5, sx: 0.32, sy: 5.2, sz: 0.32 });
-      lampHeads.push({ x: t, y: 5.35, z: side * 7.5, s: 0.55 });
-      lampPoles.push({ x: side * 7.5, y: 2.6, z: t, sx: 0.32, sy: 5.2, sz: 0.32 });
-      lampHeads.push({ x: side * 7.5, y: 5.35, z: t, s: 0.55 });
-      colliders.push({ minX: t - 0.3, maxX: t + 0.3, minZ: side * 7.5 - 0.3, maxZ: side * 7.5 + 0.3, top: 5.2 });
-      colliders.push({ minX: side * 7.5 - 0.3, maxX: side * 7.5 + 0.3, minZ: t - 0.3, maxZ: t + 0.3, top: 5.2 });
+      lampPoles.push({ x: t, y: 2.6, z: side * 9.4, sx: 0.32, sy: 5.2, sz: 0.32 });
+      lampHeads.push({ x: t, y: 5.35, z: side * 9.4, s: 0.55 });
+      lampPoles.push({ x: side * 9.4, y: 2.6, z: t, sx: 0.32, sy: 5.2, sz: 0.32 });
+      lampHeads.push({ x: side * 9.4, y: 5.35, z: t, s: 0.55 });
+      colliders.push({ minX: t - 0.3, maxX: t + 0.3, minZ: side * 9.4 - 0.3, maxZ: side * 9.4 + 0.3, top: 5.2 });
+      colliders.push({ minX: side * 9.4 - 0.3, maxX: side * 9.4 + 0.3, minZ: t - 0.3, maxZ: t + 0.3, top: 5.2 });
     }
   }
   // Postes da praça e do mercado
@@ -568,7 +736,8 @@ export function buildWorld(scene) {
   const signPosts = [], signBoards = [], signColors = [];
   const signSpots = [
     [14, 14], [-14, 14], [14, -14], [-14, -14],
-    [-118, -92], [112, -122], [-92, 122], [138, 98], [24, 202], [-68, -198],
+    [-143, -112], [136, -148], [-112, 148], [168, 119], [29, 245], [-83, -240],
+    [-610, 104], [624, -94], [-96, -646], [164, 650],
   ];
   signSpots.forEach(([sx, sz], i) => {
     signPosts.push({ x: sx, y: 1.5, z: sz, sx: 0.28, sy: 3.0, sz: 0.28 });
@@ -581,18 +750,18 @@ export function buildWorld(scene) {
 
   // Vegetação extra: arbustos e flores (sem colisão, só visual instanciado).
   const bushes = [], bushColors = [];
-  for (let i = 0; i < 440; i++) {
-    const a = rng() * Math.PI * 2, r = 16 + Math.sqrt(rng()) * 606;
+  for (let i = 0; i < 530; i++) {
+    const a = rng() * Math.PI * 2, r = 16 + Math.sqrt(rng()) * 742;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.abs(x) < 7 || Math.abs(z) < 7) continue;
+    if (Math.abs(x) < 7 || Math.abs(z) < 7 || blocksHouseOrDoor(x, z, 0.4)) continue;
     const s = 0.92 + rng() * 1.5;
     bushes.push({ x, y: s * 0.45, z, sx: s, sy: s * 0.75, sz: s });
     bushColors.push([0x2e7d32, 0x43a047, 0x66bb6a, 0x558b2f][Math.floor(rng() * 4)]);
   }
   scene.add(instanced(new THREE.SphereGeometry(1, 8, 6), mat(0xffffff, { map: TEX.leaf }), bushes, bushColors));
   const flowers = [], flowerColors = [];
-  for (let i = 0; i < 560; i++) {
-    const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 616;
+  for (let i = 0; i < 670; i++) {
+    const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 752;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 6 || Math.abs(z) < 6) continue;
     flowers.push({ x, y: 0.32, z, s: 0.28 + rng() * 0.22 });
@@ -600,8 +769,8 @@ export function buildWorld(scene) {
   }
   // 2.3: tufos de grama instanciados (detalhe perto do chão = escala).
   const tufts = [], tuftColors = [];
-  for (let i = 0; i < 900; i++) {
-    const a = rng() * Math.PI * 2, r = 10 + Math.sqrt(rng()) * 625;
+  for (let i = 0; i < 1080; i++) {
+    const a = rng() * Math.PI * 2, r = 10 + Math.sqrt(rng()) * 762;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 6 || Math.abs(z) < 6) continue;
     const s = 0.35 + rng() * 0.45;
@@ -617,9 +786,9 @@ export function buildWorld(scene) {
 
   // Palmeiras na faixa da praia (anel externo), com colisor no tronco.
   const palmTrunks = [], palmTops = [];
-  for (let i = 0; i < 88; i++) {
-    const a = (i / 88) * Math.PI * 2 + rng() * 0.12;
-    const r = 626 + rng() * 18;
+  for (let i = 0; i < 106; i++) {
+    const a = (i / 106) * Math.PI * 2 + rng() * 0.12;
+    const r = 762 + rng() * 20;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const lean = (rng() - 0.5) * 0.3;
     palmTrunks.push({ x, y: 3.55, z, rz: lean, sx: 0.58, sy: 7.1, sz: 0.58 });
@@ -636,11 +805,12 @@ export function buildWorld(scene) {
     const fx0 = v.x + (rng() - 0.5) * 40, fz0 = v.z + (rng() - 0.5) * 40;
     const horizontal = rng() < 0.5;
     const len = 14 + Math.floor(rng() * 4) * 4;
-    if (Math.hypot(fx0, fz0) > 600 || Math.abs(fx0) < 12 || Math.abs(fz0) < 12) continue;
+    if (Math.hypot(fx0, fz0) > 735 || Math.abs(fx0) < 12 || Math.abs(fz0) < 12) continue;
     for (let t = -len / 2; t <= len / 2; t += 4) {
       if (Math.abs(t) < 2.5) continue; // vão de passagem no meio
       const px = horizontal ? fx0 + t : fx0;
       const pz = horizontal ? fz0 : fz0 + t;
+      if (blocksHouseOrDoor(px, pz, 1.2)) continue;
       fencePanels.push({ x: px, y: 0.64, z: pz, ry: horizontal ? 0 : Math.PI / 2, sx: 3.9, sy: 1.28, sz: 0.16 });
       colliders.push(horizontal
         ? { minX: px - 1.95, maxX: px + 1.95, minZ: pz - 0.12, maxZ: pz + 0.12, top: 1.1 }
@@ -651,5 +821,52 @@ export function buildWorld(scene) {
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), fencePanels));
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x8a6a42, { map: TEX.wood }), fencePosts));
 
-  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length };
+  // ---- 2.5: árvore de Natal gigante na Praça da Fonte ----
+  // Tronco + 3 copas + estrela + luzes coloridas em espiral (instanciadas)
+  // + presentes na base. Um colisor só no tronco.
+  const treeX = 58, treeZ = 14;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.9, 3.2, 10), mat(0x6b4a2b, { map: TEX.wood }));
+  trunk.position.set(treeX, 1.6, treeZ);
+  trunk.castShadow = true;
+  scene.add(trunk);
+  const pineMat = mat(0x1e6b34, { map: TEX.leaf });
+  for (const [ry, rr, hh] of [[5.2, 4.6, 6.4], [8.4, 3.5, 5.4], [11.2, 2.35, 4.4]]) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(rr, hh, 14), pineMat);
+    cone.position.set(treeX, ry, treeZ);
+    cone.castShadow = true;
+    scene.add(cone);
+  }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.85),
+    new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+  star.position.set(treeX, 14.1, treeZ);
+  scene.add(star);
+  const xmasLights = [], xmasColors = [];
+  const lightPalette = [0xff3040, 0xffd23f, 0x21e6ff, 0xff2bd6, 0x37d67a, 0xff8c1a];
+  for (let i = 0; i < 130; i++) {
+    const f = i / 130;
+    const a = f * Math.PI * 9;
+    const rr = 4.35 * (1 - f * 0.78);
+    xmasLights.push({ x: treeX + Math.cos(a) * rr, y: 2.7 + f * 10.2, z: treeZ + Math.sin(a) * rr, s: 0.17 });
+    xmasColors.push(lightPalette[i % lightPalette.length]);
+  }
+  // Cordão de luzes no Mercado Laranja também
+  for (let i = 0; i < 42; i++) {
+    xmasLights.push({ x: -58 + i * 0.78, y: 5.15 - Math.sin((i / 41) * Math.PI) * 0.55, z: 44, s: 0.14 });
+    xmasColors.push(lightPalette[(i + 2) % lightPalette.length]);
+  }
+  const xmasMesh = instanced(new THREE.SphereGeometry(1, 7, 5),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }), xmasLights, xmasColors);
+  xmasMesh.castShadow = false; xmasMesh.receiveShadow = false;
+  scene.add(xmasMesh);
+  const gifts = [], giftColors = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    gifts.push({ x: treeX + Math.cos(a) * 3.4, y: 0.45, z: treeZ + Math.sin(a) * 3.4, ry: a, s: 0.9 });
+    giftColors.push(lightPalette[i % lightPalette.length]);
+  }
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), gifts, giftColors));
+  colliders.push({ minX: treeX - 1.0, maxX: treeX + 1.0, minZ: treeZ - 1.0, maxZ: treeZ + 1.0, top: 3.2 });
+  lootPoints.push({ x: treeX + 5.2, z: treeZ }, { x: treeX - 5.2, z: treeZ + 2 });
+
+  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length };
 }

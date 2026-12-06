@@ -5,7 +5,7 @@
 // window — não no botão — então segurar o botão de atirar e arrastar o dedo
 // para fora dele continua atirando e girando a mira, ao mesmo tempo em que
 // outro dedo usa o joystick e um terceiro ajusta a mira arrastando a tela.
-import { clamp } from './utils.js?v=2.4.1';
+import { clamp } from './utils.js?v=2.5';
 
 const LOOK_FACTOR = 2.4;  // multiplicador do arrasto de olhar no celular
 const FIRE_FACTOR = 2.3;  // idem arrastando com o dedo no botão de atirar
@@ -22,6 +22,8 @@ export class Input {
     this.mouseFiring = false;
     this.aiming = false;      // mira ADS (botão direito/tecla/botão touch)
     this.aimTouch = false;
+    this.aimKey = false;
+    this.aimMouse = false;
     this.joyX = 0;   // -1..1 (direita)
     this.joyY = 0;   // -1..1 (frente)
     this.pointers = new Map(); // pointerId -> { role, lastX, lastY, el }
@@ -50,6 +52,10 @@ export class Input {
     });
   }
 
+  syncAiming() {
+    this.aiming = !!(this.aimTouch || this.aimKey || this.aimMouse);
+  }
+
   syncFiring() {
     let firing = this.mouseFiring;
     if (!firing) {
@@ -67,7 +73,7 @@ export class Input {
       if (e.repeat) return;
       this.keys.add(e.code);
       if (!this.active) return;
-      if (e.code === 'KeyV' || e.code === 'ShiftRight') this.aiming = true;
+      if (e.code === 'KeyV' || e.code === 'ShiftRight') { this.aimKey = true; this.syncAiming(); }
       const map = {
         Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'weapon1', Digit2: 'weapon2',
         KeyF: 'barrier', KeyH: 'heal', Digit4: 'heal', KeyE: 'vehicle', KeyG: 'smoke', KeyT: 'energy',
@@ -77,16 +83,16 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
-      if (e.code === 'KeyV' || e.code === 'ShiftRight') this.aiming = this.aimTouch;
+      if (e.code === 'KeyV' || e.code === 'ShiftRight') { this.aimKey = false; this.syncAiming(); }
     });
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouseFiring = false;
-      this.aiming = false; this.aimTouch = false;
-    this.aiming = false;      // mira ADS (botão direito/tecla/botão touch)
-    this.aimTouch = false;
+      this.aimTouch = false; this.aimKey = false; this.aimMouse = false;
+      this.syncAiming();
       this.pointers.clear();
       this.joyX = 0; this.joyY = 0;
+      if (this.setKnob) this.setKnob(0, 0);
       document.querySelectorAll('.tbtn.pressed').forEach((b) => b.classList.remove('pressed'));
       this.syncFiring();
     });
@@ -105,11 +111,11 @@ export class Input {
         return;
       }
       if (e.button === 0) { this.mouseFiring = true; this.syncFiring(); }
-      if (e.button === 2) this.aiming = true; // botão direito = mira ADS
+      if (e.button === 2) { this.aimMouse = true; this.syncAiming(); } // botão direito = mira ADS
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) { this.mouseFiring = false; this.syncFiring(); }
-      if (e.button === 2) this.aiming = this.aimTouch;
+      if (e.button === 2) { this.aimMouse = false; this.syncAiming(); }
     });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -168,7 +174,7 @@ export class Input {
         aimBtn.classList.add('pressed');
         capture(aimBtn, e.pointerId);
         this.aimTouch = true;
-        this.aiming = true;
+        this.syncAiming();
       });
       aimBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     }
@@ -223,7 +229,7 @@ export class Input {
       if (p.role === 'aim') {
         let stillAim = false;
         for (const q of this.pointers.values()) if (q.role === 'aim') stillAim = true;
-        if (!stillAim) { this.aimTouch = false; this.aiming = false; }
+        if (!stillAim) { this.aimTouch = false; this.syncAiming(); }
       }
       if (p.el && p.el.classList) {
         let stillOnEl = false;
