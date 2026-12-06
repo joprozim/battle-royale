@@ -1,6 +1,6 @@
 # 🟧 Ilha Laranja — Battle Royale
 
-Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 1.3:** personagens de 1,90 m, casas e objetos maiores com portas e janelas, nuvens, faixas nas estradas, loot mais visível e velocímetro no buggy. Antes: lobby 3D com seu personagem na plataforma da praia, buggy dirigível nas estradas e você pula de paraquedas de um avião sobre uma ilha low-poly gigante contra **49 bots (50 jogadores)**, pega armas e placas de espuma, disputa o airdrop, foge da zona que encolhe e tenta ser o último de pé.
+Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegador (celular e computador). **Versão 1.4:** loja de skins no lobby (moedas ganhas jogando, sem dinheiro real), todas as armas automáticas (segure para atirar) com 3 armas novas — Fuzil Pesado, Besta Silenciosa e Lança-Granadas — personagens detalhados (rosto, mochila, colete, animação de correr) e mapa melhorado (bairros coloridos, Praça da Fonte, Mercado Laranja, píer, postes e placas). Personagens de 1,90 m. Antes: lobby 3D com seu personagem na plataforma da praia, buggy dirigível nas estradas e você pula de paraquedas de um avião sobre uma ilha low-poly gigante contra **49 bots (50 jogadores)**, pega armas e placas de espuma, disputa o airdrop, foge da zona que encolhe e tenta ser o último de pé.
 
 > Identidade, nome, mapa e visual próprios. Inspirado apenas nas mecânicas genéricas do gênero battle royale.
 
@@ -21,7 +21,7 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 |---|---|
 | WASD | Mover |
 | Mouse | Mirar (clique em JOGAR captura o mouse; Esc libera) |
-| Clique esquerdo | Atirar |
+| Clique esquerdo (segurar) | Atirar sem parar — todas as armas são automáticas |
 | Shift | Correr |
 | Espaço | Pular do avião / pular |
 | R | Recarregar |
@@ -40,10 +40,11 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 ## 🏝️ Como funciona a partida
 
 - **Avião e paraquedas:** a partida começa num avião cruzando a ilha em rota aleatória (linha tracejada no minimapa). Pule quando quiser (botão 🪂 / Espaço), controle a queda livre com WASD/joystick e o paraquedas abre sozinho na altura segura. Os bots também saltam espalhados pela rota.
-- **50 combatentes** (você + 49 bots com nomes) numa ilha de 640×640 m com 12 vilarejos, farol, torre de observação, estradas, árvores, caixas e pedras.
+- **50 combatentes** (você + 49 bots com nomes e aparências variadas) numa ilha de 640×640 m com 12 bairros coloridos, Praça da Fonte, Mercado Laranja, píer na praia, farol, torre de observação, estradas com postes, árvores, caixas e pedras.
 - **Loot** espalhado pelo mapa (pega ao passar perto): armas, munição, cura, placas de espuma e colete.
   - 🟨 amarelo = arma/munição · ⬜ branco = cura · 🟧 laranja = placa · 🟦 azul = colete
-- **6 armas genéricas:** pistola, metralhadora leve, submetralhadora, rifle automático, escopeta e sniper (rara) — 2 espaços, recarga e munição reserva.
+- **9 armas, todas automáticas** (segure o botão/clique para atirar sem parar): pistola, metralhadora leve, submetralhadora, rifle automático, escopeta, sniper (rara), Fuzil Pesado, Besta Silenciosa (não aparece no minimapa) e Lança-Granadas (dano em área, rara) — 2 espaços, recarga e munição reserva.
+- **Loja de skins no lobby:** 7 skins (Laranja Clássico, Praia Tropical, Camuflado, Neon Cyber, Robô de Aço, Galáxia e Ouro Lendário) compradas com moedas ganhas nas partidas (eliminações + posição final), salvas no aparelho. A skin equipada aparece no lobby e na partida, inclusive na arma.
 - **Airdrop:** caixa de suprimentos cai de paraquedas 2 vezes por partida (marcada no minimapa) com arma forte, curas, placas e colete.
 - **Combate:** kill feed, hitmarker, números de dano (dourado no headshot) e nomes sobre os bots próximos.
 - **Placa de espuma:** cobertura instantânea laranja que bloqueia tiros, tem vida própria e expira.
@@ -53,7 +54,7 @@ Battle royale 3D em terceira pessoa, feito do zero para rodar direto no navegado
 ## 🛠️ Tecnologia
 
 - [Three.js](https://threejs.org/) (WebGL) via CDN com import map — sem etapa de build.
-- JavaScript em módulos ES (`src/`): `config`, `world` (mapa), `character`, `input`, `hud`, `audio` (sons sintetizados) e `main` (partida/bots/combate).
+- JavaScript em módulos ES (`src/`): `config`, `world` (mapa), `character`, `shop` (loja/skins), `lobby`, `vehicles`, `input`, `hud`, `audio` (sons sintetizados) e `main` (partida/bots/combate).
 - HUD em HTML/CSS, minimapa em canvas 2D, colisão própria simples (círculo × caixas).
 - Desempenho mobile: grade espacial de colisores/loot, personagens e loot distantes fora do desenho, sombra só de perto, HUD/minimapa em ritmo menor, pixel ratio e sombras adaptativos conforme o FPS (contador opcional com `?fps=1` na URL), objetos instanciados e bots distantes atualizados em ritmo menor.
 

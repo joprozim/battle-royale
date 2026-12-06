@@ -1,16 +1,25 @@
-// Balanceamento central do Ilha Laranja — versão 1.0 (50 jogadores, mapa maior).
+// Balanceamento central do Ilha Laranja — versão 1.4 (loja/skins, armas
+// automáticas e novas armas, personagens e mapa melhorados).
 export const MAP_SIZE = 640;          // ilha jogável de 640 x 640 m
 export const MAP_RADIUS = 302;        // limite de movimento a partir do centro
 export const BOT_COUNT = 49;          // 49 bots + você = 50 jogadores
 export const PLAYER_HP = 100;
 
+// 1.4: TODAS as armas são automáticas — segurar o botão de atirar (ou o
+// clique) dispara continuamente, respeitando cadência, pente e recarga.
+// Pistola, escopeta, besta e sniper são automáticas lentas pelo balanceamento.
+// cor = cor do tracer; icone aparece no nome da arma na HUD.
 export const WEAPONS = {
-  pistola:  { nome: 'Pistola',          dano: 10, cadencia: 0.32, pente: 12, recarga: 1.1, dispersao: 0.012, alcance: 90,  automatica: false, nivel: 1 },
-  leve:     { nome: 'Metralhadora leve',dano: 7,  cadencia: 0.09, pente: 30, recarga: 1.6, dispersao: 0.030, alcance: 75,  automatica: true,  nivel: 2 },
-  sub:      { nome: 'Submetralhadora',  dano: 6,  cadencia: 0.065,pente: 36, recarga: 1.5, dispersao: 0.042, alcance: 55,  automatica: true,  nivel: 2 },
-  rifle:    { nome: 'Rifle automático', dano: 14, cadencia: 0.16, pente: 24, recarga: 1.8, dispersao: 0.016, alcance: 140, automatica: true,  nivel: 3 },
-  escopeta: { nome: 'Escopeta',         dano: 7,  cadencia: 0.95, pente: 6,  recarga: 2.2, dispersao: 0.055, alcance: 38,  automatica: false, nivel: 2, projeteis: 6 },
-  sniper:   { nome: 'Sniper',           dano: 55, cadencia: 1.6,  pente: 5,  recarga: 2.6, dispersao: 0.002, alcance: 230, automatica: false, nivel: 4 },
+  pistola:  { nome: 'Pistola',           icone: '🔫', dano: 11, cadencia: 0.24, pente: 12, recarga: 1.1, dispersao: 0.012, alcance: 90,  automatica: true, nivel: 1, cor: 0xffe28a },
+  leve:     { nome: 'Metralhadora leve', icone: '🔥', dano: 7,  cadencia: 0.09, pente: 30, recarga: 1.6, dispersao: 0.030, alcance: 75,  automatica: true, nivel: 2, cor: 0xffc46b },
+  sub:      { nome: 'Submetralhadora',   icone: '💨', dano: 6,  cadencia: 0.065,pente: 36, recarga: 1.5, dispersao: 0.042, alcance: 55,  automatica: true, nivel: 2, cor: 0xffe28a },
+  rifle:    { nome: 'Rifle automático',  icone: '🎯', dano: 14, cadencia: 0.16, pente: 24, recarga: 1.8, dispersao: 0.016, alcance: 140, automatica: true, nivel: 3, cor: 0xffd23f },
+  escopeta: { nome: 'Escopeta',          icone: '💥', dano: 7,  cadencia: 0.85, pente: 6,  recarga: 2.2, dispersao: 0.055, alcance: 38,  automatica: true, nivel: 2, cor: 0xffb37a, projeteis: 6 },
+  sniper:   { nome: 'Sniper',            icone: '🔭', dano: 55, cadencia: 1.45, pente: 5,  recarga: 2.6, dispersao: 0.002, alcance: 230, automatica: true, nivel: 4, cor: 0xbfe9ff },
+  // Novas armas da 1.4
+  pesado:   { nome: 'Fuzil Pesado',      icone: '🦏', dano: 21, cadencia: 0.24, pente: 20, recarga: 2.0, dispersao: 0.014, alcance: 165, automatica: true, nivel: 3, cor: 0xff9a3d },
+  besta:    { nome: 'Besta Silenciosa',  icone: '🏹', dano: 42, cadencia: 0.85, pente: 6,  recarga: 1.9, dispersao: 0.003, alcance: 135, automatica: true, nivel: 3, cor: 0xd8f7c3, silenciosa: true },
+  granadas: { nome: 'Lança-Granadas',    icone: '🧨', dano: 34, cadencia: 1.15, pente: 4,  recarga: 2.8, dispersao: 0.020, alcance: 95,  automatica: true, nivel: 4, cor: 0xff6b4a, explosivo: { raio: 5.5 } },
 };
 
 // Zona: espera -> encolhe até o raio, com dano por segundo fora dela.

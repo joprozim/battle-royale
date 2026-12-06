@@ -170,3 +170,18 @@ body.touch #bottom-right { top:calc(168px + env(safe-area-inset-top)); bottom:au
 /* Botão de veículo: pílula visível no PC e no celular quando perto do buggy */
 #btn-vehicle { position:fixed; right:calc(24px + env(safe-area-inset-right)); bottom:calc(210px + env(safe-area-inset-bottom)); z-index:6; pointer-events:auto; border:2px solid rgba(255,210,63,.8); border-radius:999px; background:rgba(200,60,20,.85); color:#fff; font-size:17px; font-weight:900; padding:14px 20px; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.45); touch-action:none; }
 #btn-vehicle:active { background:rgba(255,123,28,.95); }
+
+/* Loja de skins (1.4) */
+.shop-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 10px; }
+.shop-card { cursor:pointer; border:2px solid rgba(255,255,255,.28); border-radius:14px; padding:10px; color:#fff; background:rgba(255,255,255,.07); text-align:left; font-family:inherit; transition:transform .08s, border-color .15s, background .15s; }
+.shop-card:hover { border-color:#ffd9a8; background:rgba(255,255,255,.13); }
+.shop-card:active { transform:scale(.97); }
+.shop-card.equipped { border-color:#ffd23f; background:rgba(255,180,40,.18); box-shadow:0 0 0 1px #ffd23f inset; }
+.shop-card.cant-afford { opacity:.62; }
+.shop-swatch { height:44px; border-radius:10px; border:2px solid rgba(255,255,255,.45); display:flex; align-items:center; justify-content:center; font-size:24px; margin-bottom:7px; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+.shop-name { font-weight:900; font-size:14.5px; line-height:1.2; }
+.shop-price { font-size:13px; font-weight:800; color:#ffd9a8; margin-top:3px; }
+.shop-card.equipped .shop-price { color:#ffd23f; }
+#shop-msg { min-height:18px; font-weight:800; }
+.btn-secondary { display:block; margin:12px auto 0; padding:12px 30px; font-size:17px; font-weight:900; border-radius:14px; border:2px solid rgba(255,255,255,.4); color:#fff; background:rgba(7,32,47,.85); cursor:pointer; }
+.btn-secondary:active { transform:scale(.97); }

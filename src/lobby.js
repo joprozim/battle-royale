@@ -2,13 +2,13 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter } from './character.js';
+import { makeCharacter, applySkinToCharacter } from './character.js';
 import { makeBuggyMesh } from './vehicles.js';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 export const LOBBY_POS = { x: 0, z: 268 };
 
-export function buildLobby(scene) {
+export function buildLobby(scene, skin = null) {
   const g = new THREE.Group();
   g.position.set(LOBBY_POS.x, 0, LOBBY_POS.z);
   scene.add(g);
@@ -44,7 +44,7 @@ export function buildLobby(scene) {
   g.add(disc);
 
   // Personagem do jogador em destaque (idle: balança e acena)
-  const hero = makeCharacter(0xff7b1c, true);
+  const hero = makeCharacter(skin ? skin.camisa : 0xff7b1c, true, '', 1, skin);
   hero.group.scale.setScalar(1.63); // 1,90 m x 1,63 = destaque de ~3,1 m
   hero.group.position.y = 0.5;
   hero.group.rotation.y = Math.PI; // de frente para a câmera (+Z)
@@ -133,6 +133,9 @@ export function buildLobby(scene) {
   let t = 0;
   return {
     group: g,
+    hero,
+    // Skin equipada na loja aparece na hora no personagem do lobby.
+    setSkin(newSkin) { applySkinToCharacter(hero, newSkin); },
     setVisible(v) { g.visible = v; },
     update(dt) {
       t += dt;

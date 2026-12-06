@@ -9,6 +9,7 @@ import { buildLobby, LOBBY_POS } from './lobby.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { unlockAudio, sfx } from './audio.js';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -24,7 +25,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1150);
 const world = buildWorld(scene);
-const lobby = buildLobby(scene); // lobby 3D (personagem na plataforma da praia)
+const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
+const lobby = buildLobby(scene, getSkin(shopState.equipada)); // lobby 3D com a skin equipada
 const hud = new Hud();
 
 const dynamicGroup = new THREE.Group();
@@ -49,6 +51,18 @@ for (let i = 0; i < 36; i++) {
   tracers.push({ line, life: 0 });
 }
 let tracerIdx = 0;
+// Explosões do lança-granadas (pool reutilizável)
+const explosions = [];
+for (let i = 0; i < 6; i++) {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xff8c3a, transparent: true, opacity: 0 }),
+  );
+  mesh.visible = false;
+  scene.add(mesh);
+  explosions.push({ mesh, life: 0, maxR: 5.5 });
+}
+let explosionIdx = 0;
 function spawnTracer(from, to, color = 0xffe28a) {
   const t = tracers[tracerIdx++ % tracers.length];
   const pos = t.line.geometry.attributes.position;
@@ -89,6 +103,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && !e.repeat) onAction('vehicle');
 });
 let dropSoundT = 0;
+let matchAwarded = false; // moedas da partida já pagas?
 
 const input = new Input(canvas, onAction);
 
@@ -148,8 +163,8 @@ function collidersAlongSegment(a, b) {
   return out;
 }
 
-function makeCombatant(name, isPlayer, color, spawn) {
-  const parts = makeCharacter(color, isPlayer, name, isPlayer ? 1 : rand(0.97, 1.03));
+function makeCombatant(name, isPlayer, color, spawn, skin = null) {
+  const parts = makeCharacter(color, isPlayer, name, isPlayer ? 1 : rand(0.97, 1.03), skin);
   parts.group.position.set(spawn.x, 0, spawn.z);
   dynamicGroup.add(parts.group);
   return {
@@ -158,9 +173,9 @@ function makeCombatant(name, isPlayer, color, spawn) {
     velY: 0, yaw: rand(0, Math.PI * 2), hp: PLAYER_HP, shield: 0, alive: true,
     weapons: [{ id: 'pistola', mag: WEAPONS.pistola.pente }],
     current: 0,
-    reserve: { pistola: 48, leve: 60, sub: 72, rifle: 48, escopeta: 18, sniper: 10 },
+    reserve: { pistola: 48, leve: 60, sub: 72, rifle: 48, escopeta: 18, sniper: 10, pesado: 40, besta: 18, granadas: 8 },
     heals: 1, barrierCharges: 2,
-    fireCd: 0, reloadT: 0, healT: 0, kills: 0, damageDealt: 0, updateAcc: 0,
+    fireCd: 0, reloadT: 0, healT: 0, kills: 0, damageDealt: 0, updateAcc: 0, recoilT: 0,
     // Salto de paraquedas: 'plane' | 'falling' | 'chute' | 'landed'
     dropState: 'landed', fallVel: 0, dropVX: 0, dropVZ: 0,
     dropTarget: null, jumpAt: 0, chute: null, shadowOn: true,
@@ -485,7 +500,7 @@ function spawnLoot() {
     dynamicGroup.add(mesh);
     const item = {
       type, mesh, taken: false,
-      weaponId: type === 'arma' ? choice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'sniper']) : null,
+      weaponId: type === 'arma' ? choice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'pesado', 'besta', 'sniper', 'granadas', 'leve', 'sub']) : null,
       pos: { x: p.x, z: p.z }, phase: rand(0, Math.PI * 2),
     };
     lootItems.push(item);
@@ -502,10 +517,12 @@ function resetMatch() {
   airdropSchedule = [70, 200];
   matchTime = 0;
   endTimer = -1;
+  matchAwarded = false;
 
   if (plane && !plane.gone) scene.remove(plane.group);
   plane = null;
-  player = makeCombatant('Você', true, 0xff7b1c, { x: 0, z: 0 });
+  const skin = getSkin(shopState.equipada);
+  player = makeCombatant('Você', true, skin.camisa, { x: 0, z: 0 }, skin);
   for (let i = 0; i < BOT_COUNT; i++) {
     bots.push(makeCombatant(BOT_NAMES[i % BOT_NAMES.length], false, BOT_COLORS[i % BOT_COLORS.length], { x: 0, z: 0 }));
   }
@@ -528,6 +545,7 @@ function resetMatch() {
 
 function startMatch() {
   unlockAudio();
+  dynamicGroup.visible = true;
   resetMatch();
   gameState = 'playing';
   input.active = true;
@@ -549,13 +567,36 @@ function endMatch(won, position) {
   document.getElementById('end-detail').textContent = won
     ? 'Você foi o último de pé na Ilha Laranja!'
     : 'Você caiu na ilha… mas a próxima partida é sua.';
+  let reward = 0;
+  if (!matchAwarded) {
+    matchAwarded = true;
+    reward = awardMatch(shopState, { kills: player.kills, position, won, seconds: matchTime });
+    saveShop(shopState);
+    updateShopUI();
+  }
   document.getElementById('end-stats').textContent =
-    `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Tempo de partida: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')}`;
+    `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Tempo de partida: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')} · 🪙 +${reward} moedas`;
   document.getElementById('end-screen').classList.remove('hidden');
   hud.setDrop('', false);
   if (plane && !plane.gone) { plane.gone = true; scene.remove(plane.group); }
   hud.hide();
   if (won) sfx.win(); else sfx.lose();
+}
+
+// Volta para o lobby (loja, skins) sem recarregar a página.
+function returnToLobby() {
+  gameState = 'menu';
+  input.active = false;
+  input.firing = false;
+  if (drivingCar) { sfx.engineStop(); drivingCar = null; }
+  dynamicGroup.visible = false;
+  zoneMesh.visible = false;
+  document.getElementById('end-screen').classList.add('hidden');
+  document.getElementById('menu').classList.remove('hidden');
+  lobby.setVisible(true);
+  hud.hide();
+  hud.setDrop('', false);
+  updateShopUI();
 }
 
 function aliveCount() {
@@ -601,7 +642,7 @@ function swapWeapon(c) {
   if (c.weapons.length < 2) return;
   c.current = 1 - c.current;
   c.reloadT = 0;
-  if (c.isPlayer) hud.toast(weaponDef(c).nome);
+  if (c.isPlayer) hud.toast(`${weaponDef(c).icone} ${weaponDef(c).nome}`);
 }
 
 function startHeal(c) {
@@ -672,7 +713,7 @@ function kill(target, attacker, headshot = false) {
   if (target.parts.hpSprite) target.parts.hpSprite.visible = false;
   if (target.parts.nameSprite) target.parts.nameSprite.visible = false;
   if (attacker && attacker !== target) attacker.kills++;
-  const who = attacker ? attacker.name : 'A zona';
+  const who = attacker && attacker !== target ? attacker.name : (attacker === target ? 'A explosão' : 'A zona');
   hud.feed(`${who} eliminou ${target.name}${headshot ? ' 🎯' : ''} · ${aliveCount()} vivos`);
   // Solta uma cura onde caiu
   if (!target.isPlayer && Math.random() < 0.7) {
@@ -698,16 +739,51 @@ function gunTip(c) {
   return new THREE.Vector3(c.pos.x + fx * 0.7, c.pos.y + 1.28, c.pos.z + fz * 0.7);
 }
 
+// Explosão do lança-granadas: dano em área com queda por distância,
+// atinge bots, jogador (cuidado!) e placas de espuma.
+function explodeAt(point, def, attacker) {
+  const raio = def.explosivo.raio;
+  const fx = explosions[explosionIdx++ % explosions.length];
+  fx.mesh.position.set(point.x, Math.max(0.8, point.y), point.z);
+  fx.mesh.scale.setScalar(0.6);
+  fx.mesh.material.opacity = 0.85;
+  fx.mesh.visible = true;
+  fx.life = 0.32;
+  fx.maxR = raio;
+  sfx.explosion();
+  let acertou = false;
+  for (const c of [player, ...bots]) {
+    if (!c.alive || c.dropState !== 'landed') continue;
+    const d = Math.hypot(c.pos.x - point.x, (c.pos.y + 1) - point.y, c.pos.z - point.z);
+    if (d > raio) continue;
+    const falloff = clamp(1 - d / (raio * 1.25), 0.25, 1);
+    const factor = c.isPlayer && attacker && !attacker.isPlayer ? 0.55 : 1;
+    damage(c, def.dano * falloff * factor, attacker);
+    if (attacker && attacker.isPlayer && !c.isPlayer) acertou = true;
+  }
+  for (const b of barriers.slice()) {
+    const cx = (b.collider.minX + b.collider.maxX) / 2;
+    const cz = (b.collider.minZ + b.collider.maxZ) / 2;
+    if (Math.hypot(cx - point.x, cz - point.z) < raio) {
+      b.hp -= def.dano;
+      if (b.hp <= 0) removeBarrier(b);
+    }
+  }
+  if (acertou) hud.hit();
+}
+
 function playerShoot() {
   const w = currentWeapon(player);
   const def = WEAPONS[w.id];
   if (player.reloadT > 0 || player.fireCd > 0) return;
   if (w.mag <= 0) { startReload(player); player.fireCd = 0.3; return; }
   w.mag--;
-  player.fireCd = def.cadencia;
+  // Carrega o resto do cooldown: cadência real mesmo em FPS baixo.
+  player.fireCd = Math.max(player.fireCd, -def.cadencia) + def.cadencia;
   player.healT = 0;
-  sfx.shot();
-  shotsOnMap.push({ x: player.pos.x, z: player.pos.z, t: matchTime });
+  player.recoilT = 0.14;
+  sfx.shotFor(w.id);
+  if (!def.silenciosa) shotsOnMap.push({ x: player.pos.x, z: player.pos.z, t: matchTime });
 
   const origin = camera.position.clone();
   const pellets = def.projeteis || 1;
@@ -745,8 +821,10 @@ function playerShoot() {
       }
     }
     const hitPoint = origin.clone().addScaledVector(dir, bestT);
-    spawnTracer(gunTip(player), hitPoint);
-    if (hitBot) {
+    spawnTracer(gunTip(player), hitPoint, def.cor);
+    if (def.explosivo) {
+      explodeAt(hitPoint, def, player);
+    } else if (hitBot) {
       const falloff = clamp(1 - Math.max(0, bestT - 35) / 140, 0.55, 1);
       damage(hitBot, def.dano * falloff * (hitHead ? 1.8 : 1), player, hitHead);
     } else if (hitBarrier) {
@@ -770,10 +848,11 @@ function botShoot(bot, enemy) {
   if (w.mag <= 0) { startReload(bot); return; }
   w.mag--;
   bot.fireCd = def.cadencia * rand(1.15, 1.7);
+  bot.recoilT = 0.14;
   if (Math.random() < 0.22) bot.burstPause = rand(0.35, 0.9);
   const d = distXZ(bot.pos, enemy.pos);
-  if (d < 85) sfx.shotFar();
-  shotsOnMap.push({ x: bot.pos.x, z: bot.pos.z, t: matchTime });
+  if (d < 85 && !def.silenciosa) sfx.shotFar();
+  if (!def.silenciosa) shotsOnMap.push({ x: bot.pos.x, z: bot.pos.z, t: matchTime });
 
   const chest = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.09, enemy.pos.z);
   let hitChance = 0.52 - d / 150;
@@ -782,13 +861,20 @@ function botShoot(bot, enemy) {
   hitChance = clamp(hitChance, 0.10, 0.5);
 
   if (Math.random() < hitChance) {
-    spawnTracer(gunTip(bot), chest, 0xffb37a);
-    const dmg = def.dano * (enemy.isPlayer ? 0.62 : 0.9) * rand(0.85, 1.15);
-    damage(enemy, dmg, bot);
+    spawnTracer(gunTip(bot), chest, def.cor || 0xffb37a);
+    if (def.explosivo) {
+      explodeAt(chest, def, bot);
+    } else {
+      // Armas pesadas de bot machucam um pouco menos o jogador (justo).
+      const factor = enemy.isPlayer ? (w.id === 'besta' || w.id === 'pesado' ? 0.5 : 0.62) : 0.9;
+      const dmg = def.dano * factor * rand(0.85, 1.15);
+      damage(enemy, dmg, bot);
+    }
   } else {
     const miss = chest.clone();
     miss.x += rand(-1.6, 1.6); miss.y += rand(-0.5, 1.1); miss.z += rand(-1.6, 1.6);
-    spawnTracer(gunTip(bot), miss, 0xffb37a);
+    spawnTracer(gunTip(bot), miss, def.cor || 0xffb37a);
+    if (def.explosivo) explodeAt(miss, def, bot);
   }
   if (w.mag === 0) startReload(bot);
 }
@@ -807,7 +893,7 @@ function tryPickup(c, item) {
     } else {
       return false; // já tem arma melhor; deixa no chão
     }
-    if (c.isPlayer) hud.toast(`Pegou: ${WEAPONS[id].nome}`);
+    if (c.isPlayer) hud.toast(`Pegou: ${WEAPONS[id].icone} ${WEAPONS[id].nome}`);
   } else if (item.type === 'municao') {
     c.reserve[currentWeapon(c).id] += 30;
     if (c.isPlayer) hud.toast('+30 de munição');
@@ -904,7 +990,7 @@ function updateAirdrops(dt) {
       if (Math.hypot(c.pos.x - drop.x, c.pos.z - drop.z) < 2.4) {
         drop.taken = true;
         drop.group.visible = false;
-        const id = Math.random() < 0.5 ? 'sniper' : 'rifle';
+        const id = choice(['sniper', 'pesado', 'granadas', 'rifle', 'besta']);
         if (!c.weapons.some((w) => w.id === id)) {
           if (c.weapons.length < 2) c.weapons.push({ id, mag: WEAPONS[id].pente });
           else c.weapons[c.current] = { id, mag: WEAPONS[id].pente };
@@ -915,7 +1001,7 @@ function updateAirdrops(dt) {
         c.barrierCharges += 3;
         c.shield = 50;
         if (c.isPlayer) {
-          hud.toast(`📦 Airdrop: ${WEAPONS[id].nome} + curas + placas + colete!`);
+          hud.toast(`📦 Airdrop: ${WEAPONS[id].icone} ${WEAPONS[id].nome} + curas + placas + colete!`);
           sfx.pickup();
         } else {
           hud.feed(`📦 ${c.name} pegou o airdrop!`);
@@ -1004,8 +1090,25 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   const bob = moving > 0 ? Math.abs(Math.sin(c.walkPhase)) * 0.07 : 0;
   c.parts.group.position.set(c.pos.x, c.pos.y + bob, c.pos.z);
   c.parts.group.rotation.y = c.yaw;
-  c.parts.armL.rotation.x = moving > 0 ? Math.sin(c.walkPhase) * 0.7 : 0;
-  c.parts.legs.rotation.x = moving > 0 ? Math.sin(c.walkPhase) * 0.22 : 0;
+  // Animação 1.4: pernas/braço alternando ao correr, pose no ar ao pular
+  // e recuo do braço da arma ao atirar.
+  if (c.recoilT > 0) c.recoilT -= dt;
+  const airborne = c.pos.y > g + 0.12;
+  if (airborne) {
+    c.parts.legL.rotation.x = -0.55;
+    c.parts.legR.rotation.x = 0.4;
+    c.parts.armL.rotation.x = -2.4;
+  } else if (moving > 0) {
+    const swing = Math.sin(c.walkPhase);
+    c.parts.legL.rotation.x = swing * 0.8;
+    c.parts.legR.rotation.x = -swing * 0.8;
+    c.parts.armL.rotation.x = -swing * 0.65;
+  } else {
+    c.parts.legL.rotation.x *= 0.8;
+    c.parts.legR.rotation.x *= 0.8;
+    c.parts.armL.rotation.x *= 0.8;
+  }
+  c.parts.armR.rotation.x = -1.25 + (c.recoilT > 0 ? c.recoilT * 1.6 : 0);
   if (!c.isPlayer) {
     // Longe demais nem desenha o boneco (49 bots x 7 peças = muito draw call);
     // sombra só de quem está perto.
@@ -1014,9 +1117,11 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
     const wantShadow = dPlayer < 95;
     if (c.shadowOn !== wantShadow) {
       c.shadowOn = wantShadow;
-      for (const part of c.parts.group.children) {
-        if (part.isMesh) part.castShadow = wantShadow;
-      }
+      c.parts.group.traverse((part) => {
+        if (part.isMesh && part.castShadow !== wantShadow && part.userData.shadowPart) {
+          part.castShadow = wantShadow;
+        }
+      });
     }
   }
   if (c.parts.nameSprite) {
@@ -1412,6 +1517,15 @@ function animate() {
       if (t.life <= 0) t.line.material.opacity = 0;
     }
   }
+  for (const fx of explosions) {
+    if (fx.life > 0) {
+      fx.life -= dt;
+      const k = 1 - Math.max(0, fx.life) / 0.32;
+      fx.mesh.scale.setScalar(0.6 + k * fx.maxR);
+      fx.mesh.material.opacity = 0.85 * (1 - k);
+      if (fx.life <= 0) fx.mesh.visible = false;
+    }
+  }
 
   if (gameState === 'menu') {
     menuAngle += dt;
@@ -1483,7 +1597,7 @@ function animate() {
         alive: aliveCount(), kills: player.kills,
         hp: player.hp, shield: player.shield,
         heals: player.heals, barriers: player.barrierCharges,
-        weaponName: WEAPONS[w.id].nome + (player.weapons.length > 1 ? ' ⇄' : ''),
+        weaponName: `${WEAPONS[w.id].icone} ${WEAPONS[w.id].nome} · AUTO` + (player.weapons.length > 1 ? ' ⇄' : ''),
         mag: w.mag, reserve: player.reserve[w.id],
         reloading: player.reloadT > 0,
         zoneText: zt.text, zoneWarn: zt.warn,
@@ -1553,6 +1667,48 @@ document.getElementById('panel-close')?.addEventListener('click', () => {
   for (const b of document.querySelectorAll('[data-panel]')) b.classList.remove('active');
 });
 document.getElementById('btn-again').addEventListener('click', startMatch);
+document.getElementById('btn-lobby')?.addEventListener('click', returnToLobby);
+
+// ---------- Loja de skins (1.4) ----------
+const fmtCoins = (n) => n.toLocaleString('pt-BR');
+function updateShopUI(msg = '') {
+  const coinsEl = document.getElementById('coins-value');
+  if (coinsEl) coinsEl.textContent = fmtCoins(shopState.moedas);
+  const skinsEl = document.getElementById('skins-count');
+  if (skinsEl) skinsEl.textContent = shopState.owned.length;
+  const shopCoins = document.getElementById('shop-coins');
+  if (shopCoins) shopCoins.textContent = fmtCoins(shopState.moedas);
+  const grid = document.getElementById('shop-grid');
+  if (grid) {
+    grid.innerHTML = SKINS.map((skin) => {
+      const owned = shopState.owned.includes(skin.id);
+      const equipped = shopState.equipada === skin.id;
+      const afford = shopState.moedas >= skin.preco;
+      const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+      const label = equipped ? '✅ Equipada' : owned ? 'Equipar' : `🪙 ${fmtCoins(skin.preco)}`;
+      return `<button class="shop-card${equipped ? ' equipped' : ''}${!owned && !afford ? ' cant-afford' : ''}" data-skin="${skin.id}">
+        <div class="shop-swatch" style="background:linear-gradient(135deg, ${hex(skin.camisa)} 55%, ${hex(skin.calca)} 55%)">${skin.emoji}</div>
+        <div class="shop-name">${skin.nome}</div>
+        <div class="shop-price">${label}</div>
+      </button>`;
+    }).join('');
+  }
+  const msgEl = document.getElementById('shop-msg');
+  if (msgEl && msg) msgEl.textContent = msg;
+}
+document.getElementById('shop-grid')?.addEventListener('click', (e) => {
+  const card = e.target.closest('[data-skin]');
+  if (!card) return;
+  unlockAudio();
+  const result = buyOrEquip(shopState, card.dataset.skin);
+  if (result.ok) {
+    saveShop(shopState);
+    lobby.setSkin(getSkin(shopState.equipada));
+    sfx.coin();
+  }
+  updateShopUI(result.msg);
+});
+updateShopUI();
 const btnDrop = document.getElementById('btn-drop');
 btnDrop.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -1570,6 +1726,8 @@ window.ILHA = {
   get camYaw() { return camYaw; },
   get camPitch() { return camPitch; },
   get firing() { return input.firing; },
+  get shop() { return shopState; },
+  get weapons() { return WEAPONS; },
   get airdrops() { return airdrops; },
   get dropState() { return player ? player.dropState : null; },
   get plane() { return plane; },

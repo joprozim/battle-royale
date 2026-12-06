@@ -1,18 +1,48 @@
 // Personagem low-poly montado com caixas (visual próprio, sem assets externos).
-// Altura total 1,90 m (modelo base de 2,00 m x escala 0,95) — versão 1.3.
+// 1.4: rosto com olhos/boca, cabelo ou boné variado, mochila, colete, tênis,
+// pernas e braços articulados (animação de correr/pular) e arma detalhada.
+// Altura total continua 1,90 m (modelo base de 2,00 m x escala 0,95);
+// hitbox/headshot não mudaram.
 export const CHAR_HEIGHT = 1.90;
 export const CHAR_SCALE = 0.95;
 import * as THREE from 'three';
 
-const skinMat = new THREE.MeshLambertMaterial({ color: 0xf2c49b });
-const pantsMat = new THREE.MeshLambertMaterial({ color: 0x33566b });
-const gunMat = new THREE.MeshLambertMaterial({ color: 0x2b2b30 });
+// Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
-const legsGeo = new THREE.BoxGeometry(0.52, 0.72, 0.34);
+const vestGeo = new THREE.BoxGeometry(0.68, 0.54, 0.44);
+const beltGeo = new THREE.BoxGeometry(0.64, 0.14, 0.4);
+const backpackGeo = new THREE.BoxGeometry(0.46, 0.58, 0.26);
+const backpackFlapGeo = new THREE.BoxGeometry(0.48, 0.16, 0.28);
+const legGeo = new THREE.BoxGeometry(0.25, 0.74, 0.3);
+const shoeGeo = new THREE.BoxGeometry(0.27, 0.13, 0.42);
 const headGeo = new THREE.BoxGeometry(0.4, 0.42, 0.4);
-const capGeo = new THREE.BoxGeometry(0.46, 0.14, 0.46);
-const armGeo = new THREE.BoxGeometry(0.18, 0.62, 0.18);
-const gunGeo = new THREE.BoxGeometry(0.09, 0.14, 0.72);
+const eyeGeo = new THREE.BoxGeometry(0.07, 0.09, 0.03);
+const mouthGeo = new THREE.BoxGeometry(0.14, 0.04, 0.03);
+const capGeo = new THREE.BoxGeometry(0.46, 0.15, 0.46);
+const brimGeo = new THREE.BoxGeometry(0.42, 0.05, 0.3);
+const hairTopGeo = new THREE.BoxGeometry(0.44, 0.16, 0.44);
+const hairBackGeo = new THREE.BoxGeometry(0.44, 0.34, 0.12);
+const mohawkGeo = new THREE.BoxGeometry(0.12, 0.3, 0.46);
+const bandanaGeo = new THREE.BoxGeometry(0.45, 0.14, 0.45);
+const armGeo = new THREE.BoxGeometry(0.18, 0.6, 0.18);
+const handGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+const gunBodyGeo = new THREE.BoxGeometry(0.1, 0.16, 0.78);
+const gunBarrelGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.34, 6);
+const gunMagGeo = new THREE.BoxGeometry(0.08, 0.26, 0.12);
+const gunSightGeo = new THREE.BoxGeometry(0.06, 0.1, 0.16);
+const gunStockGeo = new THREE.BoxGeometry(0.09, 0.18, 0.24);
+
+const SKIN_TONES = [0xf2c49b, 0xe8b088, 0xc68642, 0x8d5524, 0xffdbac, 0xa0663a];
+const HAIR_COLORS = [0x2b2118, 0x4a3220, 0x111111, 0x8a5a2b, 0xd9b36c, 0x555555];
+const PANTS_COLORS = [0x33566b, 0x3a3f4a, 0x5d4a36, 0x2e4a3a, 0x4a3355, 0x6b3333];
+const ESTILOS = ['bone', 'cabelo', 'moicano', 'bandana'];
+
+// Variação determinística dos bots (mesmo nome/cor = mesmo visual).
+function hashSeed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) / 4294967296;
+}
 
 // Nome flutuante do bot (canvas pequeno, sem assets externos).
 function makeNameSprite(name) {
@@ -34,34 +64,122 @@ function makeNameSprite(name) {
   return sprite;
 }
 
-export function makeCharacter(shirtColor, isPlayer = false, name = '', visualScale = 1) {
+// skin (loja, só jogador): {camisa, calca, bone, cabelo, estilo, mochila,
+// colete, tenis, arma, brilho}. Bots ganham aparência variada automática.
+export function makeCharacter(shirtColor, isPlayer = false, name = '', visualScale = 1, skin = null) {
   const group = new THREE.Group();
   // visualScale: variação leve de altura dos bots (hitbox continua igual).
   group.scale.setScalar(CHAR_SCALE * visualScale);
-  const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
 
-  const legs = new THREE.Mesh(legsGeo, pantsMat);
-  legs.position.y = 0.36;
-  const torso = new THREE.Mesh(torsoGeo, shirtMat);
-  torso.position.y = 1.08;
-  const head = new THREE.Mesh(headGeo, skinMat);
-  head.position.y = 1.68;
-  const cap = new THREE.Mesh(capGeo, shirtMat);
-  cap.position.y = 1.93;
+  const r1 = hashSeed(name + ':' + shirtColor);
+  const r2 = hashSeed(shirtColor + ':' + name + ':2');
+  const r3 = hashSeed(name + ':3:' + shirtColor);
+  const look = skin || {
+    camisa: shirtColor,
+    calca: PANTS_COLORS[Math.floor(r1 * PANTS_COLORS.length)],
+    bone: shirtColor,
+    cabelo: HAIR_COLORS[Math.floor(r2 * HAIR_COLORS.length)],
+    pele: SKIN_TONES[Math.floor(r3 * SKIN_TONES.length)],
+    estilo: ESTILOS[Math.floor(r1 * 7 + r2 * 3) % ESTILOS.length],
+    mochila: PANTS_COLORS[Math.floor(r2 * PANTS_COLORS.length)],
+    colete: 0x3c4148,
+    tenis: [0xffffff, 0x222222, 0xff5252, 0x21e6ff][Math.floor(r3 * 4)],
+    arma: 0x2b2b30,
+    brilho: 0,
+  };
 
-  const armL = new THREE.Mesh(armGeo, shirtMat);
-  armL.position.set(-0.42, 1.12, 0);
-  const armR = new THREE.Mesh(armGeo, shirtMat);
-  armR.position.set(0.42, 1.16, -0.18);
-  armR.rotation.x = -1.25; // braço apontando para a frente (-Z local)
+  const mats = {
+    camisa: new THREE.MeshLambertMaterial({ color: look.camisa }),
+    calca: new THREE.MeshLambertMaterial({ color: look.calca }),
+    pele: new THREE.MeshLambertMaterial({ color: look.pele ?? 0xf2c49b }),
+    bone: new THREE.MeshLambertMaterial({ color: look.bone }),
+    cabelo: new THREE.MeshLambertMaterial({ color: look.cabelo }),
+    mochila: new THREE.MeshLambertMaterial({ color: look.mochila }),
+    colete: new THREE.MeshLambertMaterial({ color: look.colete }),
+    tenis: new THREE.MeshLambertMaterial({ color: look.tenis }),
+    arma: new THREE.MeshLambertMaterial({ color: look.arma }),
+    escuro: new THREE.MeshLambertMaterial({ color: 0x1c1c20 }),
+  };
 
-  const gun = new THREE.Mesh(gunGeo, gunMat);
-  gun.position.set(0.42, 1.34, -0.55);
+  const add = (parent, geo, material, x, y, z, shadow = false) => {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.castShadow = shadow;
+    m.userData.shadowPart = shadow;
+    parent.add(m);
+    return m;
+  };
 
-  for (const part of [legs, torso, head, cap, armL, armR, gun]) {
-    part.castShadow = true;
-    group.add(part);
+  // Pernas articuladas (pivô no quadril) + tênis
+  const makeLeg = (side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(0.16 * side, 0.8, 0);
+    add(pivot, legGeo, mats.calca, 0, -0.37, 0, true);
+    add(pivot, shoeGeo, mats.tenis, 0, -0.74, -0.05);
+    group.add(pivot);
+    return pivot;
+  };
+  const legL = makeLeg(-1);
+  const legR = makeLeg(1);
+
+  // Tronco, colete, cinto e mochila (frente do personagem = -Z local)
+  const torso = add(group, torsoGeo, mats.camisa, 0, 1.12, 0, true);
+  add(group, vestGeo, mats.colete, 0, 1.16, 0, true);
+  add(group, beltGeo, mats.escuro, 0, 0.78, 0);
+  add(group, backpackGeo, mats.mochila, 0, 1.14, 0.33, true);
+  add(group, backpackFlapGeo, mats.colete, 0, 1.38, 0.33);
+
+  // Cabeça com rosto
+  const head = add(group, headGeo, mats.pele, 0, 1.7, 0, true);
+  add(group, eyeGeo, mats.escuro, -0.1, 1.74, -0.21);
+  add(group, eyeGeo, mats.escuro, 0.1, 1.74, -0.21);
+  add(group, mouthGeo, mats.escuro, 0, 1.58, -0.21);
+
+  // Estilos de cabeça (só um visível; topo em ~2,00 m do modelo base)
+  const estilos = {};
+  const capGroup = new THREE.Group();
+  add(capGroup, capGeo, mats.bone, 0, 1.93, 0, true);
+  add(capGroup, brimGeo, mats.bone, 0, 1.88, -0.34);
+  estilos.bone = capGroup;
+  const hairGroup = new THREE.Group();
+  add(hairGroup, hairTopGeo, mats.cabelo, 0, 1.92, 0.02, true);
+  add(hairGroup, hairBackGeo, mats.cabelo, 0, 1.78, 0.18);
+  estilos.cabelo = hairGroup;
+  const mohawkGroup = new THREE.Group();
+  add(mohawkGroup, mohawkGeo, mats.cabelo, 0, 1.86, 0, true);
+  estilos.moicano = mohawkGroup;
+  const bandanaGroup = new THREE.Group();
+  add(bandanaGroup, bandanaGeo, mats.bone, 0, 1.9, 0, true);
+  add(bandanaGroup, hairBackGeo, mats.cabelo, 0, 1.72, 0.18);
+  estilos.bandana = bandanaGroup;
+  for (const [key, g] of Object.entries(estilos)) {
+    g.visible = key === (look.estilo || 'bone');
+    group.add(g);
   }
+
+  // Braços articulados (pivô no ombro) + mãos
+  const makeArm = (side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(0.42 * side, 1.42, 0);
+    add(pivot, armGeo, mats.camisa, 0, -0.3, 0, true);
+    add(pivot, handGeo, mats.pele, 0, -0.64, 0);
+    group.add(pivot);
+    return pivot;
+  };
+  const armL = makeArm(-1);
+  const armR = makeArm(1);
+  armR.rotation.x = -1.25; // braço direito apontando para a frente (-Z local)
+
+  // Arma detalhada na mão direita
+  const gun = new THREE.Group();
+  gun.position.set(0.42, 1.36, -0.58);
+  add(gun, gunBodyGeo, mats.arma, 0, 0, 0, true);
+  const barrel = add(gun, gunBarrelGeo, mats.escuro, 0, 0.03, -0.52);
+  barrel.rotation.x = Math.PI / 2;
+  add(gun, gunMagGeo, mats.escuro, 0, -0.18, -0.08);
+  add(gun, gunSightGeo, mats.escuro, 0, 0.13, -0.12);
+  add(gun, gunStockGeo, mats.arma, 0, -0.02, 0.48);
+  group.add(gun);
 
   // Barra de vida flutuante (só bots, aparece quando machucado)
   let hpSprite = null;
@@ -78,5 +196,29 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     group.add(nameSprite);
   }
 
-  return { group, legs, torso, armL, gun, hpSprite, nameSprite };
+  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, hpSprite, nameSprite };
+  if (skin) applySkinToCharacter(parts, skin);
+  return parts;
+}
+
+// Recolore o personagem com uma skin da loja (lobby e partida).
+export function applySkinToCharacter(parts, skin) {
+  if (!parts || !skin) return;
+  const m = parts.mats;
+  m.camisa.color.setHex(skin.camisa);
+  m.calca.color.setHex(skin.calca);
+  m.bone.color.setHex(skin.bone);
+  m.cabelo.color.setHex(skin.cabelo);
+  m.mochila.color.setHex(skin.mochila);
+  m.colete.color.setHex(skin.colete);
+  m.tenis.color.setHex(skin.tenis);
+  m.arma.color.setHex(skin.arma);
+  const brilho = skin.brilho || 0;
+  m.arma.emissive.setHex(brilho);
+  m.arma.emissiveIntensity = brilho ? 0.55 : 0;
+  m.camisa.emissive.setHex(brilho);
+  m.camisa.emissiveIntensity = brilho ? 0.22 : 0;
+  for (const [key, g] of Object.entries(parts.estilos)) {
+    g.visible = key === (skin.estilo || 'bone');
+  }
 }

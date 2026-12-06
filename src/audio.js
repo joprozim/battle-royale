@@ -65,8 +65,25 @@ function engineStop() {
   engineOsc = null; engineGain = null; engineFilter = null;
 }
 
+// Som de tiro por arma (1.4): cada arma tem uma assinatura própria.
+function shotFor(id) {
+  switch (id) {
+    case 'sub': noise(0.05, 0.11, 3200); break;
+    case 'leve': noise(0.06, 0.13, 2400); break;
+    case 'rifle': noise(0.1, 0.17, 2100); break;
+    case 'pesado': noise(0.14, 0.2, 1500); tone(90, 0.1, 'triangle', 0.12, 55); break;
+    case 'escopeta': noise(0.22, 0.24, 900); tone(70, 0.18, 'triangle', 0.16, 45); break;
+    case 'sniper': noise(0.28, 0.22, 3600); tone(1400, 0.16, 'sine', 0.05, 500); break;
+    case 'besta': tone(620, 0.12, 'triangle', 0.1, 180); noise(0.05, 0.04, 2600); break;
+    case 'granadas': tone(160, 0.18, 'triangle', 0.18, 60); noise(0.12, 0.14, 700); break;
+    default: noise(0.09, 0.16, 2600); // pistola
+  }
+}
+
 export const sfx = {
-  engineStart, engineSet, engineStop,
+  engineStart, engineSet, engineStop, shotFor,
+  explosion: () => { noise(0.55, 0.3, 480); tone(60, 0.5, 'triangle', 0.22, 34); },
+  coin: () => { tone(988, 0.09, 'sine', 0.12); setTimeout(() => tone(1319, 0.16, 'sine', 0.12), 80); },
   shot: () => noise(0.09, 0.16, 2600),
   shotFar: () => noise(0.07, 0.05, 900),
   hit: () => tone(880, 0.06, 'sine', 0.10),
