@@ -2,8 +2,8 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter, applySkinToCharacter } from './character.js?v=3.0';
-import { makeBuggyMesh } from './vehicles.js?v=3.0';
+import { makeCharacter, applySkinToCharacter } from './character.js?v=3.1';
+import { makeBuggyMesh } from './vehicles.js?v=3.1';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 export const LOBBY_POS = { x: 0, z: 742 }; // praia sul do mapa 1700 (2.5)
@@ -90,6 +90,50 @@ export function buildLobby(scene, skin = null) {
   }
   xmas.position.set(8.6, 0, -1.2);
   g.add(xmas);
+
+  // 3.1: lobby estilizado — arco neon atrás da plataforma, pilares de
+  // luz, partículas flutuantes e troféu (poucos draw calls, sem assets).
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.16, 10, 64, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0xff8c2e }));
+  arch.position.set(0, 0.4, -4.6);
+  g.add(arch);
+  const arch2 = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.09, 8, 56, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0x21e6ff }));
+  arch2.position.set(0, 0.4, -4.35);
+  g.add(arch2);
+  const pillars = [];
+  for (const [lx, lz, col] of [[-4.8, -3.4, 0xff8c2e], [4.8, -3.4, 0x21e6ff], [-6.8, 1.8, 0xffd23f], [6.8, 1.8, 0xff2bd6]]) {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, 5.2, 10),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.34, depthWrite: false }));
+    pillar.position.set(lx, 2.6, lz);
+    g.add(pillar); pillars.push(pillar);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.35, 14), mat(0x1b3547));
+    base.position.set(lx, 0.18, lz);
+    g.add(base);
+  }
+  const trophy = new THREE.Group();
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.32, 0.85, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+  cup.position.y = 1.05; trophy.add(cup);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.55, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffb300 }));
+  stem.position.y = 0.45; trophy.add(stem);
+  const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.58, 0.22, 14), mat(0x24404f));
+  tBase.position.y = 0.11; trophy.add(tBase);
+  trophy.position.set(-4.4, 0, -1.4);
+  g.add(trophy);
+  const sparkGeo = new THREE.BufferGeometry();
+  const sparkPos = new Float32Array(90 * 3);
+  for (let i = 0; i < 90; i++) {
+    sparkPos[i * 3] = (Math.random() - 0.5) * 22;
+    sparkPos[i * 3 + 1] = Math.random() * 8 + 0.4;
+    sparkPos[i * 3 + 2] = (Math.random() - 0.5) * 16 - 1;
+  }
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+    color: 0xffd9a8, size: 0.14, transparent: true, opacity: 0.85, depthWrite: false,
+  }));
+  g.add(sparks);
 
   // Personagem do jogador em destaque (idle: balança e acena)
   const hero = makeCharacter(skin ? skin.camisa : 0xff7b1c, true, '', 1, skin);
@@ -210,6 +254,12 @@ export function buildLobby(scene, skin = null) {
         hero.armR.rotation.z = 0;
       }
       ring.rotation.z = t * 0.4;
+      arch.rotation.z = Math.sin(t * 0.6) * 0.03;
+      trophy.rotation.y = t * 0.9;
+      trophy.position.y = Math.abs(Math.sin(t * 1.7)) * 0.14;
+      sparks.rotation.y = t * 0.045;
+      sparks.position.y = Math.sin(t * 0.8) * 0.22;
+      pillars.forEach((pl, i) => { pl.material.opacity = 0.26 + Math.abs(Math.sin(t * 1.6 + i)) * 0.2; });
       ring2.rotation.z = -t * 0.28;
       xStar.rotation.y = t * 1.6;
       flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 3 + i * 2) * 0.35; });

@@ -1,5 +1,6 @@
 // Sons curtos sintetizados via WebAudio (nenhum arquivo externo).
 let ctx = null;
+let lastFarShotAt = -1; // 3.1: teto global de tiros distantes audíveis
 
 export function unlockAudio() {
   if (!ctx) {
@@ -89,7 +90,15 @@ export const sfx = {
   explosion: () => { noise(0.55, 0.3, 480); tone(60, 0.5, 'triangle', 0.22, 34); },
   coin: () => { tone(988, 0.09, 'sine', 0.12); setTimeout(() => tone(1319, 0.16, 'sine', 0.12), 80); },
   shot: () => noise(0.09, 0.16, 2600),
-  shotFar: () => noise(0.07, 0.05, 900),
+  // 3.1: no máximo 1 tiro distante audível a cada 0,35 s (antes eram
+  // dezenas por segundo com 99 bots) e volume conforme a distância.
+  shotFar: (gain = 1) => {
+    if (!ctx || gain <= 0) return;
+    const now = ctx.currentTime;
+    if (now - lastFarShotAt < 0.35) return;
+    lastFarShotAt = now;
+    noise(0.07, 0.05 * Math.min(1, gain), 900);
+  },
   hit: () => tone(880, 0.06, 'sine', 0.10),
   hurt: () => tone(160, 0.14, 'sawtooth', 0.12, 90),
   pickup: () => { tone(660, 0.07, 'sine', 0.10); setTimeout(() => tone(990, 0.09, 'sine', 0.10), 60); },

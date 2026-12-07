@@ -1,19 +1,19 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=3.0';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.0';
-import { botVsBot, skillFromRoll, shouldEngage } from './pacing.js?v=3.0';
-import { OnlineClient } from './online.js?v=3.0';
-import { getTexture } from './textures.js?v=3.0';
-import { buildWorld } from './world.js?v=3.0';
-import { makeCharacter } from './character.js?v=3.0';
-import { createVehicles, syncVehicle } from './vehicles.js?v=3.0';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=3.0';
-import { Input } from './input.js?v=3.0';
-import { Hud } from './hud.js?v=3.0';
-import { unlockAudio, sfx } from './audio.js?v=3.0';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.0';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=3.0';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=3.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.1';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=3.1';
+import { OnlineClient } from './online.js?v=3.1';
+import { getTexture } from './textures.js?v=3.1';
+import { buildWorld } from './world.js?v=3.1';
+import { makeCharacter } from './character.js?v=3.1';
+import { createVehicles, syncVehicle } from './vehicles.js?v=3.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=3.1';
+import { Input } from './input.js?v=3.1';
+import { Hud } from './hud.js?v=3.1';
+import { unlockAudio, sfx } from './audio.js?v=3.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=3.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -258,7 +258,7 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     reserve: { pistola: 96, leve: 120, sub: 144, rifle: 96, escopeta: 36, sniper: 20, pesado: 80, besta: 36, granadas: 16, giratoria: 160, plasma: 48, ourofuzil: 72, ourosniper: 18 },
     crouch: false, crouchT: 0, // 2.2: agachar
     heals: 1, bigHeals: 0, energy: 0, speedT: 0, barrierCharges: 2, smokes: 1,
-    fireCd: 0, reloadT: 0, healT: 0, healAmount: 45, kills: 0, damageDealt: 0, updateAcc: 0, recoilT: 0,
+    fireCd: 0, reloadT: 0, healT: 0, healAmount: 55, kills: 0, damageDealt: 0, updateAcc: 0, recoilT: 0,
     // Salto de paraquedas: 'plane' | 'falling' | 'chute' | 'landed'
     dropState: 'landed', fallVel: 0, dropVX: 0, dropVZ: 0,
     dropTarget: null, jumpAt: 0, chute: null, shadowOn: true,
@@ -266,6 +266,8 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     target: null, enemy: null, thinkT: rand(0, 0.3), strafeDir: 1, strafeT: 0,
     burstPause: 0, walkPhase: rand(0, 6), stuckT: 0, lastPos: null,
     skill: skillFromRoll(Math.random()), state: 'loot', reactT: 0, enemySince: 0,
+    burstLeft: 0, barrierCd: 0, smokeCd: 0, peekT: rand(0, 1), coverPoint: null,
+    lastSeen: null, lastSeenT: -99, lootPicked: 0, weaponUpgrades: 0, itemsUsed: 0,
     // 3.0 online
     isRemote: false, netId: null, botIndex: -1, netTarget: null, netSpeed: 0, vehIdx: -1,
   };
@@ -481,10 +483,24 @@ function setupDrop() {
     bot.jumpAt = plane.duration * clamp(f, 0.02, 0.96);
     const jx = startX + dirX * PLANE_SPEED * bot.jumpAt;
     const jz = startZ + dirZ * PLANE_SPEED * bot.jumpAt;
-    let tx = jx + perpX * mrand(-285, 285) + dirX * mrand(-90, 90);
-    let tz = jz + perpZ * mrand(-285, 285) + dirZ * mrand(-90, 90);
+    // 3.1 bot pro: escolhe um ponto de loot/casa alcançável no glide em
+    // vez de pousar no meio do nada. Amostra determinística (online igual
+    // p/ todos), prefere loot dentro de casa e evita a água/borda.
+    let tx = jx + perpX * mrand(-240, 240) + dirX * mrand(-70, 70);
+    let tz = jz + perpZ * mrand(-240, 240) + dirZ * mrand(-70, 70);
+    let bestScore = Infinity;
+    const pts = world?.lootPoints || [];
+    for (let k = 0; k < 46 && pts.length; k++) {
+      const pt = pts[Math.floor(mr() * pts.length)];
+      const pr = Math.hypot(pt.x, pt.z);
+      if (pr > 742 || (pt.y || 0) > 0.5) continue;
+      const dJump = Math.hypot(pt.x - jx, pt.z - jz);
+      if (dJump > 430) continue;
+      const score = dJump - (pt.inside ? 95 : 0) + mr() * 130;
+      if (score < bestScore) { bestScore = score; tx = pt.x + mrand(-7, 7); tz = pt.z + mrand(-7, 7); }
+    }
     const rr = Math.hypot(tx, tz);
-    if (rr > 748) { tx *= 748 / rr; tz *= 748 / rr; }
+    if (rr > 742) { tx *= 742 / rr; tz *= 742 / rr; }
     bot.dropTarget = { x: tx, z: tz };
     bot.dropState = 'plane';
     bot.pos.set(startX, PLANE_ALT, startZ);
@@ -856,7 +872,7 @@ function updateBoss(boss, dt) {
         const hitChance = clamp(0.62 - targetD / 160 - (target.isPlayer && target.crouchT > 0.5 ? 0.12 : 0), 0.18, 0.58);
         if (Math.random() < hitChance) {
           spawnTracer(a, b, 0xffd23f);
-          damage(target, target.isPlayer ? rand(9, 14) : rand(15, 22), boss);
+          damage(target, target.isPlayer ? rand(7, 11) : rand(13, 19), boss);
         } else {
           const miss = b.clone();
           miss.x += rand(-2.2, 2.2); miss.y += rand(-0.4, 1.4); miss.z += rand(-2.2, 2.2);
@@ -871,7 +887,7 @@ function updateBoss(boss, dt) {
     // Pancada de perto
     if (targetD < 4.2 && boss.meleeCd <= 0) {
       boss.meleeCd = 1.4;
-      damage(target, target.isPlayer ? 18 : 30, boss);
+      damage(target, target.isPlayer ? 14 : 24, boss);
       if (target.isPlayer) hud.centerMessage('👊 O boss te acertou uma pancada!', 1.4);
     }
   } else {
@@ -1444,7 +1460,7 @@ function explodeAt(point, def, attacker) {
     const d = Math.hypot(c.pos.x - point.x, (c.pos.y + 1) - point.y, c.pos.z - point.z);
     if (d > raio) continue;
     const falloff = clamp(1 - d / (raio * 1.25), 0.25, 1);
-    const factor = c.isPlayer && attacker && !attacker.isPlayer ? 0.55 : 1;
+    const factor = c.isPlayer && attacker && !attacker.isPlayer ? 0.45 : 1;
     damage(c, def.dano * falloff * factor, attacker);
     if (attacker && attacker.isPlayer && !c.isPlayer) acertou = true;
   }
@@ -1518,7 +1534,7 @@ function playerShoot() {
       explodeAt(hitPoint, def, player);
     } else if (hitBot) {
       const falloff = clamp(1 - Math.max(0, bestT - 35) / 140, 0.55, 1);
-      damage(hitBot, def.dano * falloff * (hitHead ? 1.8 : 1), player, hitHead);
+      damage(hitBot, def.dano * falloff * (hitHead ? HEADSHOT_MULT : 1), player, hitHead);
     } else if (hitBarrier) {
       hitBarrier.hp -= def.dano;
       hud.hit();
@@ -1543,37 +1559,52 @@ function botShoot(bot, enemy) {
   const def = WEAPONS[w.id];
   if (w.mag <= 0) { startReload(bot); return; }
   w.mag--;
-  bot.fireCd = def.cadencia * rand(1.15, 1.7) / (bot.skill?.aimMult || 1);
+  bot.fireCd = def.cadencia * rand(1.05, 1.45) / Math.min(1.18, bot.skill?.aimMult || 1);
   bot.recoilT = 0.14;
-  if (Math.random() < 0.22) bot.burstPause = rand(bot.skill?.burstPause?.[0] ?? 0.35, bot.skill?.burstPause?.[1] ?? 0.9);
   const d = distXZ(bot.pos, enemy.pos);
-  if (d < 85 && !def.silenciosa) sfx.shotFar();
-  if (!def.silenciosa) shotsOnMap.push({ x: bot.pos.x, z: bot.pos.z, t: matchTime });
+  // 3.1: rajadas por contexto (pacing.firePlan). Longe do jogador, bot vs
+  // bot atira rajadas curtas e silenciosas com pausas longas — acaba o
+  // barulho de tiro o tempo todo sem mudar o ritmo de mortes (botVsBot).
+  const plan = firePlan({
+    distToPlayer: distXZ(bot.pos, player.pos),
+    enemyIsPlayer: !!enemy.isPlayer, isBoss: !!enemy.isBoss,
+    aggression: bot.skill?.aggression ?? 0.5,
+  });
+  bot.burstLeft = (bot.burstLeft || 0) - 1;
+  if (bot.burstLeft <= 0) {
+    bot.burstLeft = Math.round(rand(plan.burst[0], plan.burst[1]));
+    bot.burstPause = rand(plan.pause[0], plan.pause[1]);
+  }
+  if (plan.audible && d < 85 && !def.silenciosa) sfx.shotFar(plan.soundGain * clamp(1 - d / 110, 0.25, 1));
+  if (plan.audible && !def.silenciosa) shotsOnMap.push({ x: bot.pos.x, z: bot.pos.z, t: matchTime });
 
   const chest = new THREE.Vector3(enemy.pos.x, enemy.pos.y + (enemy.isBoss ? 2.2 : 1.09 - 0.4 * (enemy.crouchT || 0)), enemy.pos.z);
-  let hitChance = (0.52 - d / 150) * (bot.skill?.aimMult || 1);
-  if (enemy.isPlayer && input.moveVector().magnitude > 0.4) hitChance -= 0.13;
-  if (enemy.isPlayer && input.running) hitChance -= 0.08;
-  if (enemy.crouchT > 0.5) hitChance -= 0.11; // agachado = alvo menor (2.2)
-  hitChance = clamp(hitChance, 0.10, 0.5);
+  // 3.1: mira de pro (reação/consistência), teto anti-aimbot por distância.
+  let hitChance = (0.60 - d / 165) * (bot.skill?.aimMult || 1);
+  if (enemy.isPlayer && input.moveVector().magnitude > 0.4) hitChance -= 0.14;
+  if (enemy.isPlayer && input.running) hitChance -= 0.09;
+  if (enemy.crouchT > 0.5) hitChance -= 0.12; // agachado = alvo menor (2.2)
+  if (enemy.state === 'cover') hitChance -= 0.07;
+  hitChance = clamp(hitChance, 0.08, d < 18 ? 0.58 : 0.50);
 
   if (net.active && online && net.host) {
     online.send({ t: 'shot', bot: bot.botIndex, to: [chest.x, chest.y, chest.z], weapon: w.id });
   }
   if (Math.random() < hitChance) {
-    spawnTracer(gunTip(bot), chest, def.cor || 0xffb37a);
+    if (plan.tracer) spawnTracer(gunTip(bot), chest, def.cor || 0xffb37a);
     if (def.explosivo) {
       explodeAt(chest, def, bot);
     } else {
-      // Armas pesadas de bot machucam um pouco menos o jogador (justo).
-      const factor = enemy.isPlayer ? (w.id === 'besta' || w.id === 'pesado' ? 0.5 : 0.62) : 0.9;
-      const dmg = def.dano * factor * rand(0.85, 1.15);
-      damage(enemy, dmg, bot);
+      // 3.1 TTK justo: bot acerta mais, mas cada tiro no jogador dói menos.
+      const factor = enemy.isPlayer ? (w.id === 'besta' || w.id === 'pesado' || w.id === 'sniper' ? 0.42 : 0.50) : 0.92;
+      const head = !enemy.isBoss && Math.random() < (bot.skill?.nome === 'elite' ? 0.10 : bot.skill?.nome === 'veterano' ? 0.06 : 0.03);
+      const dmg = def.dano * factor * rand(0.88, 1.12) * (head ? HEADSHOT_MULT : 1);
+      damage(enemy, dmg, bot, head);
     }
   } else {
     const miss = chest.clone();
     miss.x += rand(-1.6, 1.6); miss.y += rand(-0.5, 1.1); miss.z += rand(-1.6, 1.6);
-    spawnTracer(gunTip(bot), miss, def.cor || 0xffb37a);
+    if (plan.tracer) spawnTracer(gunTip(bot), miss, def.cor || 0xffb37a);
     if (def.explosivo) explodeAt(miss, def, bot);
   }
   if (w.mag === 0) startReload(bot);
@@ -1601,10 +1632,14 @@ function tryPickup(c, item) {
     } else if (c.weapons.length < 2) {
       c.weapons.push({ id, mag: WEAPONS[id].pente });
       c.current = c.weapons.length - 1;
-    } else if (WEAPONS[id].nivel > weaponDef(c).nivel) {
-      c.weapons[c.current] = { id, mag: WEAPONS[id].pente };
     } else {
-      return false; // já tem arma melhor; deixa no chão
+      // 3.1: substitui o slot mais fraco (não só o atual) e equipa a nova.
+      const weak = WEAPONS[c.weapons[0].id].nivel <= WEAPONS[c.weapons[1].id].nivel ? 0 : 1;
+      if (WEAPONS[id].nivel > WEAPONS[c.weapons[weak].id].nivel) {
+        c.weapons[weak] = { id, mag: WEAPONS[id].pente };
+        c.current = weak;
+        c.weaponUpgrades = (c.weaponUpgrades || 0) + 1;
+      } else return false; // já tem armas melhores; deixa no chão
     }
     if (c.isPlayer) hud.toast(`Pegou: ${WEAPONS[id].icone} ${WEAPONS[id].nome}`);
   } else if (item.type === 'municao') {
@@ -1629,10 +1664,11 @@ function tryPickup(c, item) {
     c.smokes++;
     if (c.isPlayer) hud.toast('+1 granada de fumaça (G)');
   } else if (item.type === 'colete') {
-    if (c.shield >= 60) return false;
-    c.shield = 60; // buff 2.2: colete 50 -> 60
+    if (c.shield >= VEST_SHIELD) return false;
+    c.shield = VEST_SHIELD;
     if (c.isPlayer) hud.toast('Colete equipado (+60 de escudo)');
   }
+  c.lootPicked = (c.lootPicked || 0) + 1;
   if (c.isPlayer) sfx.pickup();
   return true;
 }
@@ -1947,6 +1983,7 @@ function tickTimers(c, dt) {
       c.reserve[w.id] -= take;
     }
   }
+  if (c.speedT > 0) c.speedT -= dt;
   if (c.healT > 0) {
     c.healT -= dt;
     if (c.healT <= 0) c.hp = Math.min(PLAYER_HP, c.hp + (c.healAmount || 45));
@@ -1964,7 +2001,7 @@ function botThink(bot) {
     if (!c.alive || c === bot || c.dropState !== 'landed') return;
     const d = distXZ(bot.pos, c.pos);
     if (d < 48 && !c.isBoss) nearby++;
-    if (d > 72) return;
+    if (d > 98) return; // 3.1: bot pro percebe a luta mais longe
     const chest = new THREE.Vector3(c.pos.x, c.pos.y + (c.isBoss ? 2.2 : 1.14), c.pos.z);
     if (!hasLineOfSight(eye, chest, collidersAlongSegment(eye, chest)) || smokeBlocks(eye, chest)) return;
     const score = d - (100 - Math.min(100, c.hp)) * 0.28 + (c.isBoss ? 46 : 0) + (c.isPlayer || c.isRemote ? -4 : 0);
@@ -1984,6 +2021,14 @@ function botThink(bot) {
       nearbyEnemies: Math.max(0, nearby - 1), isBoss: !!best.isBoss,
       aggression: bot.skill?.aggression ?? 0.5,
     });
+    // 3.1: bot vs bot longe do jogador só encara de perto (confrontos
+    // espaçados/estratégicos); na reta final vale tudo de novo.
+    if (decision === 'engage' && !best.isPlayer && !best.isBoss && aliveCount() > 12 &&
+        distXZ(bot.pos, player.pos) > 160 && bestD > 55) {
+      decision = 'avoid';
+    }
+    bot.lastSeen = { x: best.pos.x, z: best.pos.z };
+    bot.lastSeenT = matchTime;
     if (decision === 'engage') {
       bot.enemy = best;
       if (prevEnemy !== best) {
@@ -1998,24 +2043,34 @@ function botThink(bot) {
 
   const distZone = Math.hypot(bot.pos.x - zone.x, bot.pos.z - zone.z);
   const outsideZone = distZone > zone.r * 0.94;
-  // Estado estratégico
+  const needsLoot = weaponDef(bot).nivel < 3 || bot.shield < VEST_SHIELD ||
+    bot.heals + bot.bigHeals < 2 || currentWeapon(bot).mag + bot.reserve[currentWeapon(bot).id] < 24;
+  // Rotação cedo: se está longe da zona e ela vai fechar, sai antes.
+  const rotateEarly = distZone > zone.r * 0.82 && (zone.mode === 'encolhendo' || zone.timer < 45);
+  // Estado estratégico (3.1 pro: loota, cura, cobre, recua, rotaciona cedo)
   if (decision === 'retreat' && best) bot.state = 'retreat';
-  else if (bot.hp < 42 && bot.heals + bot.bigHeals > 0 && (!bot.enemy || bestD > 34)) bot.state = 'heal';
-  else if (bot.enemy && bot.hp < 58) bot.state = 'cover';
+  else if (bot.hp < 55 && bot.heals + bot.bigHeals > 0 && (!bot.enemy || bestD > 38)) bot.state = 'heal';
+  else if (bot.enemy && (bot.hp < 68 || currentWeapon(bot).mag === 0)) bot.state = 'cover';
   else if (bot.enemy) bot.state = 'engage';
-  else if (matchTime < 80 && weaponDef(bot).nivel < 3) bot.state = 'loot';
+  else if (outsideZone || rotateEarly) bot.state = 'rotate';
+  else if (needsLoot && matchTime < 240) bot.state = 'loot';
   else bot.state = 'rotate';
 
-  if (bot.state === 'heal' && bot.healT <= 0) startHeal(bot);
-  if ((bot.state === 'cover' || bot.state === 'retreat') && bot.barrierCharges > 0 && Math.random() < 0.4) {
+  equipBestWeapon(bot, bot.enemy ? bestD : 30);
+  if (bot.state === 'heal' && bot.healT <= 0) { startHeal(bot); bot.itemsUsed++; }
+  if ((bot.state === 'cover' || bot.state === 'retreat') && bot.barrierCharges > 0 && bot.barrierCd <= 0) {
     placeBarrier(bot, bot.yaw);
+    bot.barrierCd = 14; bot.itemsUsed++;
   }
-  if (bot.state === 'retreat' && bot.smokes > 0 && Math.random() < 0.3) {
-    bot.smokes--;
+  if (bot.state === 'retreat' && bot.smokes > 0 && bot.smokeCd <= 0) {
+    bot.smokes--; bot.smokeCd = 20; bot.itemsUsed++;
     spawnSmokeAt(bot.pos.x, bot.pos.y, bot.pos.z);
     if (net.active && online && net.host) online.send({ t: 'smoke', x: bot.pos.x, y: bot.pos.y, z: bot.pos.z });
   }
-  bot.crouch = bot.state === 'cover';
+  if ((outsideZone || rotateEarly) && bot.energy > 0 && bot.speedT <= 0 && distZone > zone.r * 0.75) {
+    useEnergy(bot); bot.itemsUsed++;
+  }
+  bot.crouch = bot.state === 'cover' || (bot.state === 'heal' && !!bot.enemy);
   if (currentWeapon(bot).mag === 0) startReload(bot);
 
   // Destino conforme o estado
@@ -2023,19 +2078,23 @@ function botThink(bot) {
     if (!bot.target || Math.hypot(bot.pos.x - bot.target.x, bot.pos.z - bot.target.z) < 6 || outsideZone) {
       // Posiciona perto da borda interna da zona (estratégia de rotação),
       // não no centro onde todo mundo se encontra.
-      const a = Math.atan2(bot.pos.z - zone.z, bot.pos.x - zone.x) + rand(-0.7, 0.7);
-      const rr = zone.r * rand(0.55, 0.86);
+      const a = Math.atan2(bot.pos.z - zone.z, bot.pos.x - zone.x) + rand(-0.55, 0.55);
+      const rr = Math.min(zone.r * rand(0.5, 0.82), 735);
       bot.target = { x: zone.x + Math.cos(a) * rr, z: zone.z + Math.sin(a) * rr };
+      const tr = Math.hypot(bot.target.x, bot.target.z);
+      if (tr > 742) { bot.target.x *= 742 / tr; bot.target.z *= 742 / tr; }
       bot.afterDoor = null;
     }
   } else if (bot.state === 'loot' || !bot.target ||
       Math.hypot(bot.pos.x - bot.target.x, bot.pos.z - bot.target.z) < 4 || Math.random() < 0.2) {
-    const lootAround = lootNear(bot.pos.x, bot.pos.z, 80)
-      .filter((i) => !i.taken && (i.baseY || 0.68) < 1.5 && Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) < 80);
-    if (lootAround.length && Math.random() < 0.85) {
-      // Prioriza arma melhor/cura/colete em vez de qualquer item.
-      lootAround.sort((x, y) => (lootValue(bot, y) - lootValue(bot, x)) ||
-        (Math.hypot(x.pos.x - bot.pos.x, x.pos.z - bot.pos.z) - Math.hypot(y.pos.x - bot.pos.x, y.pos.z - bot.pos.z)));
+    const lootAround = lootNear(bot.pos.x, bot.pos.z, 135)
+      .filter((i) => !i.taken && (i.baseY || 0.68) < 1.5 && Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) < 135)
+      .filter((i) => lootValue(bot, i) > 0);
+    if (lootAround.length) {
+      // 3.1: valor por metro — pega arma melhor/colete/cura de verdade,
+      // entra na casa pela porta e não atravessa o mapa por munição.
+      const score = (i) => lootValue(bot, i) - Math.hypot(i.pos.x - bot.pos.x, i.pos.z - bot.pos.z) * 0.55;
+      lootAround.sort((x, y) => score(y) - score(x));
       const item = lootAround[0];
       const door = item.inside ? nearestHouseDoor(item.pos.x, item.pos.z) : null;
       if (door) {
@@ -2052,14 +2111,41 @@ function botThink(bot) {
   }
 }
 function lootValue(bot, item) {
-  if (item.type === 'armaouro') return 100;
-  if (item.type === 'arma') return 40 + (WEAPONS[item.weaponId]?.nivel || 1) * 12;
-  if (item.type === 'colete') return bot.shield < 60 ? 55 : 5;
-  if (item.type === 'kitmedico') return 45;
-  if (item.type === 'cura') return bot.hp < 70 ? 50 : 25;
-  if (item.type === 'placa') return 22;
-  if (item.type === 'municaogrande') return 20;
+  if (item.type === 'armaouro') return 130;
+  if (item.type === 'arma') {
+    const lvl = WEAPONS[item.weaponId]?.nivel || 1;
+    const bestLvl = Math.max(...bot.weapons.map((w) => WEAPONS[w.id].nivel));
+    if (bot.weapons.some((w) => w.id === item.weaponId)) return bot.reserve[item.weaponId] < 30 ? 26 : 0;
+    return bot.weapons.length < 2 ? 58 + lvl * 10 : (lvl > bestLvl ? 52 + lvl * 12 : 0);
+  }
+  if (item.type === 'colete') return bot.shield < VEST_SHIELD ? 78 : 0;
+  if (item.type === 'kitmedico') return bot.bigHeals < 2 ? 62 : 18;
+  if (item.type === 'cura') return bot.hp < 75 ? 66 : bot.heals < 3 ? 42 : 8;
+  if (item.type === 'placa') return bot.barrierCharges < 4 ? 34 : 8;
+  if (item.type === 'fumaca') return bot.smokes < 2 ? 32 : 8;
+  if (item.type === 'energetico') return bot.energy < 2 ? 30 : 8;
+  if (item.type === 'municaogrande') return 38;
+  if (item.type === 'municao') {
+    const w = currentWeapon(bot);
+    return w.mag + bot.reserve[w.id] < 36 ? 40 : 6;
+  }
   return 10;
+}
+
+// 3.1: bot equipa a arma certa pra distância (longe = tier/alcance,
+// perto = cadência/escopeta/sub), sem trocar no meio da recarga.
+function equipBestWeapon(bot, enemyDist = 30) {
+  if (bot.weapons.length < 2 || bot.reloadT > 0) return;
+  let bestIdx = bot.current, bestScore = -Infinity;
+  bot.weapons.forEach((w, i) => {
+    const d = WEAPONS[w.id];
+    let score = d.nivel * 18 + Math.min(30, d.alcance * 0.12);
+    if (enemyDist > 55) score += d.alcance * 0.22 + (d.mira || 1) * 8;
+    if (enemyDist < 18) score += (1 / Math.max(0.05, d.cadencia)) * 0.55 + (d.projeteis || 0) * 7;
+    if (w.mag === 0) score -= 45;
+    if (score > bestScore) { bestScore = score; bestIdx = i; }
+  });
+  if (bestIdx !== bot.current) { bot.current = bestIdx; bot.fireCd = Math.max(bot.fireCd, 0.22); }
 }
 
 
@@ -2078,6 +2164,8 @@ function updateBot(bot, dt) {
     return;
   }
   tickTimers(bot, dt);
+  if (bot.barrierCd > 0) bot.barrierCd -= dt;
+  if (bot.smokeCd > 0) bot.smokeCd -= dt;
   bot.thinkT -= dt;
   if (bot.thinkT <= 0) {
     bot.thinkT = rand(0.18, 0.34);
@@ -2111,11 +2199,20 @@ function updateBot(bot, dt) {
     const toX = (enemy.pos.x - bot.pos.x) / (d || 1);
     const toZ = (enemy.pos.z - bot.pos.z) / (d || 1);
     const cover = bot.state === 'cover';
-    const radial = d > 26 ? 1 : d < 11 ? -0.7 : 0;
-    dirX = toX * radial + (-toZ) * bot.strafeDir * (cover ? 0.35 : 0.8);
-    dirZ = toZ * radial + toX * bot.strafeDir * (cover ? 0.35 : 0.8);
-    speed = cover ? 3.1 : 4.9;
-    if (bot.reactT <= 0 && bot.fireCd <= 0 && bot.burstPause <= 0 && bot.reloadT <= 0 && d < 68) {
+    const wid = currentWeapon(bot).id;
+    const pref = wid === 'escopeta' || wid === 'sub' || wid === 'giratoria' ? 14
+      : wid === 'sniper' || wid === 'besta' || wid === 'ourosniper' ? 52 : 27;
+    const radial = d > pref + 7 ? 1 : d < pref - 7 ? -0.75 : 0;
+    // Peek: em cobertura alterna agachado escondido / strafe pra atirar.
+    bot.peekT -= dt;
+    if (bot.peekT <= 0) { bot.peekT = rand(0.7, 1.5); bot.strafeDir *= -1; }
+    const peekOut = !cover || bot.peekT > 0.45;
+    bot.crouch = cover && !peekOut;
+    dirX = toX * radial + (-toZ) * bot.strafeDir * (cover ? (peekOut ? 0.85 : 0.12) : 0.9);
+    dirZ = toZ * radial + toX * bot.strafeDir * (cover ? (peekOut ? 0.85 : 0.12) : 0.9);
+    speed = cover ? 3.6 : 5.3;
+    if (d < 16 && (bot.skill?.nome === 'elite' || bot.skill?.nome === 'veterano') && Math.random() < dt * 0.35) tryJump(bot);
+    if (bot.reactT <= 0 && bot.fireCd <= 0 && bot.burstPause <= 0 && bot.reloadT <= 0 && d < Math.min(92, weaponDef(bot).alcance)) {
       const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.5, bot.pos.z);
       const b = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.14, enemy.pos.z);
       if (hasLineOfSight(a, b, collidersAlongSegment(a, b)) && !smokeBlocks(a, b)) botShoot(bot, enemy);
@@ -2136,7 +2233,7 @@ function updateBot(bot, dt) {
       while (diff < -Math.PI) diff += Math.PI * 2;
       bot.yaw += clamp(diff, -6 * dt, 6 * dt);
       const distZone = Math.hypot(bot.pos.x - zone.x, bot.pos.z - zone.z);
-      speed = distZone > zone.r ? 6.4 : 4.7;
+      speed = (distZone > zone.r ? 6.6 : bot.state === 'loot' ? 5.6 : 5.1) * (bot.speedT > 0 ? 1.35 : 1);
     }
   }
 
@@ -2145,9 +2242,11 @@ function updateBot(bot, dt) {
   // Se ficou preso numa parede, pula e muda de destino
   if ((dirX || dirZ) && Math.hypot(bot.pos.x - beforeX, bot.pos.z - beforeZ) < speed * dt * 0.25) {
     bot.stuckT += dt;
-    if (bot.stuckT > 0.5) {
+    if (bot.stuckT > 0.45) {
       tryJump(bot);
-      bot.target = null;
+      // Desvia pela lateral e tenta de novo (porta/parede), sem desistir do loot.
+      const side = Math.random() < 0.5 ? -1 : 1;
+      bot.target = { x: bot.pos.x - dirZ * side * 9 + dirX * 4, z: bot.pos.z + dirX * side * 9 + dirZ * 4 };
       bot.afterDoor = null;
       bot.stuckT = 0;
     }
@@ -2342,7 +2441,6 @@ function updatePlayer(dt) {
   // Frente da câmera no plano: (-sin, -cos); direita: (cos, -sin)
   const dirX = -sin * mv.y + cos * mv.x;
   const dirZ = -cos * mv.y - sin * mv.x;
-  if (player.speedT > 0) player.speedT -= dt;
   if (input.running && mv.y > 0.3) player.crouch = false; // correr levanta
   let speed = input.running && mv.y > 0.3 && adsT < 0.3 && !player.crouch ? 7.0 : 4.9;
   if (player.crouchT > 0.5) speed *= CROUCH_SPEED_MULT; // agachado anda devagar

@@ -59,11 +59,11 @@ export function botVsBot({ t = 0, alive = 100, distToPlayer = Infinity } = {}) {
   const dist = distToPlayer == null ? Infinity : distToPlayer;
   // Escala base pela distância: 0,92 perto -> 0,38 longe, suave no meio.
   let dmgScale;
-  if (dist <= NEAR_PLAYER_DIST) dmgScale = 0.92;
-  else if (dist >= FAR_PLAYER_DIST) dmgScale = 0.38;
+  if (dist <= NEAR_PLAYER_DIST) dmgScale = 0.95;
+  else if (dist >= FAR_PLAYER_DIST) dmgScale = 0.55;
   else {
     const u = (dist - NEAR_PLAYER_DIST) / (FAR_PLAYER_DIST - NEAR_PLAYER_DIST);
-    dmgScale = 0.92 + (0.38 - 0.92) * (u * u * (3 - 2 * u));
+    dmgScale = 0.95 + (0.55 - 0.95) * (u * u * (3 - 2 * u));
   }
   if (alive <= FINAL_ALIVE) {
     // Reta final sem proteção: dano quase normal mesmo longe do jogador.
@@ -71,20 +71,22 @@ export function botVsBot({ t = 0, alive = 100, distToPlayer = Infinity } = {}) {
   }
   if (dist <= NEAR_PLAYER_DIST) return { dmgScale, lethal: true };
   // Fora de tela: só mata se houver vivos acima do orçamento-alvo.
-  const lethal = alive > aliveBudget(t);
-  if (!lethal) dmgScale *= 0.6; // machuca pouco: força recuo/cura, não morte
+  const lethal = alive > aliveBudget(t) - 6; // 3.1: eles SE matam, com ritmo
+  if (!lethal) dmgScale *= 0.75; // machuca pouco: força recuo/cura, não morte
   return { dmgScale, lethal };
 }
 
-// Níveis de habilidade dos bots (distribuição ~35/40/20/5%).
+// Níveis de habilidade dos bots (3.1: ~12/38/35/15% — maioria competente,
+// poucos novatos; elite é perigo real, sem aimbot: o teto de acerto fica
+// no main.js).
 // react = tempo de reação (s), aimMult multiplica a chance de acerto,
 // burstPause = pausa entre rajadas (s), aggression 0..1 alimenta o
 // shouldEngage. Poucos elites: eles são o perigo real no fim da partida.
 export const SKILL_TIERS = Object.freeze([
-  Object.freeze({ nome: 'novato',   peso: 0.35, react: [0.55, 0.95], aimMult: 0.62, burstPause: [0.70, 1.30], aggression: 0.25 }),
-  Object.freeze({ nome: 'normal',   peso: 0.40, react: [0.38, 0.65], aimMult: 0.85, burstPause: [0.45, 0.90], aggression: 0.45 }),
-  Object.freeze({ nome: 'veterano', peso: 0.20, react: [0.24, 0.42], aimMult: 1.05, burstPause: [0.30, 0.60], aggression: 0.65 }),
-  Object.freeze({ nome: 'elite',    peso: 0.05, react: [0.15, 0.28], aimMult: 1.22, burstPause: [0.18, 0.40], aggression: 0.82 }),
+  Object.freeze({ nome: 'novato',   peso: 0.12, react: [0.45, 0.75], aimMult: 0.72, burstPause: [0.55, 1.00], aggression: 0.35 }),
+  Object.freeze({ nome: 'normal',   peso: 0.38, react: [0.30, 0.52], aimMult: 0.95, burstPause: [0.38, 0.75], aggression: 0.55 }),
+  Object.freeze({ nome: 'veterano', peso: 0.35, react: [0.20, 0.36], aimMult: 1.12, burstPause: [0.26, 0.52], aggression: 0.72 }),
+  Object.freeze({ nome: 'elite',    peso: 0.15, react: [0.14, 0.26], aimMult: 1.28, burstPause: [0.18, 0.38], aggression: 0.86 }),
 ]);
 
 // Sorteia o nível a partir de r em [0, 1). Retorna cópia (arrays novos),
@@ -129,15 +131,39 @@ export function shouldEngage({
   if (nearbyEnemies >= 3) return botHp < 60 ? 'retreat' : 'avoid';
   if (nearbyEnemies === 2 && aggr < 0.7 && enemyHp > 35) return 'avoid';
   // Começo de partida é loot: evita briga longe (principalmente sem arma).
-  if (matchT < 75 && dist > 45 && aggr < 0.78 && enemyHp > 40) return 'avoid';
-  if (matchT < 45 && dist > 30 && enemyHp > 40) return 'avoid';
-  if (weaponTier <= 1 && matchT < 90 && dist > 35 && enemyHp > 40) return 'avoid';
+  if (matchT < 55 && dist > 52 && aggr < 0.78 && enemyHp > 40) return 'avoid';
+  if (matchT < 32 && dist > 38 && weaponTier < 3 && enemyHp > 40) return 'avoid';
+  if (weaponTier <= 1 && matchT < 70 && dist > 42 && enemyHp > 40) return 'avoid';
   // Desvantagem clara de HP: não troca tiro perdendo.
   if (botHp + 22 < enemyHp && aggr < 0.68) return 'avoid';
   // Longe demais para a arma: só fuzil de precisão (tier 4+) encara.
-  if (dist > 95 && weaponTier < 4) return 'avoid';
-  if (dist > 150) return 'avoid';
+  if (dist > 105 && weaponTier < 4) return 'avoid';
+  if (dist > 165) return 'avoid';
   // Cauteloso não caça briga longe; agressivo e inimigo fraco, encara.
   if (aggr < 0.3 && dist > 55 && enemyHp > 35) return 'avoid';
   return 'engage';
+}
+
+// 3.1 (feedback do gamerzim 2026-12-07): fim do tiroteio sem fim fora de
+// tela. Plano de rajada por contexto, PURO e testável:
+// - contra o jogador ou boss: rajada normal (a luta que ele vê importa);
+// - bot vs bot PERTO do jogador (<90 m): rajada curta, pausa maior;
+// - bot vs bot LONGE (>160 m): rajada curtíssima, pausa longa, SEM som e
+//   sem tracer (ninguém vê; só o dano escalado por botVsBot conta);
+// - no meio (90-160 m): rajada curta, pausa longa, som baixo e espaçado.
+// Retorna { burst:[min,max] tiros, pause:[min,max] s, audible, tracer, soundGain }.
+export function firePlan({ distToPlayer = Infinity, enemyIsPlayer = false, isBoss = false, aggression = 0.5 } = {}) {
+  const dist = distToPlayer == null ? Infinity : distToPlayer;
+  const aggr = clamp(aggression, 0, 1);
+  if (enemyIsPlayer || isBoss) {
+    return { burst: [6, 10], pause: [0.45, 1.0], audible: true, tracer: true, soundGain: 1 };
+  }
+  const calm = 1.35 - aggr * 0.55; // agressivo volta a atirar um pouco antes
+  if (dist > FAR_PLAYER_DIST) {
+    return { burst: [2, 4], pause: [2.8 * calm, 6.0 * calm], audible: false, tracer: false, soundGain: 0 };
+  }
+  if (dist > NEAR_PLAYER_DIST) {
+    return { burst: [3, 6], pause: [1.6 * calm, 3.4 * calm], audible: true, tracer: true, soundGain: 0.45 };
+  }
+  return { burst: [5, 9], pause: [0.9 * calm, 2.0 * calm], audible: true, tracer: true, soundGain: 0.8 };
 }

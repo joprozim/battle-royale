@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=3.0">
+<link rel="stylesheet" href="styles.css?v=3.1">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -84,7 +84,7 @@
         <div id="profile-title"></div>
       </div>
     </div>
-    <div id="lobby-title">ILHA <span>LARANJA</span></div>
+    <div id="lobby-title">ILHA <span>LARANJA</span><small>BATTLE ROYALE · 100 JOGADORES</small></div>
     <div id="currency-row">
       <div class="currency">🪙 <b id="coins-value">60.000</b></div>
       <div class="currency">🎽 <b id="skins-count">1</b> skins</div>
@@ -175,12 +175,13 @@
   <div id="lobby-bottom">
     <div id="mode-card">
       <div id="mode-name">🏆 BATTLE ROYALE</div>
-      <div id="mode-detail">Ilha Laranja 1700×1700 · 100 jogadores · solo ou ONLINE 🌐</div>
+      <div id="mode-detail">Ilha 1700×1700 · 100 jogadores · bots pros 🤖</div>
+      <div id="mode-badges"><span>🪂 Avião</span><span>👑 Bosses</span><span>🚗 Veículos</span><span>🌐 Online</span></div>
     </div>
     <button id="btn-play">▶ JOGAR SOLO</button>
     <button id="btn-online">🌐 ONLINE</button>
   </div>
-  <div id="lobby-version">Versão 3.0 · modo online, contas e amigos</div>
+  <div id="lobby-version">Versão 3.1 · bots pros, TTK justo e lobby novo</div>
 </div>
 
 
@@ -213,6 +214,6 @@
 <div id="loading" class="hidden">Carregando a ilha…</div>
 <div id="fade" aria-hidden="true"></div>
 
-<script type="module" src="src/main.js?v=3.0"></script>
+<script type="module" src="src/main.js?v=3.1"></script>
 </body>
 </html>

@@ -61,6 +61,8 @@ function simulate(seed) {
     skill: skillFromRoll(rnd()),
     lootLuck: rnd(), // quem loota rápido sobe de tier de arma antes
     heals: 1,        // kits de cura (limitados, como no jogo)
+    loot: 0,         // 3.1: itens pegos (bot pro loota de verdade)
+    shield: 0,
     healCd: 0,
   }));
   const aliveAt = new Map(); // t (múltiplo de 60) -> vivos totais
@@ -82,17 +84,22 @@ function simulate(seed) {
         b.hp = Math.min(96, b.hp + 45);
         b.heals--;
         b.healCd = 25;
-      } else if (rnd() < 0.0006 * DT) {
-        b.heals = Math.min(3, b.heals + 1); // achou outro kit no loot
+      }
+      // 3.1 bot pro: pousa no loot e coleta com frequência no início.
+      const lootRate = t < 90 ? 0.030 : t < 240 ? 0.012 : 0.004;
+      if (rnd() < lootRate * DT) {
+        b.loot++;
+        if (rnd() < 0.34) b.heals = Math.min(4, b.heals + 1);
+        if (rnd() < 0.22) { b.shield = 60; b.everShield = true; } // colete
       }
     }
 
     // Zona no fim: com o raio pequeno, uma fração dos bots é pega fora
     // dela a cada passo e toma o dano da fase (pode matar).
     if (zoneR <= 95) {
-      const danoZona = zoneR <= 40 ? 14 : 9;
+      const danoZona = zoneR <= 40 ? 8 : 6; // 3.1: DPS da zona revisado
       for (const b of aliveBots) {
-        if (rnd() < 0.012) {
+        if (rnd() < 0.010) {
           b.hp -= danoZona * DT * (0.6 + rnd() * 0.8);
           if (b.hp <= 0) b.alive = false;
         }
@@ -117,7 +124,7 @@ function simulate(seed) {
       // Distância da briga até o jogador: espalhada pela zona atual.
       const distToPlayer = Math.min(2 * zoneR, zoneR * 1.12 * Math.pow(rnd(), 0.72));
       const nearbyEnemies = rnd() < 0.55 ? 0 : rnd() < 0.72 ? 1 : rnd() < 0.9 ? 2 : 3;
-      const weaponTier = (b) => 1 + Math.min(4, Math.floor(t / 150 + b.lootLuck * 1.6));
+      const weaponTier = (b) => 1 + Math.min(4, Math.floor(b.loot / 2.2 + t / 260 + b.lootLuck)); // 3.1: loot vira arma melhor
 
       // Decisão estratégica dos dois lados: se alguém evita/recua, a
       // troca de tiros é curta e machuca bem menos.
@@ -137,11 +144,13 @@ function simulate(seed) {
       // Dano de uma briga inteira (várias rajadas), antes da escala do
       // pacing; o defensor responde com parte do dano.
       const burst = (att, def) =>
-        (110 + rnd() * 90) * att.skill.aimMult * (0.90 + 0.06 * weaponTier(att)) * brief * dmgScale;
+        (92 + rnd() * 76) * att.skill.aimMult * (0.90 + 0.06 * weaponTier(att)) * brief * dmgScale; // 3.1 TTK nerf
       const dmgToD = burst(a, d);
       const dmgToA = burst(d, a) * (0.45 + rnd() * 0.35);
       for (const [bot, dmg] of [[d, dmgToD], [a, dmgToA]]) {
-        bot.hp -= dmg;
+        const absorbed = Math.min(bot.shield || 0, dmg);
+        bot.shield -= absorbed;
+        bot.hp -= (dmg - absorbed);
         if (bot.hp <= 0) {
           if (lethal) bot.alive = false;
           else bot.hp = 6; // fora de tela: recua machucado, não morre
@@ -149,7 +158,9 @@ function simulate(seed) {
       }
     }
   }
-  return { aliveAt, duration };
+  const tierAt = (tt) => bots.filter((b) => 1 + Math.min(4, Math.floor(b.loot / 2.2 + tt / 260 + b.lootLuck)) >= 3).length;
+  return { aliveAt, duration, avgLoot: bots.reduce((x, b) => x + b.loot, 0) / bots.length,
+    tier3: tierAt(180), withShield: bots.filter((b) => b.everShield).length };
 }
 
 const results = [];
@@ -184,6 +195,7 @@ const alive60 = median(results.map((r) => r.aliveAt.get(60) ?? 2));
 console.log(`\nDuração até restar <= 2 vivos: mediana ${fmt(medDuration)} (${medDuration}s), p25 ${fmt(p25)}, p75 ${fmt(p75)}`);
 console.log(`Partidas entre 8 e 12 min: ${inTarget}/${MATCHES} (${((inTarget / MATCHES) * 100).toFixed(0)}%)`);
 console.log(`Vivos aos 60s (mediana): ${alive60}`);
+console.log(`Loot médio por bot: ${(results.reduce((x,r)=>x+r.avgLoot,0)/results.length).toFixed(1)} itens · arma tier>=3 (aprox. 180s): ${(results.reduce((x,r)=>x+r.tier3,0)/results.length).toFixed(0)}/99 bots · pegou colete: ${(results.reduce((x,r)=>x+r.withShield,0)/results.length).toFixed(0)}/99`);
 
 const okAlive = alive60 >= 88;
 const okDuration = medDuration >= 480 && medDuration <= 720;
