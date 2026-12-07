@@ -387,3 +387,37 @@ body.touch.hud-portrait #btn-vehicle { bottom: calc(var(--hud-edge) + env(safe-a
   #lobby-version { bottom:calc(160px + env(safe-area-inset-bottom));
     max-width:calc(100vw - 24px); font-size:11px; }
 }
+
+/* ---------- 3.0: Online (conta, amigos, ilha de espera) ---------- */
+#btn-online { pointer-events:auto; cursor:pointer; border:2px solid #7fe3ff; border-radius:16px; padding:13px 44px; font-size:22px; font-weight:900; letter-spacing:1px; color:#eaf9ff; background:linear-gradient(180deg,#1b7fb8,#0d4d73); box-shadow:0 6px 0 #08334d, 0 12px 26px rgba(0,0,0,.5); transition:transform .08s; }
+#btn-online:active { transform:translateY(4px); box-shadow:0 2px 0 #08334d; }
+#panel-online h3 { color:#ffd9a8; margin:14px 0 8px; font-size:17px; }
+.online-label { display:block; font-size:13px; font-weight:800; color:#ffd9a8; margin:12px 0 5px; }
+.online-row { display:flex; gap:8px; margin-bottom:8px; }
+.online-row.wrap { flex-wrap:wrap; }
+.online-row input { flex:1; min-width:0; pointer-events:auto; border:2px solid rgba(255,255,255,.3); border-radius:11px; padding:10px 12px; font-size:15px; color:#fff; background:rgba(4,22,34,.85); }
+.online-row input::placeholder { color:rgba(255,255,255,.45); }
+.online-row button, .friend-invite { pointer-events:auto; cursor:pointer; border:2px solid rgba(255,255,255,.3); border-radius:11px; padding:10px 14px; font-size:14.5px; font-weight:900; color:#fff; background:linear-gradient(100deg, rgba(12,58,84,.95), rgba(27,127,184,.85)); }
+.online-row button:active { transform:scale(.97); }
+#online-pin { flex:0 1 130px; }
+.online-big { width:100%; pointer-events:auto; cursor:pointer; border:none; border-radius:14px; padding:15px 18px; margin:10px 0; font-size:18px; font-weight:900; color:#eaf9ff; background:linear-gradient(180deg,#21a6e0,#0d6ea8); box-shadow:0 6px 0 #084a70, 0 12px 24px rgba(0,0,0,.45); }
+.online-big:active { transform:translateY(4px); box-shadow:0 2px 0 #084a70; }
+.online-profile { background:rgba(4,22,34,.7); border:1px solid rgba(255,255,255,.22); border-radius:12px; padding:10px 12px; font-size:14.5px; line-height:1.45; margin-top:6px; }
+#online-status.online-error, #wait-status.online-error { color:#ffb3a0; }
+#online-invite-banner { background:rgba(240,100,0,.9); border-radius:12px; padding:10px 12px; margin-bottom:10px; font-weight:800; }
+#online-invite-banner button { pointer-events:auto; cursor:pointer; border:none; border-radius:9px; padding:7px 12px; font-weight:900; background:#ffd23f; color:#4a2400; margin-left:6px; }
+.friend-row { display:flex; align-items:center; justify-content:space-between; gap:8px; background:rgba(4,22,34,.6); border-radius:11px; padding:8px 12px; margin-bottom:6px; font-size:14.5px; }
+.friend-row small { color:rgba(255,255,255,.6); }
+#online-wait { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:14px; background:rgba(4,24,36,.55); }
+.wait-card { width:min(520px,96vw); max-height:92dvh; overflow-y:auto; background:rgba(7,32,47,.96); border:2px solid rgba(127,227,255,.65); border-radius:22px; padding:20px 22px; box-shadow:0 24px 60px rgba(0,0,0,.65); }
+.wait-card h2 { color:#bfeaff; margin-bottom:6px; }
+.wait-card p { line-height:1.5; color:#e8f4fb; margin-bottom:10px; }
+#wait-list { display:flex; flex-wrap:wrap; gap:6px; max-height:34dvh; overflow-y:auto; margin-bottom:8px; }
+.wait-slot { border-radius:999px; padding:5px 11px; font-size:13.5px; font-weight:800; background:rgba(255,255,255,.1); }
+.wait-slot.human { background:rgba(33,166,224,.5); border:1px solid #7fe3ff; }
+.wait-slot.bot { color:rgba(255,255,255,.75); }
+@media (max-height:500px) {
+  #btn-online { padding:10px 32px; font-size:18px; }
+  .wait-card { padding:14px 16px; }
+  #wait-list { max-height:26dvh; }
+}

@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"^8.18.0"},"description":"Servidor WebSocket do Ilha Laranja 3.0 (roda no celular via Termux)","engines":{"node":">=18"},"main":"server.js","name":"ilha-laranja-server","private":true,"scripts":{"start":"node server.js","test":"node test-integration.js"},"version":"3.0.0"}

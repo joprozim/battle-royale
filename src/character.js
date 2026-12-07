@@ -3,10 +3,14 @@
 // pernas e braços articulados (animação de correr/pular) e arma detalhada.
 // 2.3: altura total 2,10 m (modelo base de 2,00 m x escala 1,05, +10%);
 // hitbox/headshot não mudaram.
+// 3.0: rosto/roupa refinados (brilho nos olhos, sobrancelha, nariz,
+// laterais do cabelo, gola, mangas, bolsos/zíper, cadarço/sola) com
+// geometrias compartilhadas e materiais já existentes — proporções,
+// altura e hitbox iguais.
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=2.5';
+import { getTexture } from './textures.js?v=3.0';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
@@ -34,6 +38,18 @@ const gunSightGeo = new THREE.BoxGeometry(0.06, 0.1, 0.16);
 const gunStockGeo = new THREE.BoxGeometry(0.09, 0.18, 0.24);
 const blobGeo = new THREE.CircleGeometry(0.58, 20);
 const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+// 3.0: peças de detalhe compartilhadas por todos os personagens.
+const eyeShineGeo = new THREE.BoxGeometry(0.022, 0.03, 0.012);
+const browGeo = new THREE.BoxGeometry(0.3, 0.032, 0.03);
+const noseGeo = new THREE.BoxGeometry(0.07, 0.12, 0.05);
+const hairSideGeo = new THREE.BoxGeometry(0.07, 0.36, 0.4);
+const collarGeo = new THREE.BoxGeometry(0.46, 0.09, 0.42);
+const cuffGeo = new THREE.BoxGeometry(0.215, 0.15, 0.215);
+const zipperGeo = new THREE.BoxGeometry(0.05, 0.5, 0.03);
+const pocketGeo = new THREE.BoxGeometry(0.17, 0.15, 0.045);
+const soleGeo = new THREE.BoxGeometry(0.29, 0.05, 0.44);
+const laceGeo = new THREE.BoxGeometry(0.17, 0.03, 0.16);
+const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
 const SKIN_TONES = [0xf2c49b, 0xe8b088, 0xc68642, 0x8d5524, 0xffdbac, 0xa0663a];
 const HAIR_COLORS = [0x2b2118, 0x4a3220, 0x111111, 0x8a5a2b, 0xd9b36c, 0x555555];
@@ -121,6 +137,8 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     pivot.position.set(0.16 * side, 0.8, 0);
     add(pivot, legGeo, mats.calca, 0, -0.37, 0, true);
     add(pivot, shoeGeo, mats.tenis, 0, -0.74, -0.05);
+    add(pivot, soleGeo, whiteMat, 0, -0.78, -0.05);   // 3.0: sola branca
+    add(pivot, laceGeo, whiteMat, 0, -0.66, -0.13);   // 3.0: cadarços
     group.add(pivot);
     return pivot;
   };
@@ -130,6 +148,11 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   // Tronco, colete, cinto e mochila (frente do personagem = -Z local)
   const torso = add(group, torsoGeo, mats.camisa, 0, 1.12, 0, true);
   add(group, vestGeo, mats.colete, 0, 1.16, 0, true);
+  // 3.0: gola, zíper central e bolsos do colete (frente = -Z local)
+  add(group, collarGeo, mats.bone, 0, 1.5, 0);
+  add(group, zipperGeo, mats.escuro, 0, 1.16, -0.225);
+  add(group, pocketGeo, mats.mochila, -0.18, 1.0, -0.225);
+  add(group, pocketGeo, mats.mochila, 0.18, 1.0, -0.225);
   add(group, beltGeo, mats.escuro, 0, 0.78, 0);
   add(group, backpackGeo, mats.mochila, 0, 1.14, 0.33, true);
   add(group, backpackFlapGeo, mats.colete, 0, 1.38, 0.33);
@@ -138,6 +161,11 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const head = add(group, headGeo, mats.pele, 0, 1.7, 0, true);
   add(group, eyeGeo, mats.escuro, -0.1, 1.74, -0.21);
   add(group, eyeGeo, mats.escuro, 0.1, 1.74, -0.21);
+  // 3.0: brilho nos olhos, sobrancelha e nariz
+  add(group, eyeShineGeo, whiteMat, -0.115, 1.765, -0.232);
+  add(group, eyeShineGeo, whiteMat, 0.085, 1.765, -0.232);
+  add(group, browGeo, mats.cabelo, 0, 1.825, -0.21);
+  add(group, noseGeo, mats.pele, 0, 1.66, -0.215);
   add(group, mouthGeo, mats.escuro, 0, 1.58, -0.21);
   // 2.2: óculos escuros (jogador sempre; ~40% dos bots, determinístico).
   // 2.5: guardado para sumir na skin Papai Noel (barba/gorro aparecem).
@@ -156,6 +184,9 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const hairGroup = new THREE.Group();
   add(hairGroup, hairTopGeo, mats.cabelo, 0, 1.92, 0.02, true);
   add(hairGroup, hairBackGeo, mats.cabelo, 0, 1.78, 0.18);
+  // 3.0: laterais do cabelo descendo ao lado do rosto
+  add(hairGroup, hairSideGeo, mats.cabelo, -0.215, 1.76, 0.02);
+  add(hairGroup, hairSideGeo, mats.cabelo, 0.215, 1.76, 0.02);
   estilos.cabelo = hairGroup;
   const mohawkGroup = new THREE.Group();
   add(mohawkGroup, mohawkGeo, mats.cabelo, 0, 1.86, 0, true);
@@ -163,6 +194,8 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const bandanaGroup = new THREE.Group();
   add(bandanaGroup, bandanaGeo, mats.bone, 0, 1.9, 0, true);
   add(bandanaGroup, hairBackGeo, mats.cabelo, 0, 1.72, 0.18);
+  add(bandanaGroup, hairSideGeo, mats.cabelo, -0.215, 1.7, 0.02);
+  add(bandanaGroup, hairSideGeo, mats.cabelo, 0.215, 1.7, 0.02);
   estilos.bandana = bandanaGroup;
   // 2.0: capacete com viseira (skins do passe/astronauta e alguns bots)
   const helmetGroup = new THREE.Group();
@@ -198,6 +231,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     const pivot = new THREE.Group();
     pivot.position.set(0.42 * side, 1.42, 0);
     add(pivot, armGeo, mats.camisa, 0, -0.3, 0, true);
+    add(pivot, cuffGeo, mats.bone, 0, -0.5, 0); // 3.0: manga/punho
     add(pivot, handGeo, mats.pele, 0, -0.64, 0);
     group.add(pivot);
     return pivot;

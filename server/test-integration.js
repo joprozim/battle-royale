@@ -1,0 +1,372 @@
+'use strict';
+
+// Teste de integração do servidor do Ilha Laranja 3.0.
+// Sobe o servidor de verdade (processo separado, porta efêmera, data.json
+// temporário) e joga o fluxo com 3 clientes WebSocket:
+// registrar 2 contas + login + convidado, amigo por código, queue na mesma
+// sala, terceiro entra pelo código, bots preenchem, host dá startNow,
+// matchStart igual pra todos, relays (state/shot/hit/botHit/botState/...),
+// morte, desconectar e reconectar com token voltando pra sala, resultado
+// contando 1x só e sala encerrada recusando entrada.
+//
+// Rodar: npm install && node test-integration.js   (ou: npm test)
+
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const WebSocket = require('ws');
+
+let checks = 0;
+function check(condition, message) {
+  checks += 1;
+  assert.ok(condition, message);
+  console.log(`  ✓ ${message}`);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+class Client {
+  constructor(label, url) {
+    this.label = label;
+    this.messages = [];
+    this.waiters = [];
+    this.ws = new WebSocket(url);
+    this.ws.on('message', (data) => {
+      const msg = JSON.parse(data.toString('utf8'));
+      this.messages.push(msg);
+      this.waiters = this.waiters.filter((waiter) => !waiter.tryResolve(msg));
+    });
+  }
+
+  static async connect(label, url) {
+    const client = new Client(label, url);
+    await new Promise((resolve, reject) => {
+      client.ws.once('open', resolve);
+      client.ws.once('error', reject);
+    });
+    return client;
+  }
+
+  send(msg) {
+    this.ws.send(JSON.stringify(msg));
+  }
+
+  waitFor(predicate, description, timeoutMs = 10_000) {
+    const existing = this.messages.find(predicate);
+    if (existing) return Promise.resolve(existing);
+    return new Promise((resolve, reject) => {
+      const waiter = {
+        tryResolve: (msg) => {
+          if (!predicate(msg)) return false;
+          clearTimeout(timer);
+          resolve(msg);
+          return true;
+        },
+      };
+      const timer = setTimeout(() => {
+        this.waiters = this.waiters.filter((w) => w !== waiter);
+        reject(new Error(`${this.label}: tempo esgotado esperando ${description}. Recebido: ${JSON.stringify(this.messages.map((m) => m.t))}`));
+      }, timeoutMs);
+      this.waiters.push(waiter);
+    });
+  }
+
+  count(predicate) {
+    return this.messages.filter(predicate).length;
+  }
+
+  async close() {
+    if (this.ws.readyState === WebSocket.CLOSED) return;
+    const closed = new Promise((resolve) => this.ws.once('close', resolve));
+    this.ws.close();
+    await Promise.race([closed, sleep(1000)]);
+    try { this.ws.terminate(); } catch { /* já fechou */ }
+  }
+}
+
+async function startServer(dataFile) {
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: __dirname,
+    env: { ...process.env, PORT: '0', DATA_FILE: dataFile },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  const port = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`servidor não subiu. stdout=${stdout} stderr=${stderr}`)), 10_000);
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+      const match = stdout.match(/ws:\/\/localhost:(\d+)/);
+      if (match) {
+        clearTimeout(timer);
+        resolve(Number(match[1]));
+      }
+    });
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`servidor saiu com código ${code}. stdout=${stdout} stderr=${stderr}`));
+    });
+  });
+  return { child, port };
+}
+
+async function main() {
+  const startedAt = Date.now();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilha-laranja-test-'));
+  const dataFile = path.join(tmpDir, 'data.json');
+  const { child, port } = await startServer(dataFile);
+  const url = `ws://127.0.0.1:${port}`;
+  const clients = [];
+  const connect = async (label) => {
+    const client = await Client.connect(label, url);
+    clients.push(client);
+    return client;
+  };
+
+  try {
+    console.log(`Servidor de teste em ${url} (data temporário em ${dataFile})`);
+
+    console.log('Health HTTP:');
+    const health = await (await fetch(`http://127.0.0.1:${port}/`)).json();
+    check(health.ok === true && health.game === 'ilha-laranja', 'GET / responde {ok:true, game:"ilha-laranja"}');
+    check(health.rooms === 0 && health.players === 0, 'health começa com 0 salas e 0 jogadores');
+
+    console.log('Contas: registrar 2 + login + convidado:');
+    let ana = await connect('Ana');
+    ana.send({ t: 'register', name: 'AnaTeste', pin: '1234' });
+    const anaAuth = await ana.waitFor((m) => m.t === 'authOk', 'authOk da Ana');
+    check(/^IL-[A-Z0-9]{6}$/.test(anaAuth.profile.code), `Ana ganhou código de jogador ${anaAuth.profile.code}`);
+    check(anaAuth.profile.level === 1 && anaAuth.profile.guest === false, 'Ana nível 1, conta registrada');
+    check(typeof anaAuth.token === 'string' && anaAuth.token.length >= 20, 'Ana recebeu token de sessão');
+    const anaId = anaAuth.profile.id;
+
+    const beto = await connect('Beto');
+    beto.send({ t: 'register', name: 'BetoTeste', pin: '5678' });
+    const betoAuth = await beto.waitFor((m) => m.t === 'authOk', 'authOk do Beto');
+    const betoId = betoAuth.profile.id;
+    const betoToken = betoAuth.token;
+    check(betoAuth.profile.code !== anaAuth.profile.code, 'códigos de jogador são únicos');
+
+    // Login de verdade: fecha o socket da Ana e entra com nome+PIN.
+    await ana.close();
+    await sleep(250);
+    ana = await connect('Ana (login)');
+    ana.send({ t: 'login', name: 'anatestE', pin: '1234' }); // nome é case-insensitive
+    const anaLogin = await ana.waitFor((m) => m.t === 'authOk', 'authOk do login da Ana');
+    check(anaLogin.profile.id === anaId, 'login com nome+PIN voltou na mesma conta');
+
+    const caio = await connect('Caio');
+    caio.send({ t: 'guest', name: 'CaioTeste' });
+    const caioAuth = await caio.waitFor((m) => m.t === 'authOk', 'authOk do convidado');
+    const caioId = caioAuth.profile.id;
+    check(caioAuth.profile.guest === true && /^IL-/.test(caioAuth.profile.code), 'convidado tem sessão efêmera com código');
+
+    console.log('Amigos por código:');
+    ana.send({ t: 'friendAdd', code: betoAuth.profile.code });
+    const anaFriends = await ana.waitFor(
+      (m) => m.t === 'friends' && m.list.some((f) => f.id === betoId),
+      'lista de amigos da Ana com o Beto',
+    );
+    check(anaFriends.list.find((f) => f.id === betoId).online === true, 'Beto aparece online para a Ana');
+    const betoFriends = await beto.waitFor(
+      (m) => m.t === 'friends' && m.list.some((f) => f.id === anaId),
+      'lista de amigos do Beto com a Ana',
+    );
+    check(betoFriends.list.some((f) => f.id === anaId), 'amizade é mútua (Beto também vê a Ana)');
+
+    console.log('Matchmaking: queue dos dois na mesma sala, terceiro pelo código:');
+    ana.send({ t: 'queue', skin: 'noel' });
+    const anaRoom = await ana.waitFor((m) => m.t === 'room', 'sala da Ana');
+    const roomCode = anaRoom.room.code;
+    check(roomCode.length === 5, `sala criada com código curto ${roomCode}`);
+    check(anaRoom.room.hostId === anaId && anaRoom.room.humans === 1, 'Ana é a host da sala nova');
+    check(anaRoom.room.slots[0].skin === 'noel', 'skin da Ana guardada no slot');
+
+    ana.send({ t: 'invite', friendId: betoId });
+    const invited = await beto.waitFor((m) => m.t === 'invited', 'convite pro Beto');
+    check(invited.roomCode === roomCode && invited.fromName === 'AnaTeste', 'amigo online recebeu convite com o código da sala');
+
+    beto.send({ t: 'queue', skin: 'praia' });
+    const betoRoom = await beto.waitFor((m) => m.t === 'room' && m.room.humans === 2, 'sala do Beto com 2 humanos');
+    check(betoRoom.room.code === roomCode, 'queue do Beto caiu na MESMA sala da Ana');
+
+    caio.send({ t: 'joinRoom', code: roomCode, skin: 'samurai' });
+    const caioRoom = await caio.waitFor((m) => m.t === 'room' && m.room.humans === 3, 'sala do Caio com 3 humanos');
+    check(caioRoom.room.code === roomCode, 'terceiro entrou pelo código da sala');
+
+    console.log('Bots preenchendo a ilha de espera:');
+    const filled = await ana.waitFor(
+      (m) => m.t === 'room' && m.room.bots >= 3,
+      'bots entrando aos poucos',
+      8_000,
+    );
+    check(filled.room.slots.length === filled.room.humans + filled.room.bots, `slots = humanos + bots (${filled.room.humans}+${filled.room.bots})`);
+    check(filled.room.total === 100, 'total da sala é 100');
+    const botSlot = filled.room.slots.find((s) => s.kind === 'bot');
+    check(botSlot && typeof botSlot.name === 'string' && botSlot.name.length > 0, `bot tem nome pt-BR (${botSlot && botSlot.name})`);
+
+    beto.send({ t: 'startNow' });
+    const notHost = await beto.waitFor((m) => m.t === 'error', 'erro de startNow de não-host');
+    check(/host/i.test(notHost.msg), 'só o host pode dar startNow');
+
+    console.log('Host dá startNow: countdown 3s e matchStart igual pra todos:');
+    ana.send({ t: 'startNow' });
+    const countdown = await ana.waitFor(
+      (m) => m.t === 'room' && m.room.state === 'countdown',
+      'countdown da sala',
+    );
+    check(countdown.room.countdown >= 1 && countdown.room.countdown <= 3, `countdown de ${countdown.room.countdown}s`);
+    check(countdown.room.bots === 97 && countdown.room.slots.length === 100, 'bots completaram até 100 na hora do start');
+
+    const [anaStart, betoStart, caioStart] = await Promise.all([
+      ana.waitFor((m) => m.t === 'matchStart', 'matchStart da Ana', 8_000),
+      beto.waitFor((m) => m.t === 'matchStart', 'matchStart do Beto', 8_000),
+      caio.waitFor((m) => m.t === 'matchStart', 'matchStart do Caio', 8_000),
+    ]);
+    check(anaStart.seed === betoStart.seed && betoStart.seed === caioStart.seed, `seed igual pra todos (${anaStart.seed})`);
+    check(anaStart.roster.length === 3, 'roster com os 3 humanos');
+    check(anaStart.hostId === anaId && anaStart.roomCode === roomCode, 'matchStart traz host e código da sala');
+    check(anaStart.roster.find((r) => r.id === anaId).skin === 'noel', 'skin vai no roster');
+    check(Array.isArray(anaStart.botNames) && anaStart.botNames.length === 97, `matchStart traz botNames com 97 nomes (${anaStart.botNames[0]}, ${anaStart.botNames[1]}, ...)`);
+    check(JSON.stringify(anaStart.botNames) === JSON.stringify(caioStart.botNames), 'botNames iguais pra todos');
+
+    caio.send({ t: 'ping' });
+    await caio.waitFor((m) => m.t === 'pong', 'pong do Caio');
+    check(true, 'ping responde pong');
+
+    console.log('Relay dentro da partida:');
+    beto.send({
+      t: 'state',
+      s: { x: 5000, y: 999, z: 0, yaw: 1.5, hp: 250, shield: 40, weapon: 'fuzil', crouch: false, drop: true, alive: true, veh: null },
+    });
+    const stateAtAna = await ana.waitFor((m) => m.t === 'state' && m.id === betoId, 'state do Beto na Ana');
+    await caio.waitFor((m) => m.t === 'state' && m.id === betoId, 'state do Beto no Caio');
+    check(stateAtAna.s.x === 820 && stateAtAna.s.y === 170 && stateAtAna.s.hp === 100, 'state validado/clampado (raio 820, y 170, hp 100)');
+    await sleep(300);
+    check(beto.count((m) => m.t === 'state' && m.id === betoId) === 0, 'state não ecoa pro próprio remetente');
+
+    ana.send({ t: 'shot', to: [10, 2, 10], weapon: 'fuzil', bot: 7 });
+    const botShot = await beto.waitFor((m) => m.t === 'shot' && m.bot === 7, 'tiro de bot do host');
+    check(botShot.id === anaId && botShot.weapon === 'fuzil', 'shot do host preserva o campo bot (índice 7)');
+    beto.send({ t: 'shot', to: [0, 1, 0], weapon: 'pistola' });
+    const humanShot = await ana.waitFor((m) => m.t === 'shot' && m.id === betoId, 'tiro humano do Beto');
+    check(humanShot.bot === undefined, 'shot humano não ganha campo bot');
+
+    ana.send({ t: 'hit', targetId: betoId, dmg: 999, head: true, weapon: 'sniper' });
+    const hit = await beto.waitFor((m) => m.t === 'hit', 'hit na vítima');
+    check(hit.fromId === anaId && hit.dmg === 120 && hit.head === true, 'hit entre humanos chega só na vítima, dano clampado em 120');
+    await sleep(300);
+    check(caio.count((m) => m.t === 'hit') === 0, 'terceiro não recebe o hit');
+
+    beto.send({ t: 'botHit', bot: 0, dmg: 30, head: false });
+    const botHit = await ana.waitFor((m) => m.t === 'botHit', 'botHit no host');
+    check(botHit.bot === 0 && botHit.fromId === betoId && botHit.dmg === 30, 'botHit chega no host');
+    await sleep(300);
+    check(caio.count((m) => m.t === 'botHit') === 0 && beto.count((m) => m.t === 'botHit') === 0, 'botHit NÃO chega nos outros (só host)');
+
+    ana.send({ t: 'botState', bots: [[0, 10, 1, 20, 100], [1, -5, 1, 8, 80]], zone: { x: 0, z: 0, r: 500 }, matchTime: 42 });
+    const botState = await beto.waitFor((m) => m.t === 'botState' && m.matchTime === 42, 'botState do host');
+    await caio.waitFor((m) => m.t === 'botState' && m.matchTime === 42, 'botState no Caio');
+    check(botState.bots.length === 2 && botState.zone.r === 500, 'botState do host é relayado pros outros');
+    beto.send({ t: 'botState', bots: [], zone: null, matchTime: 999 });
+    await sleep(300);
+    check(ana.count((m) => m.t === 'botState' && m.matchTime === 999) === 0, 'botState de não-host é ignorado');
+
+    ana.send({ t: 'dmg', targetId: betoId, dmg: 25, fromName: anaStart.botNames[0], head: false });
+    const dmg = await beto.waitFor((m) => m.t === 'dmg', 'dano de bot no Beto');
+    check(dmg.dmg === 25 && dmg.fromName === anaStart.botNames[0], 'dmg (bot machucou humano) só do host, direto na vítima');
+
+    ana.send({ t: 'botDeath', bot: 1, killerName: 'AnaTeste' });
+    await beto.waitFor((m) => m.t === 'botDeath' && m.bot === 1, 'botDeath relayado');
+    check(true, 'botDeath do host é relayado');
+
+    beto.send({ t: 'loot', id: 'loot-1' });
+    await ana.waitFor((m) => m.t === 'loot' && m.id === 'loot-1', 'loot relayado');
+    caio.send({ t: 'barrier', x: 5, y: 1, z: 5, yaw: 0.5 });
+    await ana.waitFor((m) => m.t === 'barrier' && m.fromId === caioId, 'barrier relayada');
+    caio.send({ t: 'smoke', x: 6, y: 1, z: 6 });
+    await ana.waitFor((m) => m.t === 'smoke' && m.fromId === caioId, 'smoke relayada');
+    check(true, 'loot, barrier e smoke são relayados na sala');
+
+    caio.send({ t: 'death', killerId: anaId, killerName: 'AnaTeste', head: true });
+    const death = await ana.waitFor((m) => m.t === 'death' && m.id === caioId, 'morte do Caio');
+    await beto.waitFor((m) => m.t === 'death' && m.id === caioId, 'morte do Caio no Beto');
+    check(death.killerName === 'AnaTeste' && death.head === true, 'death da vítima é relayada pros outros');
+
+    console.log('Desconectar e reconectar com token volta pra sala:');
+    await beto.close();
+    await sleep(400);
+    const betoBack = await connect('Beto (reconexão)');
+    betoBack.send({ t: 'auth', token: betoToken });
+    const betoReAuth = await betoBack.waitFor((m) => m.t === 'authOk', 'authOk da reconexão');
+    check(betoReAuth.profile.id === betoId, 'token reconecta na mesma conta');
+    const betoReStart = await betoBack.waitFor((m) => m.t === 'matchStart', 'matchStart da reconexão');
+    check(betoReStart.seed === anaStart.seed && betoReStart.roomCode === roomCode, 'reconexão volta pra mesma sala/partida');
+    check(betoReStart.elapsed > 0, `matchStart da reconexão traz elapsed (${betoReStart.elapsed}s)`);
+    check(betoReStart.deadHumans.includes(caioId), 'reconexão sabe quem já morreu (deadHumans)');
+    check(betoReStart.deadBots.includes(1), 'reconexão sabe dos bots mortos (deadBots)');
+    check(betoReStart.takenLoot.includes('loot-1'), 'reconexão sabe do loot pego (takenLoot)');
+    check(betoReStart.botNames.length === 97 && betoReStart.botNames[0] === anaStart.botNames[0], 'reconexão recebe os mesmos botNames');
+
+    betoBack.send({
+      t: 'state',
+      s: { x: 1, y: 1, z: 1, yaw: 0, hp: 55, shield: 0, weapon: 'pistola', crouch: true, drop: false, alive: true, veh: null },
+    });
+    await ana.waitFor((m) => m.t === 'state' && m.id === betoId && m.s.hp === 55, 'state do Beto reconectado');
+    check(true, 'jogador reconectado volta a relayar state na sala');
+
+    console.log('Resultado conta 1x por partida e encerra a sala:');
+    betoBack.send({ t: 'result', position: 2, kills: 3, won: false });
+    const betoResult = await betoBack.waitFor(
+      (m) => m.t === 'authOk' && m.profile.stats.matches === 1,
+      'stats do Beto após resultado',
+    );
+    check(betoResult.profile.stats.kills === 3 && betoResult.profile.stats.best === 2, 'stats atualizadas (1 partida, 3 kills, melhor posição 2)');
+    betoBack.send({ t: 'result', position: 1, kills: 99, won: true });
+    await sleep(400);
+    const betoStats = betoBack.messages.filter((m) => m.t === 'authOk').at(-1).profile.stats;
+    check(betoStats.matches === 1 && betoStats.kills === 3 && betoStats.wins === 0, 'segundo result na mesma partida NÃO conta de novo');
+
+    ana.send({ t: 'result', position: 1, kills: 5, won: true });
+    const anaResult = await ana.waitFor(
+      (m) => m.t === 'authOk' && m.profile.stats.wins === 1,
+      'vitória da Ana',
+    );
+    check(anaResult.profile.stats.matches === 1 && anaResult.profile.stats.best === 1, 'vitória registrada nas stats da Ana');
+
+    const duda = await connect('Duda');
+    duda.send({ t: 'guest', name: 'DudaTeste' });
+    await duda.waitFor((m) => m.t === 'authOk', 'authOk da Duda');
+    duda.send({ t: 'joinRoom', code: roomCode });
+    const endedError = await duda.waitFor((m) => m.t === 'error', 'erro ao entrar em sala encerrada');
+    check(/terminou/.test(endedError.msg), `sala encerrada recusa entrada ("${endedError.msg}")`);
+
+    console.log('Persistência segura no data.json:');
+    const rawData = fs.readFileSync(dataFile, 'utf8');
+    const data = JSON.parse(rawData);
+    check(data.accounts.length === 2, 'data.json tem as 2 contas (convidado não persiste)');
+    check(data.accounts.every((a) => a.pinHash && a.pinSalt && !('pin' in a)), 'PIN guardado só como hash scrypt+salt');
+    check(!rawData.includes(betoToken) && !rawData.includes(anaLogin.token), 'token de sessão guardado só como hash');
+
+    const healthEnd = await (await fetch(`http://127.0.0.1:${port}/`)).json();
+    check(healthEnd.rooms === 1 && healthEnd.players === 4, `health final: ${healthEnd.rooms} sala, ${healthEnd.players} jogadores online`);
+
+    const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+    console.log(`\n✅ Teste de integração passou: ${checks} verificações em ${seconds}s (sala ${roomCode}, seed ${anaStart.seed}, roster 3, 97 bots).`);
+  } finally {
+    for (const client of clients) await client.close();
+    child.kill('SIGTERM');
+    await Promise.race([new Promise((resolve) => child.once('exit', resolve)), sleep(2000)]);
+    try { child.kill('SIGKILL'); } catch { /* já saiu */ }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+main().catch((err) => {
+  console.error(`\n❌ Teste de integração falhou após ${checks} verificações:`);
+  console.error(err);
+  process.exit(1);
+});

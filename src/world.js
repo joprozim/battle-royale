@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=2.5';
-import { MAP_SIZE } from './config.js?v=2.5';
+import { seededRng } from './utils.js?v=3.0';
+import { MAP_SIZE } from './config.js?v=3.0';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 
@@ -92,17 +92,35 @@ function instanced(geo, material, transforms, colors = null) {
   return mesh;
 }
 
-export function buildWorld(scene) {
-  const rng = seededRng(20261206);
+// 3.0: seed parametrizável (padrão = mapa atual, igual em toda partida;
+// outra seed gera outra disposição com o mesmo layout/regras).
+export function buildWorld(scene, seed = 20261206) {
+  const rng = seededRng(seed);
   const colliders = [];
   const lootPoints = [];
   const half = MAP_SIZE / 2;
 
-  // Céu, névoa e luzes
-  scene.background = new THREE.Color(0x8fd3f4);
-  scene.fog = new THREE.Fog(0x8fd3f4, 390, 1580); // 2.5: mapa maior
-  scene.add(new THREE.HemisphereLight(0xd8f2ff, 0x5d8a4a, 0.95));
-  const sun = new THREE.DirectionalLight(0xfff2d8, 1.65);
+  // Céu, névoa e luzes (3.0: dome com degradê + brilho do sol, névoa
+  // combinando com o horizonte e luz um pouco mais quente/viva).
+  // Fundo = cor do horizonte, para casar com a névoa se o dome sair de vista.
+  scene.background = new THREE.Color(0xc4e8f4);
+  scene.fog = new THREE.Fog(0xc4e8f4, 430, 1650);
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(1200, 24, 14),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      depthFunc: THREE.LessEqualDepth,
+      vertexShader: 'varying vec3 vP;void main(){vP=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
+      fragmentShader: 'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.45+.14,0.,1.);vec3 c=mix(vec3(.77,.91,.96),vec3(.45,.75,.94),smoothstep(0.,.55,h));c=mix(c,vec3(.20,.48,.82),smoothstep(.5,1.,h));float s=pow(max(dot(d,normalize(vec3(.55,.62,.36))),0.),90.);c+=vec3(1.,.88,.62)*s*.55;gl_FragColor=vec4(c,1.);}',
+    }),
+  );
+  // gl_Position.z = w prende o dome no plano distante (nunca é cortado
+  // pela câmera, mesmo com far curto no chão) e ele desenha primeiro.
+  skyDome.renderOrder = -1;
+  skyDome.frustumCulled = false;
+  scene.add(skyDome);
+  scene.add(new THREE.HemisphereLight(0xe3f4ff, 0x6a9a52, 1.0));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.72);
   sun.position.set(120, 180, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
