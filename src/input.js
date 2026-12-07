@@ -5,7 +5,7 @@
 // window — não no botão — então segurar o botão de atirar e arrastar o dedo
 // para fora dele continua atirando e girando a mira, ao mesmo tempo em que
 // outro dedo usa o joystick e um terceiro ajusta a mira arrastando a tela.
-import { clamp } from './utils.js?v=3.1';
+import { clamp } from './utils.js?v=3.2';
 
 const LOOK_FACTOR = 2.4;  // multiplicador do arrasto de olhar no celular
 const FIRE_FACTOR = 2.3;  // idem arrastando com o dedo no botão de atirar
@@ -77,7 +77,8 @@ export class Input {
       const map = {
         Space: 'jump', KeyR: 'reload', KeyQ: 'swap', Digit1: 'weapon1', Digit2: 'weapon2',
         KeyF: 'barrier', KeyH: 'heal', Digit4: 'heal', KeyE: 'vehicle', KeyG: 'smoke', KeyT: 'energy',
-        KeyC: 'crouch', ControlLeft: 'crouch', // 2.2: agachar
+        KeyC: 'crouch', ControlLeft: 'crouch', // 2.2: agachar (correndo = slide 3.2)
+        KeyB: 'grenade', KeyN: 'grenadeCycle', // 3.2: utilitários
       };
       if (map[e.code]) this.onAction(map[e.code]);
     });
@@ -271,6 +272,13 @@ export class Input {
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
     return { x, y, magnitude: clamp(len, 0, 1) };
+  }
+
+  // 3.2: inclinar (lean) segurando Z/X no PC — Q/E já são trocar arma/
+  // veículo, então lean não rouba tecla existente. Touch: sem botão novo
+  // (cluster intacto); slide/vault cobrem o movimento no celular.
+  get lean() {
+    return (this.keys.has('KeyX') ? 1 : 0) - (this.keys.has('KeyZ') ? 1 : 0);
   }
 
   get running() {

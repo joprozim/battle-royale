@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS } from './config.js?v=3.1';
+import { MAP_RADIUS } from './config.js?v=3.2';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -80,6 +80,9 @@ export class Hud {
       bossBar: $('boss-bar'), bossName: $('boss-name'), bossFill: $('boss-fill'),
       btnHeal: $('btn-heal'), btnBarrier: $('btn-barrier'),
       btnSmoke: $('btn-smoke'), btnEnergy: $('btn-energy'),
+      btnGrenade: $('btn-grenade'), grenades: $('grenades'),
+      dmgArc: $('damage-arc'), killBanner: $('kill-banner'),
+      soundLayer: $('sound-indicators'), flashFx: $('flash-fx'),
     };
     // 2.4: escala da HUD conforme a tela; recalcula ao girar/redimensionar.
     this.layout = applyHudLayout();
@@ -90,6 +93,20 @@ export class Hud {
     this.toastTimer = 0;
     this.centerTimer = 0;
     this.hitTimer = 0;
+    this.killTimer = 0;
+    this.arcTimer = 0;
+    this.flashTimer = 0;
+    // 3.2: pool fixo de indicadores de som (sem criar DOM por tiro).
+    this.soundPool = [];
+    if (this.els.soundLayer) {
+      for (let i = 0; i < 8; i++) {
+        const d = document.createElement('div');
+        d.className = 'sound-ind';
+        d.style.display = 'none';
+        this.els.soundLayer.appendChild(d);
+        this.soundPool.push(d);
+      }
+    }
   }
 
   // Caixa do salto (avião/queda/paraquedas) + botão PULAR.
@@ -159,6 +176,20 @@ export class Hud {
       this.hitTimer -= dt;
       if (this.hitTimer <= 0) e.hitmarker.classList.remove('show');
     }
+    if (this.killTimer > 0) {
+      this.killTimer -= dt;
+      if (this.killTimer <= 0 && e.killBanner) e.killBanner.classList.add('hidden');
+    }
+    if (this.arcTimer > 0) {
+      this.arcTimer -= dt;
+      if (this.arcTimer <= 0 && e.dmgArc) e.dmgArc.style.opacity = '0';
+    }
+    if (this.flashTimer > 0) {
+      this.flashTimer -= dt;
+      if (e.flashFx) e.flashFx.style.opacity = String(Math.max(0, Math.min(1, this.flashTimer / 1.6)));
+    }
+    if (e.grenades) e.grenades.textContent = state.grenades ?? 0;
+    e.btnGrenade?.classList.toggle('empty', (state.grenadeTotal ?? 0) <= 0);
   }
 
   toast(text) {
@@ -173,11 +204,11 @@ export class Hud {
     this.centerTimer = seconds;
   }
 
-  // Número de dano flutuante perto da mira.
-  damageNumber(amount, headshot = false) {
+  // Número de dano flutuante perto da mira (3.2: kill ganha destaque).
+  damageNumber(amount, headshot = false, killed = false) {
     if (!this.els.dmgLayer) return;
     const div = document.createElement('div');
-    div.className = 'dmg-number' + (headshot ? ' headshot' : '');
+    div.className = 'dmg-number' + (killed ? ' kill' : headshot ? ' headshot' : '');
     div.textContent = Math.round(amount);
     div.style.left = `calc(50% + ${Math.round((Math.random() - 0.5) * 90)}px)`;
     div.style.top = `calc(46% + ${Math.round((Math.random() - 0.5) * 40)}px)`;
@@ -196,9 +227,54 @@ export class Hud {
 
   clearFeed() { this.els.feed.innerHTML = ''; }
 
-  hit() {
-    this.els.hitmarker.classList.add('show');
-    this.hitTimer = 0.16;
+  // 3.2: hitmarker por tipo — branco normal, amarelo headshot,
+  // vermelho kill, cinza placa. Som distinto vai no main/audio.
+  hit(kind = 'hit') {
+    const e = this.els.hitmarker;
+    e.className = 'show ' + kind;
+    e.textContent = kind === 'kill' ? '☠' : '✕';
+    this.hitTimer = kind === 'kill' ? 0.42 : 0.16;
+  }
+
+  // Confirmação de kill (banner curto acima da mira).
+  killConfirm(text) {
+    if (!this.els.killBanner) return;
+    this.els.killBanner.textContent = text;
+    this.els.killBanner.classList.remove('hidden');
+    this.killTimer = 2.0;
+  }
+
+  // Arco direcional: de onde veio o dano (0 = frente, + = direita).
+  damageDirection(angle, strength = 1) {
+    if (!this.els.dmgArc) return;
+    this.els.dmgArc.style.transform =
+      `translate(-50%,-50%) rotate(${Math.round(angle * 180 / Math.PI)}deg)`;
+    this.els.dmgArc.style.opacity = String(0.35 + 0.65 * Math.min(1, strength));
+    this.arcTimer = 0.85;
+  }
+
+  // Indicadores visuais de som na borda do centro (tiro/passos/veículo).
+  // list: [{angle, strength, kind}] já filtrado por alcance no main.
+  soundIndicators(list) {
+    for (let i = 0; i < this.soundPool.length; i++) {
+      const el = this.soundPool[i];
+      const s = list[i];
+      if (!s) { el.style.display = 'none'; continue; }
+      const R = 118; // px do centro: fora da mira, dentro da visão
+      const x = Math.sin(s.angle) * R;
+      const y = -Math.cos(s.angle) * R * 0.72;
+      el.style.display = 'flex';
+      el.style.transform = `translate(calc(-50% + ${Math.round(x)}px), calc(-50% + ${Math.round(y)}px))`;
+      el.style.opacity = String(0.35 + 0.65 * s.strength);
+      el.textContent = s.kind === 'step' ? '👣' : s.kind === 'vehicle' ? '🚗' : s.kind === 'explosion' ? '💥' : '🔫';
+      el.className = 'sound-ind ' + s.kind;
+    }
+  }
+
+  // Flashbang: tela branca que clareia conforme o tempo passa.
+  flashBlind(seconds) {
+    this.flashTimer = Math.max(this.flashTimer, seconds);
+    if (this.els.flashFx) this.els.flashFx.style.opacity = '1';
   }
 
   damageFlash() {

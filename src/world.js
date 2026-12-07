@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=3.1';
-import { MAP_SIZE } from './config.js?v=3.1';
+import { seededRng } from './utils.js?v=3.2';
+import { MAP_SIZE } from './config.js?v=3.2';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 
@@ -9,13 +9,13 @@ const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts
 // Pequenas (128px) e repetidas: visual novo sem custo de download/FPS.
 function makeTexture(draw, repeat = 1) {
   const cv = document.createElement('canvas');
-  cv.width = cv.height = 128;
-  draw(cv.getContext('2d'), 128);
+  cv.width = cv.height = 192;
+  draw(cv.getContext('2d'), 192);
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 2;
+  tex.anisotropy = 4; // 3.2: chão/parede em ângulo rasante sem borrão
   return tex;
 }
 const speckle = (ctx, size, colors, n, rMin, rMax, seed = 7) => {
@@ -28,44 +28,128 @@ const speckle = (ctx, size, colors, n, rMin, rMax, seed = 7) => {
   }
 };
 const TEX = {
-  grass: makeTexture((c, z) => { c.fillStyle = '#67b34d'; c.fillRect(0, 0, z, z); speckle(c, z, ['#5aa544', '#74c25a', '#4f9a3d', '#82cc68'], 900, 1, 3); }, 90),
-  sand: makeTexture((c, z) => { c.fillStyle = '#e8d29a'; c.fillRect(0, 0, z, z); speckle(c, z, ['#dcc184', '#f2e2b2', '#cdb276'], 700, 0.7, 2); }, 40),
-  road: makeTexture((c, z) => { c.fillStyle = '#b99a68'; c.fillRect(0, 0, z, z); speckle(c, z, ['#a8895a', '#c8ab7a', '#977a4e', '#8a6f45'], 650, 1, 3.4); }, 26),
+  // 3.2: texturas procedurais mais ricas (folhinhas, ondulações, manchas,
+  // AO falso na base da parede, rachaduras) — geradas uma vez e
+  // compartilhadas por todo o mapa, sem baixar nenhum asset.
+  grass: makeTexture((c, z) => {
+    c.fillStyle = '#67b34d'; c.fillRect(0, 0, z, z);
+    speckle(c, z, ['#5aa544', '#74c25a', '#4f9a3d', '#82cc68'], 1500, 1, 3.4);
+    let sd = 99; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    c.lineWidth = 1.4;
+    for (let i = 0; i < 520; i++) { // tufinhos desenhados
+      const x = rnd() * z, y = rnd() * z;
+      c.strokeStyle = rnd() < 0.5 ? 'rgba(63,140,50,.8)' : 'rgba(130,204,104,.8)';
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - 0.5) * 5, y - 4 - rnd() * 5); c.stroke();
+    }
+    speckle(c, z, ['rgba(90,70,40,.18)'], 130, 2, 6); // terra aparecendo
+  }, 90),
+  sand: makeTexture((c, z) => {
+    c.fillStyle = '#e8d29a'; c.fillRect(0, 0, z, z);
+    speckle(c, z, ['#dcc184', '#f2e2b2', '#cdb276'], 1100, 0.7, 2.2);
+    c.strokeStyle = 'rgba(190,160,105,.45)'; c.lineWidth = 2;
+    for (let y = 6; y < z; y += 15) { // ondulações da areia
+      c.beginPath();
+      for (let x = 0; x <= z; x += 12) c.lineTo(x, y + Math.sin(x * 0.09 + y) * 2.6);
+      c.stroke();
+    }
+  }, 40),
+  road: makeTexture((c, z) => {
+    c.fillStyle = '#b99a68'; c.fillRect(0, 0, z, z);
+    speckle(c, z, ['#a8895a', '#c8ab7a', '#977a4e', '#8a6f45'], 1100, 1, 3.6);
+    c.fillStyle = 'rgba(120,92,58,.35)'; // trilhas de pneu na terra
+    c.fillRect(z * 0.22, 0, z * 0.13, z); c.fillRect(z * 0.65, 0, z * 0.13, z);
+    speckle(c, z, ['rgba(90,70,45,.4)'], 260, 1.5, 4);
+  }, 26),
+  asphalt: makeTexture((c, z) => {
+    c.fillStyle = '#4a4f55'; c.fillRect(0, 0, z, z);
+    speckle(c, z, ['#3d4147', '#565c63', '#62686f', '#33373d'], 1700, 0.7, 2.4);
+    let sd = 7; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    c.strokeStyle = 'rgba(20,22,26,.55)'; c.lineWidth = 1.6;
+    for (let i = 0; i < 9; i++) { // rachaduras
+      let x = rnd() * z, y = rnd() * z;
+      c.beginPath(); c.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 44; y += (rnd() - 0.5) * 44; c.lineTo(x, y); }
+      c.stroke();
+    }
+    c.fillStyle = 'rgba(0,0,0,.20)'; c.fillRect(0, 0, z, 5); c.fillRect(0, z - 5, z, 5); // junta
+  }, 30),
   wall: makeTexture((c, z) => {
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, z, z);
-    c.strokeStyle = 'rgba(120,90,60,.35)'; c.lineWidth = 2;
-    for (let y = 0; y <= z; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(z, y); c.stroke(); }
-    for (let row = 0; row < 8; row++) for (let x = (row % 2) * 16; x <= z; x += 32) {
-      c.beginPath(); c.moveTo(x, row * 16); c.lineTo(x, row * 16 + 16); c.stroke();
+    c.strokeStyle = 'rgba(120,90,60,.32)'; c.lineWidth = 2;
+    for (let y = 0; y <= z; y += 24) { c.beginPath(); c.moveTo(0, y); c.lineTo(z, y); c.stroke(); }
+    for (let row = 0; row < 8; row++) for (let x = (row % 2) * 24; x <= z; x += 48) {
+      c.beginPath(); c.moveTo(x, row * 24); c.lineTo(x, row * 24 + 24); c.stroke();
     }
-    speckle(c, z, ['rgba(0,0,0,.05)', 'rgba(255,255,255,.12)'], 160, 1, 2.6);
+    speckle(c, z, ['rgba(0,0,0,.06)', 'rgba(255,255,255,.14)'], 420, 1, 3);
+    // Manchas de umidade + AO falso na base (sombra de contato barata)
+    const g = c.createLinearGradient(0, z * 0.72, 0, z);
+    g.addColorStop(0, 'rgba(70,55,35,0)'); g.addColorStop(1, 'rgba(70,55,35,.38)');
+    c.fillStyle = g; c.fillRect(0, z * 0.72, z, z * 0.28);
+    speckle(c, z, ['rgba(110,95,70,.14)'], 90, 4, 12);
   }),
   roof: makeTexture((c, z) => {
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, z, z);
-    for (let y = 0; y < z; y += 14) {
-      c.fillStyle = 'rgba(0,0,0,.20)'; c.fillRect(0, y + 10, z, 4);
-      c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(0, y, z, 3);
+    for (let y = 0; y < z; y += 21) {
+      c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(0, y + 15, z, 6);
+      c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(0, y, z, 4);
+      c.fillStyle = 'rgba(0,0,0,.16)'; // juntas verticais desencontradas
+      for (let x = ((y / 21) % 2) * 24; x < z; x += 48) c.fillRect(x, y, 3, 21);
     }
+    speckle(c, z, ['rgba(0,0,0,.10)', 'rgba(255,255,255,.10)'], 320, 1, 3);
   }),
   wood: makeTexture((c, z) => {
     c.fillStyle = '#cbb590'; c.fillRect(0, 0, z, z);
-    for (let x = 0; x < z; x += 18) { c.fillStyle = 'rgba(110,75,40,.45)'; c.fillRect(x, 0, 2, z); }
-    speckle(c, z, ['rgba(110,75,40,.16)'], 120, 1, 2.4);
+    let sd = 31; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    for (let x = 0; x < z; x += 27) {
+      c.fillStyle = 'rgba(110,75,40,.5)'; c.fillRect(x, 0, 2.6, z);
+      c.fillStyle = 'rgba(255,240,210,.18)'; c.fillRect(x + 3, 0, 3, z);
+      for (let v = 0; v < 4; v++) { // veios ondulados
+        const vx = x + 5 + rnd() * 19;
+        c.strokeStyle = `rgba(110,75,40,${0.18 + rnd() * 0.2})`; c.lineWidth = 1.3;
+        c.beginPath(); c.moveTo(vx, 0);
+        for (let y = 0; y <= z; y += 32) c.lineTo(vx + Math.sin(y * 0.05 + v) * 2.2, y);
+        c.stroke();
+      }
+    }
+    speckle(c, z, ['rgba(110,75,40,.16)'], 300, 1, 2.6);
   }),
-  concrete: makeTexture((c, z) => { c.fillStyle = '#b9bec4'; c.fillRect(0, 0, z, z); speckle(c, z, ['#a7adb5', '#c9ced4', '#969da6'], 500, 0.8, 2.6); }),
-  // 2.2: texturizar o resto do mapa (metal, pedra, folha, tecido listrado)
+  concrete: makeTexture((c, z) => {
+    c.fillStyle = '#b9bec4'; c.fillRect(0, 0, z, z);
+    speckle(c, z, ['#a7adb5', '#c9ced4', '#969da6'], 900, 0.8, 2.8);
+    c.strokeStyle = 'rgba(90,98,108,.55)'; c.lineWidth = 3;
+    c.strokeRect(1, 1, z - 2, z - 2); // junta da placa
+    c.beginPath(); c.moveTo(z / 2, 0); c.lineTo(z / 2, z); c.stroke();
+    speckle(c, z, ['rgba(80,88,98,.18)'], 90, 3, 9); // manchas
+  }),
   metal: makeTexture((c, z) => {
     c.fillStyle = '#dfe5ea'; c.fillRect(0, 0, z, z);
     for (let i = 0; i < z; i += 3) { c.fillStyle = i % 6 ? 'rgba(255,255,255,.18)' : 'rgba(90,105,120,.16)'; c.fillRect(0, i, z, 1); }
     c.fillStyle = 'rgba(70,85,100,.5)';
-    for (const [x, y] of [[10, 10], [z - 10, 10], [10, z - 10], [z - 10, z - 10]]) { c.beginPath(); c.arc(x, y, 3.4, 0, Math.PI * 2); c.fill(); }
+    for (const [x, y] of [[14, 14], [z - 14, 14], [14, z - 14], [z - 14, z - 14], [z / 2, 14], [z / 2, z - 14]]) { c.beginPath(); c.arc(x, y, 4.6, 0, Math.PI * 2); c.fill(); }
+    speckle(c, z, ['rgba(120,80,50,.16)'], 120, 1, 3.4); // ferrugem leve
   }),
-  stone: makeTexture((c, z) => { c.fillStyle = '#aeb8c2'; c.fillRect(0, 0, z, z); speckle(c, z, ['#98a4b0', '#c2ccd6', '#8794a2', '#d3dbe3'], 800, 1, 4); }),
-  leaf: makeTexture((c, z) => { c.fillStyle = '#e6f2e2'; c.fillRect(0, 0, z, z); speckle(c, z, ['#b9d8ae', '#8fbf82', '#d2e8c8', '#6fae63'], 1100, 1, 3.2); }),
+  stone: makeTexture((c, z) => {
+    c.fillStyle = '#aeb8c2'; c.fillRect(0, 0, z, z);
+    speckle(c, z, ['#98a4b0', '#c2ccd6', '#8794a2', '#d3dbe3'], 1300, 1, 4.4);
+    let sd = 53; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    c.strokeStyle = 'rgba(90,102,116,.4)'; c.lineWidth = 2;
+    for (let i = 0; i < 14; i++) { // facetas/rachaduras da pedra
+      const x = rnd() * z, y = rnd() * z;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - 0.5) * 70, y + (rnd() - 0.5) * 70); c.stroke();
+    }
+  }),
+  leaf: makeTexture((c, z) => {
+    c.fillStyle = '#e6f2e2'; c.fillRect(0, 0, z, z);
+    speckle(c, z, ['#b9d8ae', '#8fbf82', '#d2e8c8', '#6fae63'], 1700, 1, 3.6);
+    speckle(c, z, ['rgba(46,100,40,.35)'], 500, 2, 5); // sombra entre folhas
+  }),
   stripes: makeTexture((c, z) => {
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, z, z);
     c.fillStyle = 'rgba(0,0,0,.16)';
-    for (let x = 0; x < z; x += 24) c.fillRect(x, 0, 12, z);
+    for (let x = 0; x < z; x += 36) c.fillRect(x, 0, 18, z);
+    const g = c.createLinearGradient(0, 0, 0, z);
+    g.addColorStop(0, 'rgba(255,255,255,.20)'); g.addColorStop(1, 'rgba(0,0,0,.18)');
+    c.fillStyle = g; c.fillRect(0, 0, z, z);
   }),
 };
 
@@ -191,13 +275,17 @@ export function buildWorld(scene, seed = 20261206) {
   scene.add(patchMesh);
 
   // Estradas de terra cruzando a ilha
-  const roadMat = mat(0xffffff, { map: TEX.road });
-  for (const [w, d, x, z] of [[1480, 12, 0, 0], [12, 1480, 0, 0], [1165, 10, -126, 367], [10, 1165, 391, -104], [1030, 10, 104, -444], [10, 1030, -444, 79], [885, 9, -394, -394], [9, 885, 473, 379], [850, 9, -522, 522], [9, 850, 570, -364], [760, 8, -610, 120], [8, 760, 610, -120]]) {
-    const road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), roadMat);
-    road.position.set(x, 0.035, z);
-    road.receiveShadow = true;
-    scene.add(road);
-  }
+  // 3.2 otimização: 12 estradas viram 2 meshes instanciadas (avenidas de
+  // asfalto com rachadura, ruas de terra com trilha de pneu).
+  const avenueT = [], dirtT = [];
+  [[1480, 12, 0, 0], [12, 1480, 0, 0], [1165, 10, -126, 367], [10, 1165, 391, -104], [1030, 10, 104, -444], [10, 1030, -444, 79], [885, 9, -394, -394], [9, 885, 473, 379], [850, 9, -522, 522], [9, 850, 570, -364], [760, 8, -610, 120], [8, 760, 610, -120]]
+    .forEach(([w, d, x, z], i) => (i < 2 ? avenueT : dirtT).push({ x, y: 0.035, z, sx: w, sy: 0.07, sz: d }));
+  const avenueMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.asphalt }), avenueT);
+  avenueMesh.castShadow = false;
+  scene.add(avenueMesh);
+  const dirtMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.road }), dirtT);
+  dirtMesh.castShadow = false;
+  scene.add(dirtMesh);
 
   // 2.5: calçadas claras nas avenidas principais + faixas de pedestres
   // perto do centro/praça/mercado (instanciadas, sem colisão).
@@ -239,7 +327,7 @@ export function buildWorld(scene, seed = 20261206) {
     const s = 11 + rng() * 20;
     cloudTransforms.push({ x: Math.cos(a) * r, y: 82 + rng() * 55, z: Math.sin(a) * r, sx: s, sy: s * 0.24, sz: s * 0.55, ry: rng() * Math.PI });
   }
-  const clouds = instanced(new THREE.SphereGeometry(1, 10, 7),
+  const clouds = instanced(new THREE.SphereGeometry(1, 7, 5),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, fog: false }), cloudTransforms);
   clouds.castShadow = false;
   clouds.receiveShadow = false;
@@ -425,10 +513,10 @@ export function buildWorld(scene, seed = 20261206) {
   const rugMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), houseRugs, rugColors);
   rugMesh.castShadow = false;
   scene.add(rugMesh);
-  const wreathMesh = instanced(new THREE.TorusGeometry(1, 0.22, 7, 16), mat(0x1e6b34, { map: TEX.leaf }), wreaths);
+  const wreathMesh = instanced(new THREE.TorusGeometry(1, 0.22, 5, 10), mat(0x1e6b34, { map: TEX.leaf }), wreaths);
   wreathMesh.castShadow = false;
   scene.add(wreathMesh);
-  const berryMesh = instanced(new THREE.SphereGeometry(1, 7, 5),
+  const berryMesh = instanced(new THREE.OctahedronGeometry(1, 0),
     new THREE.MeshBasicMaterial({ color: 0xe53935 }), wreathBerries);
   berryMesh.castShadow = false;
   scene.add(berryMesh);
@@ -583,8 +671,8 @@ export function buildWorld(scene, seed = 20261206) {
     canopyColors.push([0x2e7d32, 0x388e3c, 0x43a047, 0x558b2f][Math.floor(rng() * 4)]);
     colliders.push({ minX: x - 0.42, maxX: x + 0.42, minZ: z - 0.42, maxZ: z + 0.42, top: 2.7 * s });
   }
-  scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.65, 1, 7), mat(0xffffff, { map: TEX.wood }), trunks));
-  scene.add(instanced(new THREE.ConeGeometry(1, 1, 9), mat(0xffffff, { map: TEX.leaf }), canopies, canopyColors));
+  scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.65, 1, 6), mat(0xffffff, { map: TEX.wood }), trunks));
+  scene.add(instanced(new THREE.ConeGeometry(1, 1, 7), mat(0xffffff, { map: TEX.leaf }), canopies, canopyColors));
 
   // ---- Caixas e barris (cobertura baixa) ----
   const crates = [], barrels = [];
@@ -744,8 +832,10 @@ export function buildWorld(scene, seed = 20261206) {
     lampHeads.push({ x: lx, y: 5.35, z: lz, s: 0.55 });
     colliders.push({ minX: lx - 0.3, maxX: lx + 0.3, minZ: lz - 0.3, maxZ: lz + 0.3, top: 5.2 });
   }
-  scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.6, 1, 7), mat(0x39485c), lampPoles));
-  const lampHeadMesh = instanced(new THREE.SphereGeometry(1, 10, 8),
+  const lampPoleMesh = instanced(new THREE.CylinderGeometry(0.5, 0.6, 1, 6), mat(0x39485c), lampPoles);
+  lampPoleMesh.castShadow = false;
+  scene.add(lampPoleMesh);
+  const lampHeadMesh = instanced(new THREE.OctahedronGeometry(1, 0),
     new THREE.MeshBasicMaterial({ color: 0xfff2b0 }), lampHeads);
   lampHeadMesh.castShadow = false;
   scene.add(lampHeadMesh);
@@ -763,8 +853,12 @@ export function buildWorld(scene, seed = 20261206) {
     signColors.push([0xff7b1c, 0x21e6ff, 0xffd23f, 0x2ecc71][i % 4]);
     colliders.push({ minX: sx - 0.3, maxX: sx + 0.3, minZ: sz - 0.3, maxZ: sz + 0.3, top: 3.0 });
   });
-  scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 7), mat(0x6b4a2b), signPosts));
-  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), signBoards, signColors));
+  const signPostMesh = instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 6), mat(0x6b4a2b), signPosts);
+  signPostMesh.castShadow = false;
+  scene.add(signPostMesh);
+  const signBoardMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), signBoards, signColors);
+  signBoardMesh.castShadow = false;
+  scene.add(signBoardMesh);
 
   // Vegetação extra: arbustos e flores (sem colisão, só visual instanciado).
   const bushes = [], bushColors = [];
@@ -776,7 +870,9 @@ export function buildWorld(scene, seed = 20261206) {
     bushes.push({ x, y: s * 0.45, z, sx: s, sy: s * 0.75, sz: s });
     bushColors.push([0x2e7d32, 0x43a047, 0x66bb6a, 0x558b2f][Math.floor(rng() * 4)]);
   }
-  scene.add(instanced(new THREE.SphereGeometry(1, 8, 6), mat(0xffffff, { map: TEX.leaf }), bushes, bushColors));
+  const bushMesh = instanced(new THREE.IcosahedronGeometry(1, 0), mat(0xffffff, { map: TEX.leaf }), bushes, bushColors);
+  bushMesh.castShadow = false; // 3.2: sombra seletiva
+  scene.add(bushMesh);
   const flowers = [], flowerColors = [];
   for (let i = 0; i < 670; i++) {
     const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 752;
@@ -798,7 +894,7 @@ export function buildWorld(scene, seed = 20261206) {
   const tuftMesh = instanced(new THREE.ConeGeometry(1, 1, 6), mat(0xffffff, { map: TEX.leaf }), tufts, tuftColors);
   tuftMesh.castShadow = false;
   scene.add(tuftMesh);
-  const flowerMesh = instanced(new THREE.SphereGeometry(1, 7, 5), mat(0xffffff), flowers, flowerColors);
+  const flowerMesh = instanced(new THREE.OctahedronGeometry(1, 0), mat(0xffffff), flowers, flowerColors);
   flowerMesh.castShadow = false;
   scene.add(flowerMesh);
 
@@ -872,7 +968,7 @@ export function buildWorld(scene, seed = 20261206) {
     xmasLights.push({ x: -58 + i * 0.78, y: 5.15 - Math.sin((i / 41) * Math.PI) * 0.55, z: 44, s: 0.14 });
     xmasColors.push(lightPalette[(i + 2) % lightPalette.length]);
   }
-  const xmasMesh = instanced(new THREE.SphereGeometry(1, 7, 5),
+  const xmasMesh = instanced(new THREE.OctahedronGeometry(1, 0),
     new THREE.MeshBasicMaterial({ color: 0xffffff }), xmasLights, xmasColors);
   xmasMesh.castShadow = false; xmasMesh.receiveShadow = false;
   scene.add(xmasMesh);
@@ -886,5 +982,28 @@ export function buildWorld(scene, seed = 20261206) {
   colliders.push({ minX: treeX - 1.0, maxX: treeX + 1.0, minZ: treeZ - 1.0, maxZ: treeZ + 1.0, top: 3.2 });
   lootPoints.push({ x: treeX + 5.2, z: treeZ }, { x: treeX - 5.2, z: treeZ + 2 });
 
-  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length };
+  // 3.2: sombra de contato falsa sob casas/prédios (1 draw call) e
+  // decalques coloridos nas fachadas (adesivo barato, 1 draw call).
+  const contactT = houseRects.map((r) => ({
+    x: r.cx, y: 0.055, z: r.cz, rx: -Math.PI / 2,
+    sx: (r.maxX - r.minX) * 0.72, sy: (r.maxZ - r.minZ) * 0.72, sz: 1,
+  }));
+  const contactMesh = instanced(new THREE.CircleGeometry(1, 12),
+    new THREE.MeshBasicMaterial({ color: 0x1d3316, transparent: true, opacity: 0.30, depthWrite: false }), contactT);
+  contactMesh.castShadow = false; contactMesh.receiveShadow = false;
+  scene.add(contactMesh);
+  const decalT = [], decalColors = [];
+  houseRects.forEach((r, i) => {
+    if (i % 3 !== 0) return;
+    decalT.push({ x: r.maxX + 0.06, y: 2.1, z: r.cz + ((i * 37) % 5 - 2) * 1.1, ry: Math.PI / 2, sx: 1.7, sy: 1.15, sz: 1 });
+    decalColors.push([0xff7b1c, 0x21e6ff, 0xffd23f, 0xff2bd6, 0x37d67a][i % 5]);
+  });
+  const decalMesh = instanced(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }), decalT, decalColors);
+  decalMesh.castShadow = false; decalMesh.receiveShadow = false;
+  scene.add(decalMesh);
+
+  return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length,
+    // 3.2 LOD: detalhe pequeno some em qualidade leve (main.applyQuality)
+    detailMeshes: [flowerMesh, tuftMesh, berryMesh, decalMesh, contactMesh] };
 }

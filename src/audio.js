@@ -9,7 +9,15 @@ export function unlockAudio() {
   if (ctx && ctx.state === 'suspended') ctx.resume();
 }
 
-function tone(freq, dur, type = 'square', vol = 0.12, slideTo = null) {
+// 3.2: saída com pan estéreo (direção do som) quando o navegador suporta.
+function out(pan = 0) {
+  if (!ctx || !pan || !ctx.createStereoPanner) return ctx.destination;
+  const p = ctx.createStereoPanner();
+  p.pan.value = Math.max(-1, Math.min(1, pan));
+  p.connect(ctx.destination);
+  return p;
+}
+function tone(freq, dur, type = 'square', vol = 0.12, slideTo = null, pan = 0) {
   if (!ctx) return;
   const o = ctx.createOscillator();
   const g = ctx.createGain();
@@ -18,12 +26,12 @@ function tone(freq, dur, type = 'square', vol = 0.12, slideTo = null) {
   if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), ctx.currentTime + dur);
   g.gain.setValueAtTime(vol, ctx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-  o.connect(g).connect(ctx.destination);
+  o.connect(g).connect(out(pan));
   o.start();
   o.stop(ctx.currentTime + dur);
 }
 
-function noise(dur, vol = 0.18, freq = 1800) {
+function noise(dur, vol = 0.18, freq = 1800, pan = 0) {
   if (!ctx) return;
   const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
   const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -36,7 +44,7 @@ function noise(dur, vol = 0.18, freq = 1800) {
   filter.frequency.value = freq;
   const g = ctx.createGain();
   g.gain.value = vol;
-  src.connect(filter).connect(g).connect(ctx.destination);
+  src.connect(filter).connect(g).connect(out(pan));
   src.start();
 }
 
@@ -92,13 +100,25 @@ export const sfx = {
   shot: () => noise(0.09, 0.16, 2600),
   // 3.1: no máximo 1 tiro distante audível a cada 0,35 s (antes eram
   // dezenas por segundo com 99 bots) e volume conforme a distância.
-  shotFar: (gain = 1) => {
+  // 3.2: tiro distante com direção (pan) — perto soa mais alto e do lado
+  // certo; o teto de 0,35 s da 3.1 continua (sem barulho constante).
+  shotFar: (gain = 1, pan = 0) => {
     if (!ctx || gain <= 0) return;
     const now = ctx.currentTime;
     if (now - lastFarShotAt < 0.35) return;
     lastFarShotAt = now;
-    noise(0.07, 0.05 * Math.min(1, gain), 900);
+    noise(0.07, 0.085 * Math.min(1, gain), 1100, pan);
   },
+  step: (gain = 1, pan = 0) => noise(0.045, 0.05 * Math.min(1, gain), 420, pan),
+  vehicleFar: (gain = 1, pan = 0) => tone(72, 0.22, 'sawtooth', 0.035 * Math.min(1, gain), 64, pan),
+  hitHead: () => { tone(1320, 0.07, 'sine', 0.13); tone(1760, 0.05, 'sine', 0.07); },
+  hitKill: () => { tone(880, 0.08, 'triangle', 0.14); setTimeout(() => tone(1319, 0.14, 'triangle', 0.14), 65); },
+  hitBarrier: () => noise(0.05, 0.08, 700),
+  slide: () => noise(0.32, 0.10, 650),
+  vault: () => noise(0.10, 0.07, 900),
+  throwNade: () => tone(520, 0.12, 'sine', 0.06, 300),
+  flashBang: (gain = 1, pan = 0) => { noise(0.16, 0.20 * Math.min(1, gain), 5200, pan); tone(3200, 0.5, 'sine', 0.05 * Math.min(1, gain), 2600, pan); },
+  fireNade: (gain = 1, pan = 0) => noise(0.5, 0.14 * Math.min(1, gain), 600, pan),
   hit: () => tone(880, 0.06, 'sine', 0.10),
   hurt: () => tone(160, 0.14, 'sawtooth', 0.12, 90),
   pickup: () => { tone(660, 0.07, 'sine', 0.10); setTimeout(() => tone(990, 0.09, 'sine', 0.10), 60); },

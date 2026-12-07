@@ -10,7 +10,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=3.1';
+import { getTexture } from './textures.js?v=3.2';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
@@ -303,8 +303,21 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const blob = new THREE.Mesh(blobGeo, blobMat);
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.03;
+  blob.userData.keepDetail = true;
   group.add(blob);
-  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, santaParts, glasses, hpSprite, nameSprite, baseScale: CHAR_SCALE * visualScale };
+  // 3.2 LOD: peças pequenas (rosto, bolsos, cadarço, mira da arma...) só
+  // desenham de perto — de longe são pixels e custam draw call por bot.
+  // Skin/estilo ficam fora (visibilidade deles é da skin, não do LOD).
+  const santaSet = new Set(santaParts);
+  const estiloSet = new Set(Object.values(estilos));
+  const detailParts = [];
+  group.traverse((o) => {
+    if (!o.isMesh || o.castShadow || o.userData.keepDetail || santaSet.has(o)) return;
+    let p = o.parent, inEstilo = false;
+    while (p) { if (estiloSet.has(p)) { inEstilo = true; break; } p = p.parent; }
+    if (!inEstilo && o !== glasses) detailParts.push(o);
+  });
+  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, santaParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale };
   if (skin) applySkinToCharacter(parts, skin);
   return parts;
 }

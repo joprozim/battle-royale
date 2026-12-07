@@ -1089,6 +1089,26 @@ function createGameServer(options = {}) {
         }, player.id);
         break;
       }
+      case 'grenade': {
+        // 3.2: utilitário frag/flash/incendiária (tipo validado, velocidade
+        // limitada no cliente; dano continua vítima/host aplica).
+        if (!['frag', 'flash', 'fire'].includes(msg.kind)) break;
+        const point = cleanPoint(msg.x, msg.y, msg.z);
+        if (!point) break;
+        const num = (v, lo, hi) => {
+          const n = finiteNumber(v);
+          return n === null ? 0 : Math.max(lo, Math.min(hi, round3(n)));
+        };
+        broadcastToRoom(room, {
+          t: 'grenade',
+          fromId: player.id,
+          kind: msg.kind,
+          x: point.x, y: point.y, z: point.z,
+          vx: num(msg.vx, -22, 22), vy: num(msg.vy, -5, 14), vz: num(msg.vz, -22, 22),
+          bot: Number.isInteger(msg.bot) && msg.bot >= 0 && msg.bot < 200 ? msg.bot : null,
+        }, player.id);
+        break;
+      }
       default:
         break;
     }
@@ -1099,7 +1119,7 @@ function createGameServer(options = {}) {
   const RATE_LIMITS = { state: 20, hit: 15, shot: 20, botState: 8 }; // por segundo
   const GAMEPLAY_TYPES = new Set([
     'state', 'shot', 'hit', 'botHit', 'botState', 'dmg', 'death',
-    'botDeath', 'loot', 'barrier', 'smoke', 'result',
+    'botDeath', 'loot', 'barrier', 'smoke', 'grenade', 'result',
   ]);
 
   function allowRate(conn, key, limit) {
