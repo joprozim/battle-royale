@@ -16,7 +16,11 @@ concurrency:
 
 jobs:
   build-ipa:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-14]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Baixar o código
         uses: actions/checkout@v4
@@ -73,6 +77,6 @@ jobs:
       - name: Publicar o IPA como artefato
         uses: actions/upload-artifact@v4
         with:
-          name: IlhaLaranja-IPA-sem-assinatura
+          name: IlhaLaranja-IPA-${{ matrix.os }}
           path: IlhaLaranja-unsigned.ipa
           if-no-files-found: error
