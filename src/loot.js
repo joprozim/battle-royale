@@ -19,6 +19,8 @@ const RARITY_TABLES = {
   airdrop: [['raro', 0.30], ['epico', 0.80], ['lendario', 1]],
   boss:    [['epico', 0.45], ['lendario', 1]],
   morte:   [['comum', 0.45], ['raro', 0.78], ['epico', 0.96], ['lendario', 1]],
+  // 3.4: Nova Laranja paga o risco do hot drop (lendário 5% no chão).
+  cidade:  [['comum', 0.38], ['raro', 0.72], ['epico', 0.95], ['lendario', 1]],
 };
 export function rollRarity(roll, source = 'chao') {
   const table = RARITY_TABLES[source] || RARITY_TABLES.chao;
@@ -49,8 +51,8 @@ export function attachmentFits(attId, weaponId) {
   const att = ATTACHMENTS[attId];
   if (!att || !weaponId) return false;
   if (weaponId === 'granadas' || weaponId === 'besta') return att.slot === 'carregador' || att.slot === 'coronha';
-  if (weaponId === 'escopeta') return att.slot !== 'mira' && att.slot !== 'supressor';
-  if (attId === 'mira4x') return ['rifle', 'pesado', 'plasma', 'sniper', 'ourosniper', 'ourofuzil'].includes(weaponId);
+  if (weaponId === 'escopeta' || weaponId === 'dupla') return att.slot !== 'mira' && att.slot !== 'supressor';
+  if (attId === 'mira4x') return ['rifle', 'pesado', 'plasma', 'sniper', 'dmr', 'ourosniper', 'ourofuzil'].includes(weaponId);
   return true;
 }
 // Mira melhor = zoom maior; acessório igual/pior no slot não substitui.
@@ -92,10 +94,10 @@ export function attachmentIcons(weapon) {
 // Reserva de munição também tem teto (por arma) — caixa grande não vira
 // munição infinita guardada.
 export const BACKPACKS = [
-  { nivel: 0, nome: 'Sem mochila',   icone: '🎒', caps: { cura: 4, kit: 2, placa: 6, fumaca: 3, energetico: 3, granada: 4, municao: 240 } },
-  { nivel: 1, nome: 'Mochila Nv.1',  icone: '🎒', caps: { cura: 6, kit: 3, placa: 8, fumaca: 4, energetico: 4, granada: 6, municao: 360 } },
-  { nivel: 2, nome: 'Mochila Nv.2',  icone: '🎒', caps: { cura: 8, kit: 4, placa: 10, fumaca: 5, energetico: 5, granada: 8, municao: 480 } },
-  { nivel: 3, nome: 'Mochila Nv.3',  icone: '🎒', caps: { cura: 12, kit: 6, placa: 14, fumaca: 7, energetico: 7, granada: 12, municao: 720 } },
+  { nivel: 0, nome: 'Sem mochila',   icone: '🎒', caps: { cura: 4, kit: 2, placa: 6, fumaca: 3, energetico: 3, granada: 4, municao: 240, trampolim: 2, celula: 2 } },
+  { nivel: 1, nome: 'Mochila Nv.1',  icone: '🎒', caps: { cura: 6, kit: 3, placa: 8, fumaca: 4, energetico: 4, granada: 6, municao: 360, trampolim: 3, celula: 3 } },
+  { nivel: 2, nome: 'Mochila Nv.2',  icone: '🎒', caps: { cura: 8, kit: 4, placa: 10, fumaca: 5, energetico: 5, granada: 8, municao: 480, trampolim: 4, celula: 4 } },
+  { nivel: 3, nome: 'Mochila Nv.3',  icone: '🎒', caps: { cura: 12, kit: 6, placa: 14, fumaca: 7, energetico: 7, granada: 12, municao: 720, trampolim: 6, celula: 6 } },
 ];
 export function backpackCaps(nivel) {
   return BACKPACKS[Math.max(0, Math.min(3, nivel || 0))].caps;

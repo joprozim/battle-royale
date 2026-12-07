@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS } from './config.js?v=3.3';
+import { MAP_RADIUS, CITY } from './config.js?v=3.4';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -81,6 +81,7 @@ export class Hud {
       btnHeal: $('btn-heal'), btnBarrier: $('btn-barrier'),
       btnSmoke: $('btn-smoke'), btnEnergy: $('btn-energy'),
       btnGrenade: $('btn-grenade'), grenades: $('grenades'),
+      launchpads: $('launchpads'), cells: $('cells'), btnLaunch: $('btn-launch'),
       dmgArc: $('damage-arc'), killBanner: $('kill-banner'),
       soundLayer: $('sound-indicators'), flashFx: $('flash-fx'),
     };
@@ -191,6 +192,9 @@ export class Hud {
     }
     if (e.grenades) e.grenades.textContent = state.grenades ?? 0;
     e.btnGrenade?.classList.toggle('empty', (state.grenadeTotal ?? 0) <= 0);
+    if (e.launchpads) e.launchpads.textContent = state.launchpads ?? 0; // 3.4
+    if (e.cells) e.cells.textContent = state.cells ?? 0;
+    e.btnLaunch?.classList.toggle('empty', (state.launchpads ?? 0) <= 0);
   }
 
   toast(text) {
@@ -295,6 +299,28 @@ export class Hud {
     ctx.beginPath();
     ctx.arc(S / 2, S / 2, MAP_RADIUS * scale, 0, Math.PI * 2);
     ctx.fill();
+    // 3.4: Nova Laranja no minimapa (área cinza + nome)
+    {
+      const [cx0, cy0] = toMap(CITY.minX, CITY.minZ);
+      const [cx1, cy1] = toMap(CITY.maxX, CITY.maxZ);
+      ctx.fillStyle = 'rgba(120,130,140,.85)';
+      ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+      ctx.strokeStyle = 'rgba(255,255,255,.35)';
+      ctx.lineWidth = 1;
+      for (const sx of [130, 215, 300]) {
+        const [lx] = toMap(sx, 0);
+        ctx.beginPath(); ctx.moveTo(lx, cy0); ctx.lineTo(lx, cy1); ctx.stroke();
+      }
+      for (const sz of [-100, -165, -230]) {
+        const [, ly] = toMap(0, sz);
+        ctx.beginPath(); ctx.moveTo(cx0, ly); ctx.lineTo(cx1, ly); ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🏙️ NOVA', (cx0 + cx1) / 2, cy0 + 11);
+      ctx.fillText('LARANJA', (cx0 + cx1) / 2, cy0 + 22);
+    }
     // Zona atual
     const [zx, zy] = toMap(zone.x, zone.z);
     ctx.strokeStyle = '#ffffff';
@@ -351,7 +377,7 @@ export class Hud {
       for (const v of vehicles) {
         const [vx, vy] = toMap(v.x, v.z);
         // buggy amarelo, moto rosa, picape azul
-        ctx.fillStyle = v.tipo === 'moto' ? '#ff2bd6' : v.tipo === 'picape' ? '#21e6ff' : '#ffd23f';
+        ctx.fillStyle = { moto: '#ff2bd6', picape: '#21e6ff', esportivo: '#ff1744', caminhao: '#ff7b1c', quadriciclo: '#76ff03' }[v.tipo] || '#ffd23f'; // 3.4
         ctx.fillRect(vx - 3.5, vy - 3.5, 7, 7);
         ctx.strokeRect(vx - 3.5, vy - 3.5, 7, 7);
       }

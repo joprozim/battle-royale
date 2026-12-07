@@ -10,7 +10,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=3.3';
+import { getTexture } from './textures.js?v=3.4';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
@@ -55,6 +55,9 @@ const SKIN_TONES = [0xf2c49b, 0xe8b088, 0xc68642, 0x8d5524, 0xffdbac, 0xa0663a];
 const HAIR_COLORS = [0x2b2118, 0x4a3220, 0x111111, 0x8a5a2b, 0xd9b36c, 0x555555];
 const PANTS_COLORS = [0x33566b, 0x3a3f4a, 0x5d4a36, 0x2e4a3a, 0x4a3355, 0x6b3333];
 const ESTILOS = ['bone', 'cabelo', 'moicano', 'bandana', 'capacete'];
+// 3.4: personagens especiais (silhueta própria, não é só cor). Bots
+// ganham um deles em ~10% dos casos; jogador desbloqueia na loja.
+const ESTILOS_ESPECIAIS = ['cavaleiro', 'mech', 'ninja', 'exploradora', 'fenix'];
 
 // Variação determinística dos bots (mesmo nome/cor = mesmo visual).
 function hashSeed(str) {
@@ -99,7 +102,9 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     bone: shirtColor,
     cabelo: HAIR_COLORS[Math.floor(r2 * HAIR_COLORS.length)],
     pele: SKIN_TONES[Math.floor(r3 * SKIN_TONES.length)],
-    estilo: ESTILOS[Math.floor(r1 * 7 + r2 * 3) % ESTILOS.length],
+    estilo: r1 > 0.90
+      ? ESTILOS_ESPECIAIS[Math.floor(r2 * ESTILOS_ESPECIAIS.length) % ESTILOS_ESPECIAIS.length]
+      : ESTILOS[Math.floor(r1 * 7 + r2 * 3) % ESTILOS.length],
     mochila: PANTS_COLORS[Math.floor(r2 * PANTS_COLORS.length)],
     colete: 0x3c4148,
     tenis: [0xffffff, 0x222222, 0xff5252, 0x21e6ff][Math.floor(r3 * 4)],
@@ -221,10 +226,145 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(noelGroup, new THREE.BoxGeometry(0.34, 0.09, 0.08), santaWhite, 0, 1.58, -0.23);
   add(noelGroup, new THREE.BoxGeometry(0.44, 0.42, 0.1), santaWhite, 0, 1.72, 0.19);
   estilos.noel = noelGroup;
+
+  // ---- 3.4: personagens especiais (cabeça + acessórios de silhueta) ----
+  // charParts[estilo] = peças fora da cabeça (escudo, asas, katana...),
+  // ligadas/desligadas junto com o estilo em applySkinToCharacter.
+  const charParts = {};
+  const steelMat = new THREE.MeshLambertMaterial({ color: 0xc7d2dc, map: getTexture('metal') });
+  const darkSteel = new THREE.MeshLambertMaterial({ color: 0x45525e, map: getTexture('metal') });
+  const orangeMat = new THREE.MeshLambertMaterial({ color: 0xff7b1c, emissive: 0x903c00, emissiveIntensity: 0.35 });
+  const glowCyan = new THREE.MeshBasicMaterial({ color: 0x53f2ff });
+  const leatherMat = new THREE.MeshLambertMaterial({ color: 0x7a4a2b, map: getTexture('camo') });
+  const mkParts = (key) => { const g = new THREE.Group(); g.visible = false; group.add(g); charParts[key] = [g]; return g; };
+
+  // 🛡️ Cavaleiro: elmo fechado com pluma laranja, escudo e espada nas costas
+  const cavGroup = new THREE.Group();
+  const helm = add(cavGroup, new THREE.CylinderGeometry(0.27, 0.3, 0.52, 12), steelMat, 0, 1.76, 0, true);
+  add(cavGroup, new THREE.SphereGeometry(0.27, 12, 8), steelMat, 0, 2.0, 0, true);
+  add(cavGroup, new THREE.BoxGeometry(0.3, 0.07, 0.05), mats.escuro, 0, 1.8, -0.28); // viseira
+  add(cavGroup, new THREE.BoxGeometry(0.05, 0.3, 0.05), darkSteel, 0, 1.62, -0.29); // nasal
+  const plume = add(cavGroup, new THREE.BoxGeometry(0.09, 0.34, 0.62), orangeMat, 0, 2.22, 0.1, true);
+  plume.rotation.x = 0.35;
+  estilos.cavaleiro = cavGroup;
+  const cavParts = mkParts('cavaleiro');
+  const shield = add(cavParts, new THREE.BoxGeometry(0.58, 0.8, 0.09), steelMat, -0.12, 1.18, 0.5, true);
+  shield.rotation.z = 0.1;
+  add(cavParts, new THREE.BoxGeometry(0.16, 0.62, 0.04), orangeMat, -0.12, 1.18, 0.56);
+  add(cavParts, new THREE.BoxGeometry(0.42, 0.16, 0.04), orangeMat, -0.12, 1.3, 0.56);
+  const sword = add(cavParts, new THREE.BoxGeometry(0.07, 1.05, 0.03), steelMat, 0.3, 1.35, 0.46, true);
+  sword.rotation.z = -0.5;
+  add(cavParts, new THREE.BoxGeometry(0.3, 0.06, 0.06), orangeMat, 0.52, 1.82, 0.46);
+  for (const side of [-1, 1]) {
+    const pauldron = add(cavParts, new THREE.SphereGeometry(0.21, 10, 7), steelMat, 0.44 * side, 1.5, 0, true);
+    pauldron.scale.set(1, 0.72, 1);
+  }
+
+  // 🦾 Mech: capacete robô, olhos luminosos, antenas, reator no peito
+  const mechGroup = new THREE.Group();
+  add(mechGroup, new THREE.BoxGeometry(0.5, 0.5, 0.5), darkSteel, 0, 1.74, 0, true);
+  add(mechGroup, new THREE.BoxGeometry(0.54, 0.14, 0.54), steelMat, 0, 1.98, 0, true);
+  add(mechGroup, new THREE.BoxGeometry(0.11, 0.07, 0.04), glowCyan, -0.12, 1.78, -0.26);
+  add(mechGroup, new THREE.BoxGeometry(0.11, 0.07, 0.04), glowCyan, 0.12, 1.78, -0.26);
+  add(mechGroup, new THREE.BoxGeometry(0.24, 0.05, 0.04), mats.escuro, 0, 1.58, -0.26); // boca grade
+  for (const side of [-1, 1]) {
+    const ant = add(mechGroup, new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6), steelMat, 0.24 * side, 2.2, 0.05);
+    ant.rotation.z = -0.22 * side;
+    add(mechGroup, new THREE.SphereGeometry(0.06, 8, 6), glowCyan, 0.3 * side, 2.48, 0.05);
+    add(mechGroup, new THREE.BoxGeometry(0.1, 0.3, 0.34), darkSteel, 0.3 * side, 1.72, 0); // orelhas/sensores
+  }
+  estilos.mech = mechGroup;
+  const mechParts = mkParts('mech');
+  const reactor = add(mechParts, new THREE.CylinderGeometry(0.17, 0.17, 0.08, 14), glowCyan, 0, 1.24, -0.26);
+  reactor.rotation.x = Math.PI / 2;
+  add(mechParts, new THREE.TorusGeometry(0.2, 0.045, 6, 14), steelMat, 0, 1.24, -0.26);
+  for (const side of [-1, 1]) {
+    add(mechParts, new THREE.BoxGeometry(0.34, 0.3, 0.42), darkSteel, 0.5 * side, 1.52, 0, true); // ombreiras
+    add(mechParts, new THREE.BoxGeometry(0.24, 0.26, 0.26), steelMat, 0.42 * side, 0.7, 0, true); // punhos de robô
+  }
+  for (const side of [-1, 1]) { // tanques nas costas
+    const tank = add(mechParts, new THREE.CylinderGeometry(0.14, 0.14, 0.72, 10), steelMat, 0.2 * side, 1.22, 0.48, true);
+    add(mechParts, new THREE.SphereGeometry(0.07, 8, 6), glowCyan, 0.2 * side, 1.62, 0.48);
+    void tank;
+  }
+
+  // 🥷 Ninja: capuz, máscara, lenço longo e katana nas costas
+  const ninjaMat = new THREE.MeshLambertMaterial({ color: 0x23232e, map: getTexture('fabric') });
+  const ninjaGroup = new THREE.Group();
+  const hood = add(ninjaGroup, new THREE.SphereGeometry(0.31, 12, 9), ninjaMat, 0, 1.78, 0.02, true);
+  hood.scale.set(1, 1.02, 1.05);
+  add(ninjaGroup, new THREE.BoxGeometry(0.34, 0.11, 0.05), mats.pele, 0, 1.78, -0.26); // faixa dos olhos
+  add(ninjaGroup, new THREE.BoxGeometry(0.4, 0.26, 0.06), ninjaMat, 0, 1.56, -0.24); // máscara
+  const scarf = add(ninjaGroup, new THREE.BoxGeometry(0.2, 0.85, 0.05),
+    new THREE.MeshLambertMaterial({ color: 0xc62828 }), 0.22, 1.28, 0.3, true);
+  scarf.rotation.x = 0.3; scarf.rotation.z = -0.14;
+  estilos.ninja = ninjaGroup;
+  const ninjaParts = mkParts('ninja');
+  const katana = add(ninjaParts, new THREE.CylinderGeometry(0.035, 0.035, 1.15, 7), mats.escuro, 0.05, 1.32, 0.47, true);
+  katana.rotation.z = 0.62;
+  const katanaHandle = add(ninjaParts, new THREE.CylinderGeometry(0.045, 0.045, 0.3, 7),
+    new THREE.MeshLambertMaterial({ color: 0xc62828 }), -0.28, 1.78, 0.47);
+  katanaHandle.rotation.z = 0.62;
+  add(ninjaParts, new THREE.BoxGeometry(0.68, 0.13, 0.44),
+    new THREE.MeshLambertMaterial({ color: 0xc62828 }), 0, 0.92, 0); // faixa na cintura
+
+  // 🧭 Exploradora: chapéu de aba larga, mochila grande, binóculo
+  const expGroup = new THREE.Group();
+  add(expGroup, new THREE.CylinderGeometry(0.46, 0.48, 0.06, 16), leatherMat, 0, 1.94, 0, true); // aba
+  add(expGroup, new THREE.CylinderGeometry(0.26, 0.3, 0.3, 12), leatherMat, 0, 2.08, 0, true); // copa
+  add(expGroup, new THREE.CylinderGeometry(0.31, 0.32, 0.09, 12),
+    new THREE.MeshLambertMaterial({ color: 0x5d3a1a }), 0, 1.98, 0); // faixa do chapéu
+  add(expGroup, hairBackGeo, mats.cabelo, 0, 1.7, 0.2);
+  add(expGroup, hairSideGeo, mats.cabelo, -0.215, 1.68, 0.02);
+  add(expGroup, hairSideGeo, mats.cabelo, 0.215, 1.68, 0.02);
+  estilos.exploradora = expGroup;
+  const expParts = mkParts('exploradora');
+  add(expParts, new THREE.BoxGeometry(0.62, 0.82, 0.4), leatherMat, 0, 1.16, 0.46, true); // mochilão
+  const roll = add(expParts, new THREE.CylinderGeometry(0.15, 0.15, 0.66, 10),
+    new THREE.MeshLambertMaterial({ color: 0x2e7d6b }), 0, 1.66, 0.46, true);
+  roll.rotation.z = Math.PI / 2; // saco de dormir enrolado
+  const mapRoll = add(expParts, new THREE.CylinderGeometry(0.07, 0.07, 0.8, 8),
+    new THREE.MeshLambertMaterial({ color: 0xf2e3c1 }), 0.38, 1.1, 0.42);
+  mapRoll.rotation.z = 0.25; // mapa enrolado
+  for (const side of [-1, 1]) { // binóculo no peito
+    const tube = add(expParts, new THREE.CylinderGeometry(0.07, 0.085, 0.22, 9), mats.escuro, 0.1 * side, 1.18, -0.3);
+    tube.rotation.x = Math.PI / 2 - 0.25;
+  }
+  add(expParts, new THREE.BoxGeometry(0.2, 0.24, 0.12), leatherMat, -0.36, 0.82, -0.1); // pochete
+
+  // 🔥 Fênix: asas de fogo em camadas, crista e cauda de penas
+  const fenixGroup = new THREE.Group();
+  const crestColors = [0xffd23f, 0xff8f00, 0xff5722];
+  crestColors.forEach((c, i) => {
+    const crest = add(fenixGroup, new THREE.ConeGeometry(0.09, 0.44 - i * 0.06, 7),
+      new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.5 }),
+      (i - 1) * 0.13, 2.12, 0.08, true);
+    crest.rotation.x = 0.45;
+  });
+  add(fenixGroup, hairBackGeo, mats.cabelo, 0, 1.72, 0.19);
+  estilos.fenix = fenixGroup;
+  const fenixParts = mkParts('fenix');
+  for (const side of [-1, 1]) {
+    crestColors.forEach((c, i) => {
+      const wing = add(fenixParts, new THREE.BoxGeometry(0.95 - i * 0.16, 0.34 - i * 0.05, 0.06),
+        new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.55 }),
+        side * (0.55 + i * 0.1), 1.62 - i * 0.3, 0.42 + i * 0.05, true);
+      wing.rotation.z = side * (0.72 - i * 0.3);
+      wing.rotation.y = -side * 0.28;
+    });
+    const tail = add(fenixParts, new THREE.BoxGeometry(0.16, 0.8, 0.05),
+      new THREE.MeshLambertMaterial({ color: 0xff8f00, emissive: 0xff6d00, emissiveIntensity: 0.45 }),
+      side * 0.16, 0.62, 0.34, true);
+    tail.rotation.x = 0.4; tail.rotation.z = side * 0.18;
+  }
   for (const [key, g] of Object.entries(estilos)) {
     g.visible = key === (look.estilo || 'bone');
     group.add(g);
   }
+  for (const [key, arr] of Object.entries(charParts)) {
+    for (const g of arr) g.visible = key === (look.estilo || 'bone');
+  }
+  if (glasses && ['noel', 'cavaleiro', 'mech', 'ninja'].includes(look.estilo)) glasses.visible = false;
 
   // Braços articulados (pivô no ombro) + mãos
   const makeArm = (side) => {
@@ -309,7 +449,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   // desenham de perto — de longe são pixels e custam draw call por bot.
   // Skin/estilo ficam fora (visibilidade deles é da skin, não do LOD).
   const santaSet = new Set(santaParts);
-  const estiloSet = new Set(Object.values(estilos));
+  const estiloSet = new Set([...Object.values(estilos), ...Object.values(charParts).flat()]);
   const detailParts = [];
   group.traverse((o) => {
     if (!o.isMesh || o.castShadow || o.userData.keepDetail || santaSet.has(o)) return;
@@ -317,7 +457,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     while (p) { if (estiloSet.has(p)) { inEstilo = true; break; } p = p.parent; }
     if (!inEstilo && o !== glasses) detailParts.push(o);
   });
-  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, santaParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale };
+  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, santaParts, charParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale };
   if (skin) applySkinToCharacter(parts, skin);
   return parts;
 }
@@ -344,5 +484,11 @@ export function applySkinToCharacter(parts, skin) {
   }
   const isSanta = skin.estilo === 'noel' || skin.id === 'noel';
   for (const part of parts.santaParts || []) part.visible = isSanta;
-  if (parts.glasses) parts.glasses.visible = !isSanta;
+  // 3.4: acessórios de silhueta acompanham o estilo da skin equipada.
+  for (const [key, arr] of Object.entries(parts.charParts || {})) {
+    for (const g of arr) g.visible = key === (skin.estilo || 'bone');
+  }
+  if (parts.glasses) {
+    parts.glasses.visible = !isSanta && !['cavaleiro', 'mech', 'ninja'].includes(skin.estilo);
+  }
 }

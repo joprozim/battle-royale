@@ -3,7 +3,13 @@
 // ritmo de partida de 8–12 min (src/pacing.js).
 export const MAP_SIZE = 1700;         // ilha jogável de 1700 x 1700 m (2.5)
 export const MAP_RADIUS = 795;        // limite de movimento a partir do centro
-export const BOT_COUNT = 99;          // 99 bots + você = 100 jogadores
+export const BOT_COUNT = 99;
+// 3.4: Nova Laranja — cidade gigante (hot drop) no quadrante nordeste,
+// combinando com as avenidas centrais. Retângulo usado p/ loot melhor,
+// bots pousando lá, minimapa, áudio ambiente e missão da cidade.
+export const CITY = { nome: 'Nova Laranja', x: 215, z: -165, minX: 80, maxX: 350, minZ: -280, maxZ: -50, r: 165 };
+export const inCity = (x, z, pad = 0) =>
+  x > CITY.minX - pad && x < CITY.maxX + pad && z > CITY.minZ - pad && z < CITY.maxZ + pad;          // 99 bots + você = 100 jogadores
 export const PLAYER_HP = 100;
 export const HEADSHOT_MULT = 1.45; // 3.1: era 1.8 (headshot derretia)
 export const VEST_SHIELD = 60;     // colete: vida efetiva 160 com colete
@@ -29,6 +35,13 @@ export const WEAPONS = {
   // Novas armas da 2.1
   giratoria:{ nome: 'Giratória',         icone: '🌀', dano: 4,  cadencia: 0.045, pente: 80, recarga: 2.9, dispersao: 0.040, alcance: 80,  automatica: true, nivel: 3, cor: 0xff8a5c, mira: 1.45 },
   plasma:   { nome: 'Rifle de Plasma',   icone: '⚡', dano: 23, cadencia: 0.30, pente: 16, recarga: 1.95, dispersao: 0.006, alcance: 175, automatica: true, nivel: 4, cor: 0x21e6ff, mira: 2.3 },
+  // 3.4: armas novas com identidade própria, TTK justo mantido.
+  // Cano duplo: 8 projéteis x 9 = 72 de perto (2 tiros p/ matar, pente de
+  // só 2 e recarga longa punem o erro); longe espalha e perde dano.
+  dupla:    { nome: 'Escopeta Cano Duplo', icone: '🌋', dano: 9, cadencia: 0.95, pente: 2, recarga: 2.2, dispersao: 0.060, alcance: 38, automatica: true, nivel: 3, cor: 0xff6d00, projeteis: 8, mira: 1.35 },
+  // DMR: semiautomática de precisão — 34/tiro (3 tiros, 2 com headshot+
+  // corpo), cadência média e mira longa; perde de perto p/ automática.
+  dmr:      { nome: 'DMR Tática',        icone: '🛰️', dano: 34, cadencia: 0.42, pente: 10, recarga: 1.9, dispersao: 0.004, alcance: 190, automatica: true, nivel: 3, cor: 0x8dff9a, mira: 2.6 },
   // 2.2: armas ULTRA MEGA RARAS de OURO — só dropam de boss (nunca no loot
   // comum nem no airdrop). Dano/cadência acima de qualquer arma normal.
   ourofuzil:  { nome: 'Fuzil de Ouro',   icone: '👑', dano: 20, cadencia: 0.11, pente: 36, recarga: 1.5, dispersao: 0.008, alcance: 175, automatica: true, nivel: 6, cor: 0xffd23f, mira: 2.2, ouro: true },

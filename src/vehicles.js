@@ -3,15 +3,19 @@
 // Só o jogador dirige; bots não dirigem.
 // Convenção de yaw igual à dos personagens: frente = (-sin(yaw), -cos(yaw)).
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=3.3';
+import { getTexture } from './textures.js?v=3.4';
 
 const CAR_COLORS = [0xff7b1c, 0x21e6ff, 0xff2bd6, 0xffd23f, 0x8dff9a, 0xff5252, 0x4ce4ff, 0xf4f6f8, 0x9b59b6, 0x2ecc71];
 
 // Tipos de veículo: velocidade, aceleração, câmera e tamanho próprios.
 export const VEHICLE_TYPES = {
-  buggy:  { nome: 'Buggy', emoji: '🚗', maxSpeed: 23, reverse: 7, accel: 15, brake: 26, turn: 1.65, camDist: 9.2, camH: 2.4, enterR: 5.0, exitOff: 3.0, radius: 2.05, halfW: 1.44, halfL: 2.75, top: 1.95, engine: 1 },
-  moto:   { nome: 'Moto', emoji: '🏍️', maxSpeed: 31, reverse: 5, accel: 21, brake: 30, turn: 2.15, camDist: 7.4, camH: 2.1, enterR: 3.7, exitOff: 2.0, radius: 0.95, halfW: 0.62, halfL: 1.51, top: 1.51, engine: 1.5 },
-  picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 10.4, camH: 2.8, enterR: 5.4, exitOff: 3.4, radius: 2.35, halfW: 1.62, halfL: 3.3, top: 2.3, engine: 0.8 },
+  buggy:  { nome: 'Buggy', emoji: '🚗', maxSpeed: 23, reverse: 7, accel: 15, brake: 26, turn: 1.65, camDist: 9.2, camH: 2.4, enterR: 5.0, exitOff: 3.0, radius: 2.05, halfW: 1.44, halfL: 2.75, top: 1.95, engine: 1, ram: 18 },
+  moto:   { nome: 'Moto', emoji: '🏍️', maxSpeed: 31, reverse: 5, accel: 21, brake: 30, turn: 2.15, camDist: 7.4, camH: 2.1, enterR: 3.7, exitOff: 2.0, radius: 0.95, halfW: 0.62, halfL: 1.51, top: 1.51, engine: 1.5, ram: 11 },
+  picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 10.4, camH: 2.8, enterR: 5.4, exitOff: 3.4, radius: 2.35, halfW: 1.62, halfL: 3.3, top: 2.3, engine: 0.8, ram: 26 },
+  // 3.4: carros novos distintos (modelo/som/handling próprios).
+  esportivo: { nome: 'Esportivo Neon', emoji: '🏎️', maxSpeed: 38, reverse: 9, accel: 26, brake: 34, turn: 1.9, camDist: 9.6, camH: 2.2, enterR: 4.8, exitOff: 3.2, radius: 1.95, halfW: 1.5, halfL: 3.0, top: 1.35, engine: 1.6, ram: 9 },
+  caminhao: { nome: 'Caminhão Laranja', emoji: '🚚', maxSpeed: 17, reverse: 6, accel: 9, brake: 20, turn: 1.0, camDist: 13.5, camH: 3.6, enterR: 6.2, exitOff: 4.2, radius: 3.2, halfW: 1.95, halfL: 4.7, top: 3.5, engine: 0.62, ram: 48 },
+  quadriciclo: { nome: 'Quadriciclo', emoji: '🛞', maxSpeed: 27, reverse: 6, accel: 20, brake: 28, turn: 2.5, camDist: 8.0, camH: 2.2, enterR: 4.0, exitOff: 2.4, radius: 1.35, halfW: 1.0, halfL: 1.9, top: 1.5, engine: 1.35, ram: 13 },
 };
 
 // Pontos nas estradas do mapa 1700x1700 (2.5): {x, z, yaw, tipo}
@@ -50,6 +54,22 @@ export const VEHICLE_SPOTS = [
   { x: -4, z: -680, yaw: Math.PI, tipo: 'moto' },
   { x: 391, z: 430, yaw: 0, tipo: 'buggy' },
   { x: -444, z: -430, yaw: Math.PI, tipo: 'picape' },
+  // 3.4: Nova Laranja — estacionamento e avenidas da cidade
+  { x: 318, z: -66, yaw: Math.PI / 2, tipo: 'esportivo' },
+  { x: 330, z: -66, yaw: Math.PI / 2, tipo: 'esportivo' },
+  { x: 342, z: -66, yaw: Math.PI / 2, tipo: 'quadriciclo' },
+  { x: 324, z: -86, yaw: 0, tipo: 'caminhao' },
+  { x: 215, z: -128, yaw: 0, tipo: 'esportivo' },
+  { x: 130, z: -196, yaw: 0.02, tipo: 'caminhao' },
+  { x: 300, z: -196, yaw: -0.05, tipo: 'quadriciclo' },
+  { x: 262, z: -165, yaw: Math.PI / 2, tipo: 'esportivo' },
+  { x: 168, z: -100, yaw: Math.PI / 2, tipo: 'quadriciclo' },
+  // 3.4: espalhados pela ilha
+  { x: 8, z: -468, yaw: 0.03, tipo: 'esportivo' },
+  { x: -240, z: 8, yaw: Math.PI / 2, tipo: 'caminhao' },
+  { x: 420, z: 210, yaw: 0.7, tipo: 'quadriciclo' },
+  { x: -460, z: -260, yaw: -0.5, tipo: 'quadriciclo' },
+  { x: 96, z: 520, yaw: 0.1, tipo: 'caminhao' },
 ];
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
@@ -188,9 +208,116 @@ export function makePicapeMesh(color) {
   return { group: g, wheels };
 }
 
+// 3.4: helpers dos modelos novos (mesma convenção: frente -Z).
+const paintMat = (color) => mat(color, { map: getTexture('metal') });
+function addBox(group, material, sx, sy, sz, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  group.add(m);
+  return m;
+}
+function addWheel(group, x, y, z, r, w) {
+  const pivot = makeWheel(r, w);
+  pivot.position.set(x, y, z);
+  group.add(pivot);
+  return pivot;
+}
+const wheelsObj = (arr) => {
+  const o = { fl: arr[0], fr: arr[1], rl: arr[2], rr: arr[3] };
+  arr.slice(4).forEach((w, i) => { o['extra' + i] = w; });
+  return o;
+};
+
+// 3.4 🏎️ Esportivo Neon: baixo, largo, aerofólio e neon embaixo.
+function buildEsportivo(color) {
+  const group = new THREE.Group();
+  const wheels = [];
+  const body = paintMat(color);
+  const dark = new THREE.MeshLambertMaterial({ color: 0x14181d, map: getTexture('metal') });
+  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ef, transparent: true, opacity: 0.72 });
+  const neon = new THREE.MeshBasicMaterial({ color });
+  addBox(group, body, 2.9, 0.5, 5.9, 0, 0.55, 0); // corpo baixo e largo
+  const nose = addBox(group, body, 2.6, 0.34, 1.5, 0, 0.42, -3.1);
+  nose.rotation.x = 0.16; // bico inclinado
+  addBox(group, dark, 2.7, 0.3, 0.5, 0, 0.32, -3.55); // para-choque/grade
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xfff6c9 }), 0.62, 0.18, 0.1, -0.95, 0.62, -3.62); // faróis
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xfff6c9 }), 0.62, 0.18, 0.1, 0.95, 0.62, -3.62);
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xff2244 }), 2.3, 0.16, 0.1, 0, 0.72, 2.98); // lanterna inteira
+  const cabin = addBox(group, glass, 2.1, 0.62, 2.6, 0, 1.08, 0.35);
+  cabin.rotation.x = -0.06;
+  addBox(group, body, 2.2, 0.14, 2.2, 0, 1.42, 0.5); // teto
+  addBox(group, dark, 0.16, 0.5, 0.5, -1.15, 1.05, 2.7); // suportes do aerofólio
+  addBox(group, dark, 0.16, 0.5, 0.5, 1.15, 1.05, 2.7);
+  const wing = addBox(group, body, 3.0, 0.12, 0.85, 0, 1.36, 2.85);
+  wing.rotation.x = -0.14;
+  addBox(group, neon, 3.0, 0.09, 6.0, 0, 0.16, 0); // neon embaixo
+  addBox(group, dark, 0.5, 0.22, 0.7, 0, 0.5, 3.15); // escapamento central
+  for (const [x, z] of [[-1.32, -2.05], [1.32, -2.05], [-1.32, 2.05], [1.32, 2.05]]) {
+    wheels.push(addWheel(group, x, 0.46, z, 0.46, 0.42));
+  }
+  return { group, wheels: wheelsObj(wheels) };
+}
+
+// 3.4 🚚 Caminhão Laranja: cabine alta + baú enorme com faixa da ilha.
+function buildCaminhao(color) {
+  const group = new THREE.Group();
+  const wheels = [];
+  const body = paintMat(color);
+  const dark = new THREE.MeshLambertMaterial({ color: 0x263238, map: getTexture('metal') });
+  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ef, transparent: true, opacity: 0.78 });
+  const boxMat = new THREE.MeshLambertMaterial({ color: 0xf4f1ea, map: getTexture('wall') });
+  addBox(group, dark, 3.4, 0.5, 9.2, 0, 0.75, 0); // chassi
+  addBox(group, body, 3.6, 1.7, 2.2, 0, 1.85, -3.5); // cabine
+  addBox(group, glass, 3.3, 1.0, 0.12, 0, 2.35, -4.62); // para-brisa
+  addBox(group, body, 3.7, 0.5, 2.3, 0, 2.95, -3.5); // teto da cabine
+  addBox(group, dark, 3.5, 0.6, 0.4, 0, 0.95, -4.7); // para-choque
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xfff6c9 }), 0.7, 0.34, 0.1, -1.25, 1.35, -4.72);
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xfff6c9 }), 0.7, 0.34, 0.1, 1.25, 1.35, -4.72);
+  addBox(group, dark, 0.14, 0.7, 0.4, -1.95, 2.5, -4.3); // retrovisores
+  addBox(group, dark, 0.14, 0.7, 0.4, 1.95, 2.5, -4.3);
+  addBox(group, boxMat, 3.8, 2.9, 6.4, 0, 2.45, 1.3); // baú
+  addBox(group, paintMat(0xff7b1c), 3.86, 0.85, 6.46, 0, 2.2, 1.3); // faixa laranja
+  addBox(group, dark, 3.86, 0.3, 6.46, 0, 3.95, 1.3); // borda do teto
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xff2244 }), 0.6, 0.3, 0.1, -1.4, 1.1, 4.56);
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xff2244 }), 0.6, 0.3, 0.1, 1.4, 1.1, 4.56);
+  for (const [x, z] of [[-1.6, -3.4], [1.6, -3.4], [-1.6, 1.9], [1.6, 1.9], [-1.6, 3.5], [1.6, 3.5]]) {
+    wheels.push(addWheel(group, x, 0.62, z, 0.62, 0.5));
+  }
+  return { group, wheels: wheelsObj(wheels) };
+}
+
+// 3.4 🛞 Quadriciclo: sem teto, pneus gordos, guidão e bagageiro.
+function buildQuadriciclo(color) {
+  const group = new THREE.Group();
+  const wheels = [];
+  const body = paintMat(color);
+  const dark = new THREE.MeshLambertMaterial({ color: 0x1c2126, map: getTexture('metal') });
+  addBox(group, body, 1.5, 0.42, 2.9, 0, 0.72, 0); // corpo
+  const front = addBox(group, body, 1.35, 0.4, 1.1, 0, 0.92, -1.35);
+  front.rotation.x = 0.22; // frente inclinada
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xfff6c9 }), 0.72, 0.24, 0.1, 0, 0.98, -1.92); // farol
+  addBox(group, dark, 0.85, 0.28, 1.7, 0, 1.02, 0.45); // banco comprido
+  addBox(group, dark, 1.7, 0.14, 0.9, 0, 0.42, -1.25); // para-lamas dianteiros
+  addBox(group, dark, 1.7, 0.14, 1.0, 0, 0.46, 1.25); // para-lamas traseiros
+  addBox(group, dark, 1.3, 0.1, 0.85, 0, 1.18, 1.45); // bagageiro
+  const bar = addBox(group, dark, 1.15, 0.09, 0.09, 0, 1.42, -0.85); // guidão
+  void bar;
+  const column = addBox(group, dark, 0.12, 0.65, 0.12, 0, 1.15, -0.8);
+  column.rotation.x = 0.3;
+  addBox(group, new THREE.MeshBasicMaterial({ color: 0xff2244 }), 0.5, 0.16, 0.08, 0, 0.85, 1.72);
+  for (const [x, z] of [[-0.82, -1.25], [0.82, -1.25], [-0.82, 1.25], [0.82, 1.25]]) {
+    wheels.push(addWheel(group, x, 0.44, z, 0.44, 0.46));
+  }
+  return { group, wheels: wheelsObj(wheels) };
+}
+
 export function makeVehicleMesh(tipo, color) {
   if (tipo === 'moto') return makeMotoMesh(color);
   if (tipo === 'picape') return makePicapeMesh(color);
+  if (tipo === 'esportivo') return buildEsportivo(color);
+  if (tipo === 'caminhao') return buildCaminhao(color);
+  if (tipo === 'quadriciclo') return buildQuadriciclo(color);
   return makeBuggyMesh(color);
 }
 

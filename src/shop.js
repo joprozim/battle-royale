@@ -1,77 +1,113 @@
-// Loja do lobby (2.0): skins compradas com moedas do jogo (sem dinheiro
-// real). Economia reescalada na 2.0 para o passe de batalha de 800.000
-// moedas ser alcançável jogando: partidas pagam dezenas de milhares.
-// Quem já tinha a loja da 1.4 ganha um bônus único de migração.
+// Loja do lobby: skins/personagens comprados com moedas do jogo (sem
+// dinheiro real). 3.4 ECONOMIA NOVA: desbloquear estava rápido demais
+// (uma vitória pagava uma skin). Agora a partida paga pouco, as MISSÕES
+// são a fonte principal e os preços sobem em escada por raridade.
+// Migração justa: quem já tinha saldo MANTÉM cada moeda (nada é zerado
+// nem reescalado) e quem já comprou continua dono — só o futuro ficou
+// mais lento. Jogador novo começa com 3.000 (antes 60.000).
 export const SHOP_KEY = 'ilha-laranja-loja-v1';
-export const START_COINS = 60000;
-export const MIGRATION_BONUS = 60000;
+export const START_COINS = 3000;
+export const MIGRATION_BONUS = 6000; // só p/ save pré-2.0 sem economia2
 
 export const SKINS = [
   {
-    id: 'laranja', nome: 'Laranja Clássico', emoji: '🟧', preco: 0,
+    id: 'laranja', nome: 'Laranja Clássico', emoji: '🟧', preco: 0, tier: 'Comum',
     camisa: 0xff7b1c, calca: 0x33566b, bone: 0xff7b1c, cabelo: 0x3a2a1a,
     estilo: 'bone', mochila: 0x8a5a2b, colete: 0x4a4a52, tenis: 0xffffff,
     arma: 0x2b2b30, brilho: 0,
   },
   {
-    id: 'noel', nome: 'Papai Noel', emoji: '🎅', preco: 55000,
+    id: 'noel', nome: 'Papai Noel', emoji: '🎅', preco: 45000, tier: 'Rara',
     camisa: 0xc62828, calca: 0xb71c1c, bone: 0xc62828, cabelo: 0xffffff,
     estilo: 'noel', mochila: 0x2e7d32, colete: 0xc62828, tenis: 0x171717,
     arma: 0xffd23f, brilho: 0xffb300,
   },
   {
-    id: 'praia', nome: 'Praia Tropical', emoji: '🏖️', preco: 16000,
+    id: 'praia', nome: 'Praia Tropical', emoji: '🏖️', preco: 12000, tier: 'Comum',
     camisa: 0x00bfa5, calca: 0xf4e3c1, bone: 0xe53935, cabelo: 0x2b2118,
     estilo: 'bandana', mochila: 0xff8a65, colete: 0x00897b, tenis: 0xffffff,
     arma: 0x795548, brilho: 0,
   },
   {
-    id: 'camuflado', nome: 'Camuflado', emoji: '🌿', preco: 24000,
+    id: 'camuflado', nome: 'Camuflado', emoji: '🌿', preco: 20000, tier: 'Comum',
     camisa: 0x4a6741, calca: 0x3d4a2f, bone: 0x556b2f, cabelo: 0x1c1c14,
     estilo: 'bandana', mochila: 0x6b7c4f, colete: 0x2f3a26, tenis: 0x2b2b26,
     arma: 0x4a5d3a, brilho: 0,
   },
   {
-    id: 'neon', nome: 'Neon Cyber', emoji: '💠', preco: 32000,
+    id: 'neon', nome: 'Neon Cyber', emoji: '💠', preco: 55000, tier: 'Rara',
     camisa: 0x00e5ff, calca: 0x141428, bone: 0xff2bd6, cabelo: 0x101018,
     estilo: 'bone', mochila: 0x7b2ff7, colete: 0x10101e, tenis: 0x00e5ff,
     arma: 0x00e5ff, brilho: 0x00e5ff,
   },
   {
-    id: 'robo', nome: 'Robô de Aço', emoji: '🤖', preco: 60000,
+    id: 'robo', nome: 'Robô de Aço', emoji: '🤖', preco: 90000, tier: 'Épica',
     camisa: 0x90a4ae, calca: 0x37474f, bone: 0x546e7a, cabelo: 0x263238,
     estilo: 'cabelo', mochila: 0x263238, colete: 0x455a64, tenis: 0x00e5ff,
     arma: 0x607d8b, brilho: 0x00bcd4,
   },
   {
-    id: 'galaxia', nome: 'Galáxia', emoji: '🌌', preco: 72000,
+    id: 'galaxia', nome: 'Galáxia', emoji: '🌌', preco: 130000, tier: 'Épica',
     camisa: 0x3b1d8f, calca: 0x12082e, bone: 0x7b2ff7, cabelo: 0x00e5ff,
     estilo: 'moicano', mochila: 0x1d0b4f, colete: 0x24104f, tenis: 0xff2bd6,
     arma: 0x7b2ff7, brilho: 0x7b2ff7,
   },
   {
-    id: 'ouro', nome: 'Ouro Lendário', emoji: '👑', preco: 100000,
+    id: 'ouro', nome: 'Ouro Lendário', emoji: '👑', preco: 220000, tier: 'Lendária',
     camisa: 0xffc107, calca: 0x8a6d00, bone: 0xffd54f, cabelo: 0x5d4037,
     estilo: 'bone', mochila: 0xb8860b, colete: 0x6d5200, tenis: 0xffe082,
     arma: 0xffc107, brilho: 0xffaa00,
   },
   {
-    id: 'pirata', nome: 'Pirata da Ilha', emoji: '🏴‍☠️', preco: 45000,
+    id: 'pirata', nome: 'Pirata da Ilha', emoji: '🏴‍☠️', preco: 38000, tier: 'Rara',
     camisa: 0x263238, calca: 0x4e342e, bone: 0x111111, cabelo: 0x1c1c14,
     estilo: 'bandana', mochila: 0x6d4c41, colete: 0x37474f, tenis: 0x212121,
     arma: 0xffd54f, brilho: 0,
   },
   {
-    id: 'samurai', nome: 'Samurai Laranja', emoji: '⚔️', preco: 85000,
+    id: 'samurai', nome: 'Samurai Laranja', emoji: '⚔️', preco: 150000, tier: 'Épica',
     camisa: 0xb71c1c, calca: 0x212121, bone: 0x212121, cabelo: 0x111111,
     estilo: 'moicano', mochila: 0x4a148c, colete: 0x311b92, tenis: 0xeeeeee,
     arma: 0xe0e0e0, brilho: 0xff5252,
   },
   {
-    id: 'astronauta', nome: 'Astronauta', emoji: '🚀', preco: 120000,
+    id: 'astronauta', nome: 'Astronauta', emoji: '🚀', preco: 260000, tier: 'Lendária',
     camisa: 0xf5f5f5, calca: 0xe0e0e0, bone: 0xff7b1c, cabelo: 0x333333,
     estilo: 'capacete', mochila: 0x90a4ae, colete: 0xcfd8dc, tenis: 0xff7b1c,
     arma: 0x21e6ff, brilho: 0x21e6ff,
+  },
+  // 3.4: PERSONAGENS novos de verdade — silhueta e acessórios próprios
+  // (character.js: estilo cavaleiro/mech/ninja/exploradora/fenix), nada de
+  // só trocar a cor. Preços em escada: são conquista, não troco.
+  {
+    id: 'exploradora', nome: 'Exploradora da Ilha', emoji: '🧭', preco: 75000, tier: 'Rara',
+    camisa: 0xc2a15c, calca: 0x6b5a3e, bone: 0x8a6a42, cabelo: 0x4a2c14,
+    estilo: 'exploradora', mochila: 0x7a4a2b, colete: 0x5d4a2f, tenis: 0x4a3520,
+    arma: 0x6b4a2b, brilho: 0,
+  },
+  {
+    id: 'ninja', nome: 'Ninja da Névoa', emoji: '🥷', preco: 120000, tier: 'Épica',
+    camisa: 0x23232e, calca: 0x17171f, bone: 0x2e2e3d, cabelo: 0x0d0d12,
+    estilo: 'ninja', mochila: 0x23232e, colete: 0x2e2e3d, tenis: 0x111116,
+    arma: 0xc0c8d4, brilho: 0x8a93a8,
+  },
+  {
+    id: 'cavaleiro', nome: 'Cavaleiro Laranja', emoji: '🛡️', preco: 200000, tier: 'Épica',
+    camisa: 0xb8c4ce, calca: 0x5d6d7e, bone: 0xd7dee6, cabelo: 0x3a2a1a,
+    estilo: 'cavaleiro', mochila: 0x8a5a2b, colete: 0x9aa7b4, tenis: 0x4a4a52,
+    arma: 0xe8eef4, brilho: 0xff7b1c,
+  },
+  {
+    id: 'mech', nome: 'Mech Sentinela', emoji: '🦾', preco: 340000, tier: 'Lendária',
+    camisa: 0x37474f, calca: 0x263238, bone: 0x455a64, cabelo: 0x11181c,
+    estilo: 'mech', mochila: 0x263238, colete: 0x546e7a, tenis: 0x171f24,
+    arma: 0x21e6ff, brilho: 0x21e6ff,
+  },
+  {
+    id: 'fenix', nome: 'Fênix Solar', emoji: '🔥', preco: 420000, tier: 'Lendária',
+    camisa: 0xd84315, calca: 0x4a1408, bone: 0xff8f00, cabelo: 0xffd23f,
+    estilo: 'fenix', mochila: 0x6d1b00, colete: 0xbf360c, tenis: 0xffd23f,
+    arma: 0xffd23f, brilho: 0xff6d00,
   },
   // Skins exclusivas do passe de batalha (não vendem na loja)
   {
@@ -105,7 +141,7 @@ export function getSkin(id) {
 }
 
 function defaultState() {
-  return { moedas: START_COINS, owned: ['laranja'], equipada: 'laranja', economia2: true };
+  return { moedas: START_COINS, owned: ['laranja'], equipada: 'laranja', economia2: true, economia34: true };
 }
 
 export function loadShop(storage = globalThis.localStorage) {
@@ -124,6 +160,8 @@ export function loadShop(storage = globalThis.localStorage) {
       owned,
       equipada: owned.includes(data.equipada) ? data.equipada : 'laranja',
       economia2: true,
+      // 3.4: saldo antigo é mantido integralmente (sem reescala/confisco).
+      economia34: true,
     };
   } catch {
     return defaultState();
@@ -155,17 +193,18 @@ export function buyOrEquip(state, id) {
   return { ok: true, msg: `🎉 Comprou e equipou: ${skin.emoji} ${skin.nome}!` };
 }
 
-// Recompensa de fim de partida (economia 2.0, 100 players): eliminações
-// + posição + sobrevivência. Vitória paga 120.000; uma partida boa
-// (top 15 com eliminações) rende ~50.000 — o passe de 800.000 sai em
-// umas 15–25 partidas boas, sem dinheiro real.
+// Recompensa de fim de partida — ECONOMIA 3.4 (era: vitória 120.000,
+// partida boa ~50.000 = skin por partida). Agora: partida média
+// (Top ~35, 2 abates, 5 min) ≈ 2.600; boa (Top 10, 5 abates) ≈ 5.400;
+// vitória (8 abates, 11 min) ≈ 12.300 — nem a vitória compra a skin
+// comum mais barata sozinha. Missões diárias/semanais pagam o resto.
 export function matchReward({ kills = 0, position = 100, won = false, seconds = 0 } = {}) {
-  let total = kills * 4000 + Math.floor(seconds / 60) * 1500;
-  if (won) total += 120000;
-  else if (position <= 5) total += 70000;
-  else if (position <= 15) total += 40000;
-  else if (position <= 40) total += 18000;
-  else total += 6000;
+  let total = kills * 250 + Math.floor(seconds / 60) * 120;
+  if (won) total += 9000;
+  else if (position <= 5) total += 5500;
+  else if (position <= 15) total += 3200;
+  else if (position <= 40) total += 1500;
+  else total += 600;
   return total;
 }
 

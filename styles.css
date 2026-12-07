@@ -535,3 +535,36 @@ body.touch.hud-portrait #btn-vehicle { bottom: calc(var(--hud-edge) + env(safe-a
   .inv-card { padding:12px 16px; }
   .inv-row { padding:4px 2px; font-size:13.5px; }
 }
+
+/* ---------- 3.4: missões, estatísticas, tiers da loja ---------- */
+.panel-section h3 { font-size:16px; margin:14px 0 8px; color:#ffd9a8; }
+.mission-row { display:flex; align-items:center; gap:10px; border:2px solid rgba(255,255,255,.2); border-radius:14px; padding:9px 12px; margin-bottom:8px; background:rgba(255,255,255,.05); }
+.mission-row.complete { border-color:#ffd23f; background:rgba(255,180,40,.16); }
+.mission-main { flex:1; min-width:0; }
+.mission-main b { display:block; font-size:14px; line-height:1.25; }
+.mission-main small { color:#ffd9a8; font-weight:800; font-size:12.5px; }
+.mission-bar { height:7px; border-radius:99px; background:rgba(255,255,255,.16); margin-top:6px; overflow:hidden; }
+.mission-bar > div { height:100%; border-radius:99px; background:linear-gradient(90deg,#ff8c1a,#ffd23f); }
+.mission-prog { font-weight:900; color:#bfe3f7; white-space:nowrap; }
+.mission-done { font-weight:900; color:#37d67a; white-space:nowrap; font-size:13px; }
+.mission-claim { cursor:pointer; border:none; border-radius:11px; padding:10px 13px; font-size:14px; font-weight:900; color:#4a2400; background:linear-gradient(180deg,#ffd23f,#ff8c1a); box-shadow:0 4px 0 #a85a00; font-family:inherit; white-space:nowrap; }
+.mission-claim:active { transform:scale(.96); }
+.mission-badge { display:inline-flex; align-items:center; justify-content:center; width:19px; height:19px; border-radius:50%; background:#ff3040; color:#fff; font-size:13px; margin-left:2px; }
+#profile-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.stat-cell { border:2px solid rgba(255,255,255,.16); border-radius:12px; padding:8px 11px; background:rgba(255,255,255,.05); display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.stat-cell small { color:#bfe3f7; font-weight:700; font-size:12.5px; }
+.stat-cell b { font-size:16px; color:#fff; }
+.history-row { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid rgba(255,255,255,.14); padding:7px 2px; font-size:13.5px; }
+.history-row b { color:#ffd23f; min-width:76px; }
+.history-row span { flex:1; color:#e8f4fb; }
+.history-row small { color:#9fc6dc; }
+.shop-tier { font-size:11px; font-weight:1000; letter-spacing:.6px; text-transform:uppercase; margin-top:2px; }
+.tier-comum { color:#b8c4ce; } .tier-rara { color:#3fa7ff; }
+.tier-epica { color:#c77dff; } .tier-lendaria { color:#ffd23f; }
+.shop-card[data-skin="cavaleiro"], .shop-card[data-skin="ninja"] { border-color:rgba(199,125,255,.75); }
+.shop-card[data-skin="mech"], .shop-card[data-skin="fenix"] { border-color:rgba(255,210,63,.95); box-shadow:0 0 12px rgba(255,180,40,.35) inset; }
+@media (max-height:520px) {
+  #lobby-side { gap:5px; }
+  .side-btn { padding:6px 12px 6px 9px; font-size:13px; border-radius:11px; }
+  .side-btn span { font-size:16px; }
+}

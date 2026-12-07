@@ -1,12 +1,15 @@
-// Passe de batalha da Ilha Laranja (2.0): 100 níveis, custa 800.000
-// moedas DO JOGO (sem dinheiro real). XP vem das partidas (eliminações,
-// posição e sobrevivência). Recompensas: moedas, skins exclusivas,
-// cores de paraquedas/placa, títulos e emotes do lobby. localStorage.
+// Passe de batalha da Ilha Laranja: 100 níveis, moedas DO JOGO (sem
+// dinheiro real). XP vem das partidas e das missões (3.4).
+// 3.4 ECONOMIA NOVA: preço 800.000 -> 300.000 (a renda caiu ~10x; o
+// passe continua sendo a maior conquista, ~1 mês de missões+partidas),
+// XP/nível 1000 -> 350 (~1 nível por partida boa; 100 níveis ≈ 100
+// partidas) e moedas de recompensa menores (não paga o próximo passe).
+// Quem já comprou o passe continua dono, sem pagar diferença.
 
 export const PASS_KEY = 'ilha-laranja-passe-v1';
-export const PASS_PRICE = 800000;
+export const PASS_PRICE = 300000;
 export const PASS_LEVELS = 100;
-export const XP_PER_LEVEL = 1000;
+export const XP_PER_LEVEL = 350;
 
 const CHUTE_COLORS = [
   [0xff2bd6, 'Paraquedas Rosa Neon'], [0x21e6ff, 'Paraquedas Azul Céu'],
@@ -49,7 +52,7 @@ export function passReward(level) {
     const nome = TITLES[Math.min(TITLES.length - 1, Math.floor(level / 13))];
     return { tipo: 'titulo', id: nome, nome: `🏷️ Título: ${nome}` };
   }
-  const moedas = 5000 + level * 350;
+  const moedas = 400 + level * 60; // 3.4: era 5000 + nível*350
   return { tipo: 'moedas', moedas, nome: `🪙 ${moedas.toLocaleString('pt-BR')} moedas` };
 }
 
@@ -99,13 +102,20 @@ export function passProgress(state) {
 
 // XP de uma partida: eliminação vale muito, posição e sobrevivência contam.
 export function matchXp({ kills = 0, position = 100, won = false, seconds = 0 } = {}) {
-  let xp = kills * 120 + Math.floor(seconds / 60) * 60;
-  if (won) xp += 900;
-  else if (position <= 5) xp += 550;
-  else if (position <= 15) xp += 350;
-  else if (position <= 40) xp += 180;
-  else xp += 60;
+  // 3.4: média ~300 XP/partida (≈1 nível), vitória ~1.400 (≈4 níveis).
+  let xp = kills * 90 + Math.floor(seconds / 60) * 45;
+  if (won) xp += 700;
+  else if (position <= 5) xp += 420;
+  else if (position <= 15) xp += 260;
+  else if (position <= 40) xp += 140;
+  else xp += 50;
   return xp;
+}
+// XP vindo de missão resgatada (progress.js) entra direto no passe.
+export function addPassXp(pass, amount) {
+  const before = passLevel(pass);
+  pass.xp += Math.max(0, Math.floor(amount || 0));
+  return { levelUp: passLevel(pass) > before, level: passLevel(pass) };
 }
 
 export function buyPass(pass, shop) {

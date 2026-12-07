@@ -1,21 +1,22 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=3.3';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.3';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=3.3';
-import { OnlineClient } from './online.js?v=3.3';
-import { getTexture } from './textures.js?v=3.3';
-import { buildWorld } from './world.js?v=3.3';
-import { makeCharacter } from './character.js?v=3.3';
-import { createVehicles, syncVehicle } from './vehicles.js?v=3.3';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=3.3';
-import { Input } from './input.js?v=3.3';
-import { Hud } from './hud.js?v=3.3';
-import { unlockAudio, sfx } from './audio.js?v=3.3';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.3';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=3.3';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=3.3';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=3.3';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=3.4';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.4';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=3.4';
+import { OnlineClient } from './online.js?v=3.4';
+import { getTexture } from './textures.js?v=3.4';
+import { buildWorld } from './world.js?v=3.4';
+import { makeCharacter } from './character.js?v=3.4';
+import { createVehicles, syncVehicle } from './vehicles.js?v=3.4';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=3.4';
+import { Input } from './input.js?v=3.4';
+import { Hud } from './hud.js?v=3.4';
+import { unlockAudio, sfx } from './audio.js?v=3.4';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.4';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=3.4';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=3.4';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=3.4';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=3.4';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -34,6 +35,14 @@ const world = buildWorld(scene);
 const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
 saveShop(shopState); // trava a migração 1.4->2.0 (bônus de 60.000 uma vez só)
 const passState = loadPass(); // passe de batalha + estatísticas
+// 3.4: missões + estatísticas (migra as estatísticas antigas do passe
+// sem apagar nada; saldo/skins/passe ficam como estavam).
+const progressState = loadProgress(localStorage, passState.stats);
+rollPeriods(progressState);
+saveProgress(progressState);
+// Contadores da partida atual que alimentam missões/estatísticas.
+let matchTrack = { lootRaro: 0, lootCidade: 0, dirigirSeg: 0, boss: 0 };
+let cityAmbAcc = 0;
 const lobby = buildLobby(scene, getSkin(shopState.equipada)); // lobby 3D com a skin equipada
 lobby.setEmote(passState.emote);
 const hud = new Hud();
@@ -197,6 +206,7 @@ let player = null;
 let bots = [];
 let lootItems = [];
 let barriers = [];
+const launchPads = []; // 3.4 trampolins colocados no chão
 let allColliders = world.colliders.slice();
 let zone = null;
 let matchTime = 0;
@@ -375,9 +385,10 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     velY: 0, yaw: rand(0, Math.PI * 2), hp: PLAYER_HP, shield: 0, alive: true,
     weapons: [mkWeapon('pistola')], backpack: 0, // 3.3: mochila Nv.0-3
     current: 0,
-    reserve: { pistola: 96, leve: 120, sub: 144, rifle: 96, escopeta: 36, sniper: 20, pesado: 80, besta: 36, granadas: 16, giratoria: 160, plasma: 48, ourofuzil: 72, ourosniper: 18 },
+    reserve: { pistola: 96, leve: 120, sub: 144, rifle: 96, escopeta: 36, sniper: 20, pesado: 80, besta: 36, granadas: 16, giratoria: 160, plasma: 48, dupla: 12, dmr: 30, ourofuzil: 72, ourosniper: 18 },
     crouch: false, crouchT: 0, // 2.2: agachar
     heals: 1, bigHeals: 0, energy: 0, speedT: 0, barrierCharges: 2, smokes: 1,
+    launchpads: 0, cells: 0, launchCd: 0, ramCd: 0, // 3.4 itens novos
     grenades: { frag: 1, flash: 0, fire: 0 }, grenadeType: 'frag', grenadeCd: 0, // 3.2 utilitários
     slideT: 0, slideCd: 0, slideDirX: 0, slideDirZ: 0, vaultT: 0, vaultDirX: 0, vaultDirZ: 0, // 3.2 movimento
     blindT: 0, leanT: 0, damageTaken: 0, shotsFired: 0, shotsHit: 0, stepAcc: 0,
@@ -619,7 +630,10 @@ function setupDrop() {
       if (pr > 742 || (pt.y || 0) > 0.5) continue;
       const dJump = Math.hypot(pt.x - jx, pt.z - jz);
       if (dJump > 430) continue;
-      const score = dJump - (pt.inside ? 95 : 0) + mr() * 130;
+      // 3.4: Nova Laranja é hot drop — ~40% dos bots preferem a cidade
+      // (loot melhor), o resto espalha p/ não virar massacre na abertura.
+      const cityBonus = pt.cidade ? (i % 5 < 2 ? -170 : 45) : 0;
+      const score = dJump - (pt.inside ? 95 : 0) + cityBonus + mr() * 130;
       if (score < bestScore) { bestScore = score; tx = pt.x + mrand(-7, 7); tz = pt.z + mrand(-7, 7); }
     }
     const rr = Math.hypot(tx, tz);
@@ -937,6 +951,7 @@ function killBoss(boss, attacker) {
   boss.parts.group.rotation.x = -Math.PI / 2;
   boss.parts.group.position.y = 0.6;
   if (attacker && attacker !== boss) attacker.kills++;
+  if (attacker && attacker.isPlayer) matchTrack.boss++; // 3.4 missão de boss
   hud.feed(`👑 ${attacker ? attacker.name : 'A zona'} derrotou ${boss.name}!`);
   sfx.bossDown();
   if (net.active && online && net.host) {
@@ -1069,6 +1084,8 @@ const LOOT_STYLE = {
   acessorio: { color: 0x9be7ff, geo: new THREE.BoxGeometry(0.62, 0.34, 0.62) },
   mochila: { color: 0x8a5a2b, geo: new THREE.BoxGeometry(0.78, 1.0, 0.5) },
   caixamorte: { color: 0x5d4037, geo: new THREE.BoxGeometry(1.5, 0.9, 1.1) },
+  trampolim: { color: 0x00e5ff, geo: new THREE.CylinderGeometry(0.62, 0.72, 0.3, 12) }, // 3.4 launch pad
+  celula: { color: 0x69f0ae, geo: new THREE.BoxGeometry(0.5, 0.78, 0.5) }, // 3.4 célula de escudo
 };
 const lootMats = {};
 for (const [k, v] of Object.entries(LOOT_STYLE)) {
@@ -1117,7 +1134,7 @@ function spawnLootItem(type, x, y, z, opts = {}) {
     weaponId: opts.weaponId || null, attId: opts.attId || null,
     backpackLevel: opts.backpackLevel || 0, amt: opts.amt || 1,
     label: opts.label || null,
-    pos: { x, z }, baseY: y + 0.68, phase: rand(0, Math.PI * 2), inside: !!opts.inside,
+    pos: { x, z }, baseY: y + 0.68, phase: rand(0, Math.PI * 2), inside: !!opts.inside, cidade: !!opts.cidade,
     id: opts.id,
   };
   lootItems.push(item);
@@ -1159,7 +1176,10 @@ function spawnLoot() {
   for (const p of points) {
     const roll = mr();
     let type = 'municao';
-    if (roll < 0.25) type = 'arma';
+    // 3.4: Nova Laranja = loot melhor (mais arma/acessório, raridade alta)
+    if (p.cidade && roll < 0.34) type = 'arma';
+    else if (p.cidade && roll < 0.44) type = 'acessorio';
+    else if (roll < 0.25) type = 'arma';
     else if (roll < 0.48) type = 'municao';        // 2.1: MUITO mais munição
     else if (roll < 0.545) type = 'municaogrande';
     else if (roll < 0.645) type = 'cura';
@@ -1171,12 +1191,16 @@ function spawnLoot() {
     else if (roll < 0.87) type = 'granadaflash';
     else if (roll < 0.885) type = 'granadafire';
     else if (roll < 0.905) type = 'energetico';
-    else if (roll < 0.965) type = 'acessorio';     // 3.3: mira/grip/supressor…
+    else if (roll < 0.925) type = 'trampolim';     // 3.4 launch pad portátil
+    else if (roll < 0.945) type = 'celula';        // 3.4 célula de escudo
+    else if (roll < 0.985) type = 'acessorio';     // 3.3: mira/grip/supressor…
     else type = 'mochila';                          // 3.3: Nv.1/2/3
-    const rarity = rollRarity(mr(), 'chao'); // 3.3 (semeado no online)
+    const rarity = rollRarity(mr(), p.cidade ? 'cidade' : 'chao'); // 3.4 hot drop
     spawnLootItem(type, p.x, p.y || 0, p.z, {
-      rarity, inside: !!p.inside, id: lootId++, rotY: mrand(0, Math.PI),
-      weaponId: type === 'arma' ? mchoice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'pesado', 'besta', 'sniper', 'granadas', 'giratoria', 'plasma', 'leve', 'sub']) : null,
+      rarity, inside: !!p.inside, cidade: !!p.cidade, id: lootId++, rotY: mrand(0, Math.PI),
+      weaponId: type === 'arma' ? mchoice(p.cidade
+        ? ['rifle', 'rifle', 'pesado', 'dmr', 'dupla', 'plasma', 'sniper', 'giratoria', 'besta', 'granadas', 'leve', 'sub']
+        : ['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'dupla', 'dmr', 'pesado', 'besta', 'sniper', 'granadas', 'giratoria', 'plasma', 'leve', 'sub']) : null,
       attId: type === 'acessorio' ? mchoice(['reddot', 'reddot', 'mira2x', 'mira4x', 'carregador', 'carregador', 'grip', 'grip', 'supressor', 'coronha']) : null,
       backpackLevel: type === 'mochila' ? (mr() < 0.55 ? 1 : mr() < 0.71 ? 2 : 3) : 0,
     });
@@ -1221,6 +1245,8 @@ function resetMatch() {
   matchTime = 0;
   endTimer = -1;
   matchAwarded = false;
+  matchTrack = { lootRaro: 0, lootCidade: 0, dirigirSeg: 0, boss: 0 }; // 3.4
+  launchPads.length = 0;
   for (const t of tracers) { t.life = 0; t.line.material.opacity = 0; }
   for (const fx of explosions) { fx.life = 0; fx.mesh.visible = false; }
 
@@ -1343,10 +1369,25 @@ function endMatch(won, position) {
     reward = awardMatch(shopState, { kills: player.kills, position, won, seconds: matchTime });
     const rec = recordMatch(passState, { kills: player.kills, position, won, seconds: matchTime });
     xpGain = rec.xp; passLvl = rec.level;
+    // 3.4: estatísticas + progresso das missões (diárias/semanais)
+    const completed = recordMatchProgress(progressState, {
+      kills: player.kills, position, won, seconds: matchTime,
+      dano: player.damageDealt, tiros: player.shotsFired, acertos: player.shotsHit,
+      lootRaro: matchTrack.lootRaro, lootCidade: matchTrack.lootCidade,
+      dirigirSeg: matchTrack.dirigirSeg, boss: matchTrack.boss,
+    });
     saveShop(shopState);
     savePass(passState);
+    saveProgress(progressState);
     updateShopUI();
     updatePassUI();
+    updateProgressUI();
+    if (completed.length) {
+      setTimeout(() => {
+        hud.toast(`🎯 Missão completa: ${completed[0].icone} ${completed[0].nome} — resgate no lobby!`);
+        sfx.missionDone();
+      }, 900);
+    }
   }
   const acc = player.shotsFired ? Math.round((player.shotsHit / player.shotsFired) * 100) : 0;
   document.getElementById('end-stats').textContent =
@@ -1382,6 +1423,7 @@ function returnToLobby() {
   hud.setDrop('', false);
   updateShopUI();
   updatePassUI();
+  updateProgressUI();
 }
 
 function aliveCount() {
@@ -1450,6 +1492,8 @@ function onAction(action) {
   else if (action === 'ping') playerPing(); // 3.3
   else if (action === 'inventory') setInventory(!invOpen); // 3.3
   else if (action === 'chat') quickChat(); // 3.3
+  else if (action === 'launch') placeLaunchPad(player); // 3.4
+  else if (action === 'shieldcell') useShieldCell(player); // 3.4
 }
 
 // 3.2: slide — impulso na direção do movimento, corpo baixo, cooldown.
@@ -1519,6 +1563,62 @@ function useEnergy(c) {
   c.energy--;
   c.speedT = 14; // buff 2.2
   if (c.isPlayer) { sfx.pickup(); hud.toast('⚡ Energético! Correndo rápido por 14s'); }
+}
+
+// 3.4: trampolim portátil — coloca no chão, quem pisar voa (jogador/bot).
+function placeLaunchPad(c) {
+  if (!c.alive || c.dropState !== 'landed' || (c.launchpads || 0) <= 0) return false;
+  c.launchpads--;
+  const group = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.75, 0.32, 14),
+    new THREE.MeshLambertMaterial({ color: 0x263238, map: getTexture('metal') }));
+  base.position.y = 0.16;
+  group.add(base);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.17, 8, 20),
+    new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.36;
+  group.add(ring);
+  const y = groundHeight(c.pos, c.pos.y, collidersNear(c.pos.x, c.pos.z, 2));
+  group.position.set(c.pos.x, y, c.pos.z);
+  dynamicGroup.add(group);
+  launchPads.push({ x: c.pos.x, z: c.pos.z, y, mesh: group, ring, life: 45, phase: rand(0, 6) });
+  if (c.isPlayer) { sfx.pickup(); hud.toast('🌀 Trampolim colocado — pise nele pra voar!'); }
+  return true;
+}
+function updateLaunchPads(dt) {
+  for (let i = launchPads.length - 1; i >= 0; i--) {
+    const pad = launchPads[i];
+    pad.life -= dt;
+    pad.phase += dt * 5;
+    pad.ring.scale.setScalar(1 + Math.sin(pad.phase) * 0.08);
+    if (pad.life <= 0) {
+      dynamicGroup.remove(pad.mesh);
+      disposeObject(pad.mesh);
+      launchPads.splice(i, 1);
+      continue;
+    }
+    for (const c of [player, ...bots]) {
+      if (!c.alive || c.dropState !== 'landed' || (c.launchCd || 0) > 0) continue;
+      if (Math.abs(c.pos.y - pad.y) > 1.2) continue;
+      if (Math.hypot(c.pos.x - pad.x, c.pos.z - pad.z) > 2.1) continue;
+      c.velY = 17.5; // voa ~6,7 m: sobe em telhado baixo/foge da zona
+      c.launchCd = 1.6;
+      spawnParticles({ x: pad.x, y: pad.y + 0.4, z: pad.z }, 0x00e5ff, 12, 2.2, 1.6, 0.7);
+      if (c.isPlayer) sfx.launchPad();
+    }
+  }
+  if (player.launchCd > 0) player.launchCd -= dt;
+  for (const b of bots) if (b.launchCd > 0) b.launchCd -= dt;
+}
+// 3.4: célula de escudo — +40 de escudo na hora (teto 100 com colete).
+function useShieldCell(c) {
+  if (!c.alive || (c.cells || 0) <= 0 || c.shield >= 100) return false;
+  c.cells--;
+  c.shield = Math.min(100, c.shield + 40);
+  spawnParticles({ x: c.pos.x, y: c.pos.y + 1.1, z: c.pos.z }, 0x69f0ae, 10, 1.6, 1.2, 0.6);
+  if (c.isPlayer) { sfx.shieldCell(); hud.toast(`🔋 Escudo +40 (agora ${Math.round(c.shield)})`); }
+  return true;
 }
 
 function placeBarrier(c, yaw) {
@@ -1987,6 +2087,7 @@ function inventoryCounts(c) {
   return {
     cura: c.heals, kit: c.bigHeals, placa: c.barrierCharges, fumaca: c.smokes,
     energetico: c.energy, granada: c.grenades.frag + c.grenades.flash + c.grenades.fire,
+    trampolim: c.launchpads || 0, celula: c.cells || 0,
   };
 }
 function setInventory(open) {
@@ -2011,6 +2112,8 @@ function renderInventory() {
     ['fumaca', '💨 Fumaça', counts.fumaca, caps.fumaca],
     ['energetico', '⚡ Energético', counts.energetico, caps.energetico],
     ['granadafrag', `💣 Granadas (frag ${player.grenades.frag} · flash ${player.grenades.flash} · fogo ${player.grenades.fire})`, counts.granada, caps.granada],
+    ['trampolim', '🌀 Trampolim (L coloca)', counts.trampolim, caps.trampolim],
+    ['celula', '🔋 Célula de escudo (U usa)', counts.celula, caps.celula],
   ];
   const weaponsHtml = player.weapons.map((w, i) => {
     const r = RARITIES[rarityOf(w)];
@@ -2042,6 +2145,8 @@ function dropItem(kind) {
   else if (kind === 'placa') { if (player.barrierCharges <= 0) return false; amt = Math.min(2, player.barrierCharges); player.barrierCharges -= amt; }
   else if (kind === 'fumaca') { if (player.smokes <= 0) return false; player.smokes--; }
   else if (kind === 'energetico') { if (player.energy <= 0) return false; player.energy--; }
+  else if (kind === 'trampolim') { if ((player.launchpads || 0) <= 0) return false; player.launchpads--; }
+  else if (kind === 'celula') { if ((player.cells || 0) <= 0) return false; player.cells--; }
   else if (kind === 'granadafrag') {
     const g = ['frag', 'flash', 'fire'].find((k) => player.grenades[k] > 0);
     if (!g) return false;
@@ -2251,7 +2356,7 @@ function botShoot(bot, enemy) {
       explodeAt(chest, def, bot);
     } else {
       // 3.1 TTK justo: bot acerta mais, mas cada tiro no jogador dói menos.
-      const factor = enemy.isPlayer ? (w.id === 'besta' || w.id === 'pesado' || w.id === 'sniper' ? 0.42 : 0.50) : 0.92;
+      const factor = enemy.isPlayer ? (['besta', 'pesado', 'sniper', 'dupla', 'dmr'].includes(w.id) ? 0.42 : 0.50) : 0.92; // 3.4 armas pesadas
       const head = !enemy.isBoss && Math.random() < (bot.skill?.nome === 'elite' ? 0.10 : bot.skill?.nome === 'veterano' ? 0.06 : 0.03);
       const dmg = def.dano * factor * rand(0.88, 1.12) * (head ? HEADSHOT_MULT : 1);
       damage(enemy, dmg, bot, head);
@@ -2414,9 +2519,24 @@ function tryPickup(c, item) {
     if (c.shield >= VEST_SHIELD) return false;
     c.shield = VEST_SHIELD;
     if (c.isPlayer) hud.toast(`Colete equipado (+60 de escudo)${rName}`);
+  } else if (item.type === 'trampolim') { // 3.4 launch pad portátil
+    const add = addCapped(c, 'trampolim', c.launchpads || 0, item.amt || 1);
+    if (add <= 0) { fullToast(c); return false; }
+    c.launchpads = (c.launchpads || 0) + add;
+    if (c.isPlayer) hud.toast(`🌀 +${add} trampolim (L ou botão 🌀 coloca no chão e voa!)`);
+  } else if (item.type === 'celula') { // 3.4 célula de escudo
+    const add = addCapped(c, 'celula', c.cells || 0, item.amt || 1);
+    if (add <= 0) { fullToast(c); return false; }
+    c.cells = (c.cells || 0) + add;
+    if (c.isPlayer) hud.toast(`🔋 +${add} célula de escudo (U = +40 de escudo)`);
   } else return false;
   c.lootPicked = (c.lootPicked || 0) + 1;
-  if (c.isPlayer) sfx.pickup();
+  if (c.isPlayer) {
+    // 3.4: contadores de missão + som especial de lendário
+    if (item.rarity && item.rarity !== 'comum') matchTrack.lootRaro++;
+    if (item.cidade) matchTrack.lootCidade++;
+    if (item.rarity === 'lendario') sfx.legendary(); else sfx.pickup();
+  }
   return true;
 }
 // 3.3: o item é upgrade de verdade p/ c? (auto-loot melhor/manual)
@@ -2576,7 +2696,7 @@ function updateAirdrops(dt) {
         drop.taken = true;
         drop.group.visible = false;
         if (net.active && online) online.send({ t: 'loot', id: drop.id });
-        const id = choice(['sniper', 'pesado', 'granadas', 'rifle', 'besta', 'plasma', 'giratoria']);
+        const id = choice(['sniper', 'pesado', 'granadas', 'rifle', 'besta', 'plasma', 'giratoria', 'dmr', 'dupla']); // 3.4
         // 3.3: airdrop = raridade alta + acessório encaixado + mochila Nv.2+.
         const dropWeapon = mkWeapon(id, rollRarity(Math.random(), 'airdrop'));
         const attId = choice(ATTACHMENT_IDS.filter((a) => attachmentFits(a, id)));
@@ -2600,6 +2720,8 @@ function updateAirdrops(dt) {
         }
         for (const wid of Object.keys(c.reserve)) c.reserve[wid] += addCapped(c, 'municao', c.reserve[wid], WEAPONS[wid].pente);
         c.barrierCharges += addCapped(c, 'placa', c.barrierCharges, 3);
+        c.launchpads = (c.launchpads || 0) + addCapped(c, 'trampolim', c.launchpads || 0, 1); // 3.4
+        c.cells = (c.cells || 0) + addCapped(c, 'celula', c.cells || 0, 1);
         if (c.backpack < 2) c.backpack = 2;
         c.shield = 60;
         if (c.isPlayer) {
@@ -2902,6 +3024,15 @@ function botThink(bot) {
   if ((outsideZone || rotateEarly) && bot.energy > 0 && bot.speedT <= 0 && distZone > zone.r * 0.75) {
     useEnergy(bot); bot.itemsUsed++;
   }
+  // 3.4: bot usa célula de escudo em cobertura e trampolim pra fugir/
+  // rotacionar (coloca e pisa — o voo é o mesmo do jogador).
+  if ((bot.state === 'cover' || bot.state === 'heal') && (bot.cells || 0) > 0 && bot.shield < 55) {
+    if (useShieldCell(bot)) bot.itemsUsed++;
+  }
+  if ((bot.state === 'retreat' || (outsideZone && distZone > zone.r + 55)) &&
+      (bot.launchpads || 0) > 0 && (bot.launchCd || 0) <= 0 && bot.pos.y < 1.2) {
+    if (placeLaunchPad(bot)) { bot.itemsUsed++; bot.launchCd = 0.01; }
+  }
   // 3.2: bot usa utilitário — frag/incendiária em quem está em cobertura,
   // flash pra fugir. Às vezes, não toda hora (cooldown + distância).
   if (bot.grenadeCd <= 0 && best && bestD > 13 && bestD < 38 && bot.blindT <= 0) {
@@ -2982,6 +3113,8 @@ function lootValue(bot, item) {
     const total = bot.grenades.frag + bot.grenades.flash + bot.grenades.fire;
     return roomFor(bot.backpack, 'granada', total) <= 0 ? 0 : total < 3 ? 40 : 10;
   }
+  if (item.type === 'trampolim') return roomFor(bot.backpack, 'trampolim', bot.launchpads || 0) <= 0 ? 0 : (bot.launchpads || 0) < 1 ? 44 : 12;
+  if (item.type === 'celula') return roomFor(bot.backpack, 'celula', bot.cells || 0) <= 0 ? 0 : bot.shield < VEST_SHIELD ? 52 : 16;
   if (item.type === 'municaogrande') return 38;
   if (item.type === 'municao') {
     const w = currentWeapon(bot);
@@ -3203,7 +3336,7 @@ function toggleVehicle() {
   player.yaw = car.yaw;
   player.velY = 0;
   player.parts.group.visible = false; // "dentro" do buggy
-  sfx.engineStart();
+  sfx.engineStart(car.tipo); // 3.4: som por veículo
   hud.centerMessage(`${car.stats.emoji} Dirigindo ${car.stats.nome}! WASD/joystick acelera e vira · E sai`, 2.2);
 }
 
@@ -3247,6 +3380,20 @@ function updateDriving(mv, dt) {
   const spin = car.speed * dt / 0.47;
   for (const w of Object.values(car.wheels)) w.rotation.x += spin;
   car.wheels.fl.rotation.y = car.wheels.fr.rotation.y = -car.steer * 0.45;
+  matchTrack.dirigirSeg += dt; // 3.4 missão de dirigir
+  // 3.4: atropelo — velocidade x peso do veículo (caminhão >> esportivo).
+  if (Math.abs(car.speed) > 8) {
+    for (const b of bots) {
+      if (!b.alive || b.isRemote || b.dropState !== 'landed' || (b.ramCd || 0) > 0) continue;
+      if (Math.hypot(b.pos.x - car.x, b.pos.z - car.z) < st.radius + 0.7 && b.pos.y < 1.6) {
+        b.ramCd = 1.2;
+        damage(b, (st.ram || 16) * clamp(Math.abs(car.speed) / st.maxSpeed, 0.4, 1.15), player);
+        car.speed *= st.ram >= 40 ? 0.92 : 0.72; // caminhão nem sente
+        hud.hit();
+      }
+    }
+  }
+  for (const b of bots) if (b.ramCd > 0) b.ramCd -= dt;
   // Jogador "é" o carro para zona, dano, bots e câmera
   player.pos.set(car.x, 0, car.z);
   player.yaw = car.yaw;
@@ -3783,6 +3930,13 @@ function animate() {
         updateAirdrops(dt);
       }
       updateLoot(dt);
+      updateLaunchPads(dt); // 3.4
+      // 3.4: ambiente de Nova Laranja (trânsito distante, bem baixinho)
+      cityAmbAcc += dt;
+      if (cityAmbAcc > 7) {
+        cityAmbAcc = 0;
+        if (player.alive && player.dropState === 'landed' && inCity(player.pos.x, player.pos.z, 30)) sfx.cityAmbience();
+      }
       updateSmokes(dt);
       updateGrenades(dt);
       for (const bot of bots) {
@@ -3887,6 +4041,7 @@ function animate() {
         smokes: player.smokes, bigHeals: player.bigHeals, energy: player.energy,
         grenades: player.grenades[player.grenadeType],
         grenadeTotal: player.grenades.frag + player.grenades.flash + player.grenades.fire,
+        launchpads: player.launchpads || 0, cells: player.cells || 0, // 3.4
         weaponGold: !!WEAPONS[w.id].ouro,
         boss: (() => {
           let best = null, bestD = 120;
@@ -4005,6 +4160,7 @@ function updateShopUI(msg = '') {
       return `<button class="shop-card${equipped ? ' equipped' : ''}${!owned && !afford ? ' cant-afford' : ''}" data-skin="${skin.id}">
         <div class="shop-swatch" style="background:linear-gradient(135deg, ${hex(skin.camisa)} 55%, ${hex(skin.calca)} 55%)">${skin.emoji}</div>
         <div class="shop-name">${skin.nome}</div>
+        <div class="shop-tier tier-${(skin.tier || 'Comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')}">${skin.tier || 'Comum'}</div>
         <div class="shop-price">${label}</div>
       </button>`;
     }).join('');
@@ -4020,7 +4176,7 @@ document.getElementById('shop-grid')?.addEventListener('click', (e) => {
   if (result.ok) {
     saveShop(shopState);
     lobby.setSkin(getSkin(shopState.equipada));
-    sfx.coin();
+    sfx.buy(); // 3.4: som de compra próprio
   }
   updateShopUI(result.msg);
 });
@@ -4066,7 +4222,7 @@ function updatePassUI(msg = '') {
 document.getElementById('btn-buy-pass')?.addEventListener('click', () => {
   unlockAudio();
   const result = buyPass(passState, shopState);
-  if (result.ok) { savePass(passState); saveShop(shopState); sfx.coin(); }
+  if (result.ok) { savePass(passState); saveShop(shopState); sfx.buy(); }
   updateShopUI();
   updatePassUI(result.msg);
 });
@@ -4083,6 +4239,69 @@ document.getElementById('pass-grid')?.addEventListener('click', (e) => {
   updatePassUI(result.msg);
 });
 updatePassUI();
+
+// ---------- 3.4: missões + estatísticas (painel do lobby) ----------
+function missionRow(m) {
+  const pct = Math.round((m.progresso / m.meta) * 100);
+  const btn = m.resgatada ? '<span class="mission-done">✅ Resgatada</span>'
+    : m.completa ? `<button type="button" class="mission-claim" data-claim="${m.id}">🎁 Resgatar</button>`
+      : `<span class="mission-prog">${m.progresso}/${m.meta}</span>`;
+  return `<div class="mission-row${m.completa && !m.resgatada ? ' complete' : ''}">
+    <div class="mission-main"><b>${m.icone} ${m.nome}</b>
+    <small>🪙 ${fmtCoins(m.moedas)} · ⭐ ${m.xp} XP</small>
+    <div class="mission-bar"><div style="width:${pct}%"></div></div></div>${btn}</div>`;
+}
+function updateProgressUI(msg = '') {
+  const { diarias, semanais } = missionsOf(progressState);
+  const dEl = document.getElementById('missions-daily');
+  const wEl = document.getElementById('missions-weekly');
+  if (dEl) dEl.innerHTML = diarias.map(missionRow).join('');
+  if (wEl) wEl.innerHTML = semanais.map(missionRow).join('');
+  const st = progressState.stats;
+  const tempo = st.tempoSeg >= 3600
+    ? `${Math.floor(st.tempoSeg / 3600)}h ${Math.floor((st.tempoSeg % 3600) / 60)}min`
+    : `${Math.floor(st.tempoSeg / 60)}min`;
+  const statsEl = document.getElementById('profile-stats');
+  if (statsEl) {
+    statsEl.innerHTML = [
+      ['🎮 Partidas', st.partidas], ['🏆 Vitórias', st.vitorias],
+      ['🏅 Top 10', st.top10], ['🎯 Abates', st.abates],
+      ['💀 Mortes', st.mortes], ['⚖️ K/D', kdOf(st).toFixed(2)],
+      ['💥 Dano total', fmtCoins(st.dano)], ['🎯 Precisão', accuracyOf(st) + '%'],
+      ['⏱️ Tempo jogado', tempo], ['🥇 Melhor posição', '#' + st.melhorPosicao],
+    ].map(([k, v]) => `<div class="stat-cell"><small>${k}</small><b>${v}</b></div>`).join('');
+  }
+  const histEl = document.getElementById('profile-history');
+  if (histEl) {
+    histEl.innerHTML = st.historico.length
+      ? st.historico.map((h) => `<div class="history-row"><b>${h.won ? '🏆 VITÓRIA' : '#' + h.pos}</b><span>🎯 ${h.kills} abates · ${Math.floor(h.seg / 60)}:${String(h.seg % 60).padStart(2, '0')}</span><small>${h.data.split('-').reverse().join('/')}</small></div>`).join('')
+      : '<p class="panel-tip">Nenhuma partida ainda — joga uma aí! 🪂</p>';
+  }
+  const msgEl = document.getElementById('missions-msg');
+  if (msgEl && msg) msgEl.textContent = msg;
+  // Badge no botão Missões quando há recompensa esperando.
+  const pending = [...diarias, ...semanais].some((m) => m.completa && !m.resgatada);
+  const btn = document.querySelector('[data-panel="missoes"]');
+  if (btn) btn.innerHTML = `<span>🎯</span>Missões${pending ? ' <b class="mission-badge">!</b>' : ''}`;
+}
+document.getElementById('panel-missoes')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-claim]');
+  if (!btn) return;
+  unlockAudio();
+  const result = claimMission(progressState, btn.dataset.claim);
+  if (result.ok) {
+    shopState.moedas += result.moedas;
+    const xp = addPassXp(passState, result.xp);
+    saveProgress(progressState);
+    saveShop(shopState);
+    savePass(passState);
+    sfx.missionDone();
+    updateShopUI();
+    updatePassUI(xp.levelUp ? `⭐ Subiu para o Nv. ${xp.level} do passe!` : '');
+  }
+  updateProgressUI(result.msg);
+});
+updateProgressUI();
 // 3.0: cliente online (conta/amigos/matchmaking/ilha de espera).
 online = new OnlineClient({
   getSkinId: () => shopState.equipada,
@@ -4162,6 +4381,12 @@ window.ILHA = {
   get renderer() { return renderer; },
   get scene() { return scene; },
   get net() { return net; },
+  // 3.4: missões/estatísticas/cidade/itens p/ validação headless
+  get progress() { return progressState; },
+  get missions() { return missionsOf(progressState); },
+  get city() { return world.city; },
+  get launchPads() { return launchPads; },
+  placeLaunchPad, useShieldCell, updateProgressUI, toggleVehicle, updateDriving,
   input,
 };
 

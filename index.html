@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=3.3">
+<link rel="stylesheet" href="styles.css?v=3.4">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -36,7 +36,7 @@
   <div id="bottom-left">
     <div id="shield-wrap"><div id="shield-bar"></div></div>
     <div id="hp-wrap"><div id="hp-bar"></div><span id="hp-text">100</span></div>
-    <div id="items-line" aria-label="Itens"><span class="item-stat" title="Curas">🧰<b id="heals">1</b></span><span class="item-stat" title="Kit médico">🩺<b id="big-heals">0</b></span><span class="item-stat" title="Placas">🟧<b id="barriers">2</b></span><span class="item-stat" title="Fumaça">💨<b id="smokes">1</b></span><span class="item-stat" title="Energético">⚡<b id="energy">0</b></span><span class="item-stat" title="Granada selecionada (B joga, N troca)">💣<b id="grenades">0</b></span></div>
+    <div id="items-line" aria-label="Itens"><span class="item-stat" title="Curas">🧰<b id="heals">1</b></span><span class="item-stat" title="Kit médico">🩺<b id="big-heals">0</b></span><span class="item-stat" title="Placas">🟧<b id="barriers">2</b></span><span class="item-stat" title="Fumaça">💨<b id="smokes">1</b></span><span class="item-stat" title="Energético">⚡<b id="energy">0</b></span><span class="item-stat" title="Granada selecionada (B joga, N troca)">💣<b id="grenades">0</b></span><span class="item-stat" title="Trampolim (L coloca)">🌀<b id="launchpads">0</b></span><span class="item-stat" title="Célula de escudo (U usa)">🔋<b id="cells">0</b></span></div>
   </div>
 
   <div id="bottom-right">
@@ -75,6 +75,7 @@
         <button id="btn-grenade" class="tbtn item-btn" data-action="grenade" aria-label="Jogar granada">💣</button>
         <button id="btn-ping" class="tbtn item-btn" data-action="ping" aria-label="Ping contextual">📍</button>
         <button id="btn-inventory" class="tbtn item-btn" data-action="inventory" aria-label="Inventário e mochila">🎒</button>
+        <button id="btn-launch" class="tbtn item-btn" data-action="launch" aria-label="Colocar trampolim">🌀</button>
       </div>
       <div id="action-cluster" aria-label="Ações">
         <button id="btn-swap" class="tbtn" data-action="swap" aria-label="Trocar arma">⇄</button>
@@ -101,7 +102,7 @@
     </div>
     <div id="lobby-title">ILHA <span>LARANJA</span><small>BATTLE ROYALE · 100 JOGADORES</small></div>
     <div id="currency-row">
-      <div class="currency">🪙 <b id="coins-value">60.000</b></div>
+      <div class="currency">🪙 <b id="coins-value">3.000</b></div>
       <div class="currency">🎽 <b id="skins-count">1</b> skins</div>
     </div>
   </div>
@@ -109,6 +110,7 @@
   <nav id="lobby-side">
     <button class="side-btn" data-panel="pass"><span>🎟️</span>Passe</button>
     <button class="side-btn" data-panel="shop"><span>🛒</span>Loja</button>
+    <button class="side-btn" data-panel="missoes"><span>🎯</span>Missões</button>
     <button class="side-btn" data-panel="how"><span>🎮</span>Como jogar</button>
     <button class="side-btn" data-panel="vehicles"><span>🚗</span>Veículos</button>
     <button class="side-btn" data-panel="island"><span>🏝️</span>A ilha</button>
@@ -120,25 +122,38 @@
     <button id="panel-close" aria-label="Fechar">✕</button>
     <section id="panel-pass" class="panel-section hidden">
       <h2>🎟️ Passe de Batalha</h2>
-      <p><b>100 níveis</b> de recompensas: skins exclusivas, moedas, paraquedas e placas coloridas, títulos e emotes. Custa <b>800.000 moedas do jogo</b> (sem dinheiro real) — ganhe jogando!</p>
-      <div class="pass-head"><b id="pass-level">Nv. 1</b><span id="pass-xp-text">0 / 1000 XP</span></div>
-      <button id="btn-buy-pass">🎟️ Comprar passe · 🪙 800.000</button>
+      <p><b>100 níveis</b> de recompensas: skins exclusivas, moedas, paraquedas e placas coloridas, títulos e emotes. Custa <b>300.000 moedas do jogo</b> (sem dinheiro real) — a maior conquista da ilha: junte com <b>missões diárias/semanais</b> e partidas!</p>
+      <div class="pass-head"><b id="pass-level">Nv. 1</b><span id="pass-xp-text">0 / 350 XP</span></div>
+      <button id="btn-buy-pass">🎟️ Comprar passe · 🪙 300.000</button>
       <p id="pass-msg" class="panel-tip"></p>
       <div id="pass-grid" class="pass-grid"></div>
       <p id="stats-line" class="panel-tip"></p>
     </section>
     <section id="panel-shop" class="panel-section hidden">
       <h2>🛒 Loja de skins</h2>
-      <p>Saldo: 🪙 <b id="shop-coins">60.000</b> moedas · ganhe moedas jogando (eliminações e posição final). Sem dinheiro real!</p>
+      <p>Saldo: 🪙 <b id="shop-coins">3.000</b> moedas · <b>economia nova:</b> partida paga pouco — <b>missões 🎯</b> são a fonte principal. Personagem caro é conquista! Sem dinheiro real.</p>
       <div id="shop-grid" class="shop-grid"></div>
       <p id="shop-msg" class="panel-tip"></p>
+    </section>
+    <section id="panel-missoes" class="panel-section hidden">
+      <h2>🎯 Missões e estatísticas</h2>
+      <p>Complete missões pra ganhar <b>moedas + XP do passe</b> — é a fonte principal da economia nova. Diárias resetam à meia-noite, semanais na segunda.</p>
+      <h3>📅 Diárias de hoje</h3>
+      <div id="missions-daily"></div>
+      <h3>🗓️ Semanais</h3>
+      <div id="missions-weekly"></div>
+      <p id="missions-msg" class="panel-tip"></p>
+      <h3>📊 Seu perfil</h3>
+      <div id="profile-stats"></div>
+      <h3>🕘 Últimas partidas</h3>
+      <div id="profile-history"></div>
     </section>
     <section id="panel-how" class="panel-section hidden">
       <h2>🎮 Como jogar</h2>
       <p>Pule de paraquedas do avião, pegue armas e placas de espuma, fuja da zona que encolhe e seja o último dos <b>100 jogadores</b> de pé! A maioria das casas dá pra <b>entrar</b> — tem loot lá dentro!</p>
       <div class="controls-help">
-        <div><b>PC:</b> WASD mover · mouse mirar · <b>segure o clique para atirar</b> · <b>botão direito = mira com zoom</b> (luneta na sniper!) e <b>mirando no inimigo ela atira sozinha</b> 🎯 · Shift correr · Espaço pular (<b>perto de cerca/caixa baixa = vault</b>) · <b>C agachar — correndo vira slide!</b> · <b>Z/X inclinar</b> · E veículo · R recarregar · Q trocar arma · F placa · H curar · G fumaça · <b>B granada (frag/flash/incendiária) · N trocar granada</b> · T energético · <b>P ping · I inventário · Y chat rápido</b></div>
-        <div><b>Celular:</b> joystick para mover · <b>segure 🔥 e arraste para mirar atirando</b> · <b>segure 🎯 para mira com zoom — mirando em qualquer parte do inimigo, atira sozinho!</b> · 🧎 agachar (<b>correndo = slide</b>) · pular perto de cerca = <b>vault</b> · 🟧 placa · ✚ curar · 💨 fumaça · <b>💣 granada</b> · ⚡ energético · <b>📍 ping · 🎒 inventário</b> · 🚗 dirigir</div>
+        <div><b>PC:</b> WASD mover · mouse mirar · <b>segure o clique para atirar</b> · <b>botão direito = mira com zoom</b> (luneta na sniper!) e <b>mirando no inimigo ela atira sozinha</b> 🎯 · Shift correr · Espaço pular (<b>perto de cerca/caixa baixa = vault</b>) · <b>C agachar — correndo vira slide!</b> · <b>Z/X inclinar</b> · E veículo · R recarregar · Q trocar arma · F placa · H curar · G fumaça · <b>B granada (frag/flash/incendiária) · N trocar granada</b> · T energético · <b>P ping · I inventário · Y chat rápido · L trampolim 🌀 · U célula de escudo 🔋</b></div>
+        <div><b>Celular:</b> joystick para mover · <b>segure 🔥 e arraste para mirar atirando</b> · <b>segure 🎯 para mira com zoom — mirando em qualquer parte do inimigo, atira sozinho!</b> · 🧎 agachar (<b>correndo = slide</b>) · pular perto de cerca = <b>vault</b> · 🟧 placa · ✚ curar · 💨 fumaça · <b>💣 granada</b> · ⚡ energético · <b>📍 ping · 🎒 inventário · 🌀 trampolim</b> · 🚗 dirigir</div>
         <div class="legend">Raridade do loot: <span class="dot" style="background:#b8c4ce"></span>comum
           <span class="dot" style="background:#3fa7ff"></span>raro
           <span class="dot" style="background:#c77dff"></span>épico (feixe roxo)
@@ -147,13 +162,13 @@
     </section>
     <section id="panel-vehicles" class="panel-section hidden">
       <h2>🚗 Veículos</h2>
-      <p>Tem <b>buggy 🚗, moto 🏍️ e picape 🛻</b> estacionados nas estradas (amarelo, rosa e azul no minimapa).</p>
-      <p>Chegue perto e aperte <b>E</b> ou o botão <b>DIRIGIR</b>. A moto chega a ~112 km/h, o buggy a ~83 e a picape é a mais resistente. Veículo parado vira cobertura!</p>
+      <p>Tem <b>buggy 🚗, moto 🏍️, picape 🛻</b> e os novos <b>esportivo neon 🏎️</b> (o mais rápido, ~137 km/h), <b>caminhão 🚚</b> (lento, mas atravessa tudo — atropelo pesado!) e <b>quadriciclo 🛞</b> (vira num palmo). Vários no <b>estacionamento de Nova Laranja 🏙️</b>!</p>
+      <p>Chegue perto e aperte <b>E</b> ou o botão <b>DIRIGIR</b>. Cada um tem som e direção próprios. Veículo parado vira cobertura!</p>
     </section>
     <section id="panel-island" class="panel-section hidden">
       <h2>🏝️ A ilha</h2>
-      <p>Mapa <b>bem maior: 1700×1700 m</b> para <b>100 jogadores</b>! 30 bairros, casas profissionais e <b>prédios de 2 andares</b> que dá pra <b>entrar</b> (loot nos dois andares!), Praça da Fonte com <b>árvore de Natal gigante 🎄</b>, Mercado Laranja, píer, farol, torre e montanhas ao fundo.</p>
-      <p><b>11 armas automáticas com mira de zoom</b>, kit médico, energético, muita munição, granadas de <b>fumaça, frag, flash e incendiária</b>, placa destrutível, <b>raridade de loot com feixe épico/lendário, acessórios (mira/carregador/grip/supressor), mochila Nv.1–3, ping contextual</b>, <b>airdrop 3x</b> e zona em fases. Último vivo vence! 🏆</p>
+      <p>Mapa <b>1700×1700 m</b> para <b>100 jogadores</b>! Novidade: <b>🏙️ NOVA LARANJA, a cidade gigante</b> no nordeste — avenidas, torres altas com letreiros, <b>prédios enteráveis com mezanino</b>, praça da laranja gigante, estacionamento com carros novos e o <b>melhor loot da ilha</b> (hot drop: muitos bots pousam lá!).</p>
+      <p><b>13 armas</b> (novas: <b>escopeta cano duplo 🌋</b> e <b>DMR tática 🛰️</b>), itens novos <b>trampolim 🌀</b> e <b>célula de escudo 🔋</b>, raridade/acessórios/mochila/ping, <b>missões diárias e semanais 🎯</b>, estatísticas de perfil e <b>personagens novos na loja</b> (cavaleiro 🛡️, mech 🦾, ninja 🥷, exploradora 🧭, fênix 🔥). Último vivo vence! 🏆</p>
       <p>👑 <b>3 BOSSES</b> por partida (coroa no minimapa): robôs gigantes que dropam <b>armas de OURO ultra mega raras</b>! Dá pra <b>agachar</b> (C ou 🧎), mexer a câmera no avião arrastando a tela e mirar em qualquer parte do inimigo pra atirar sozinho. E tem skin nova na loja: <b>🎅 Papai Noel</b>!</p>
     </section>
 
@@ -202,7 +217,7 @@
     <button id="btn-play">▶ JOGAR SOLO</button>
     <button id="btn-online">🌐 ONLINE</button>
   </div>
-  <div id="lobby-version">Versão 3.3 · raridade, acessórios, mochila e ping</div>
+  <div id="lobby-version">Versão 3.4 · cidade gigante, missões e economia nova</div>
 </div>
 
 
@@ -235,6 +250,6 @@
 <div id="loading" class="hidden">Carregando a ilha…</div>
 <div id="fade" aria-hidden="true"></div>
 
-<script type="module" src="src/main.js?v=3.3"></script>
+<script type="module" src="src/main.js?v=3.4"></script>
 </body>
 </html>

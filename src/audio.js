@@ -49,23 +49,31 @@ function noise(dur, vol = 0.18, freq = 1800, pan = 0) {
 }
 
 // Motor do veículo: oscilador contínuo com ganho baixo (começa/para fácil).
-let engineOsc = null, engineGain = null, engineFilter = null;
-function engineStart() {
+let engineOsc = null, engineGain = null, engineFilter = null, engineBase = 55;
+// 3.4: motor com assinatura por veículo (esportivo agudo, caminhão grave
+// quadrado, quadriciclo "tec-tec", moto fina, picape pesada).
+function engineStart(kind = 'buggy') {
   if (!ctx || engineOsc) return;
+  const prof = {
+    buggy: [55, 'sawtooth', 0.045], moto: [82, 'sawtooth', 0.038],
+    picape: [46, 'sawtooth', 0.05], esportivo: [96, 'sawtooth', 0.042],
+    caminhao: [34, 'square', 0.055], quadriciclo: [68, 'square', 0.04],
+  }[kind] || [55, 'sawtooth', 0.045];
+  engineBase = prof[0];
   engineOsc = ctx.createOscillator();
-  engineOsc.type = 'sawtooth';
-  engineOsc.frequency.value = 55;
+  engineOsc.type = prof[1];
+  engineOsc.frequency.value = engineBase;
   engineFilter = ctx.createBiquadFilter();
   engineFilter.type = 'lowpass';
   engineFilter.frequency.value = 320;
   engineGain = ctx.createGain();
-  engineGain.gain.value = 0.045;
+  engineGain.gain.value = prof[2];
   engineOsc.connect(engineFilter).connect(engineGain).connect(ctx.destination);
   engineOsc.start();
 }
-function engineSet(rpm) { // rpm 0..1
+function engineSet(rpm) { // rpm 0..1 (já multiplicado pelo fator do tipo)
   if (!engineOsc) return;
-  engineOsc.frequency.value = 55 + rpm * 95;
+  engineOsc.frequency.value = engineBase + rpm * engineBase * 1.75;
   engineFilter.frequency.value = 320 + rpm * 520;
 }
 function engineStop() {
@@ -87,6 +95,8 @@ function shotFor(id) {
     case 'giratoria': noise(0.04, 0.10, 1900); break;
     case 'plasma': tone(1500, 0.14, 'sawtooth', 0.07, 320); noise(0.06, 0.05, 4200); break;
     case 'granadas': tone(160, 0.18, 'triangle', 0.18, 60); noise(0.12, 0.14, 700); break;
+    case 'dupla': noise(0.3, 0.27, 750); tone(58, 0.24, 'triangle', 0.19, 40); setTimeout(() => noise(0.08, 0.1, 1600), 130); break; // 3.4: estrondo duplo + clique
+    case 'dmr': noise(0.16, 0.2, 2900); tone(980, 0.1, 'sine', 0.06, 420); break; // 3.4: estalo seco de precisão
     case 'ourofuzil': noise(0.09, 0.18, 2800); tone(1568, 0.12, 'sine', 0.07, 1046); break; // brilho dourado
     case 'ourosniper': noise(0.3, 0.24, 3800); tone(2093, 0.2, 'sine', 0.08, 784); break;
     default: noise(0.09, 0.16, 2600); // pistola
@@ -135,4 +145,16 @@ export const sfx = {
   chute: () => { noise(0.35, 0.15, 1500); tone(392, 0.22, 'triangle', 0.09, 587); },
   land: () => tone(150, 0.16, 'triangle', 0.13, 80),
   lose: () => [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.32, 'triangle', 0.13), i * 200)),
+  // 3.4: áudios novos (procedurais, volume equilibrado com o resto).
+  missionDone: () => [659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'triangle', 0.13), i * 110)),
+  buy: () => { tone(1319, 0.1, 'sine', 0.12); setTimeout(() => tone(1760, 0.16, 'sine', 0.12), 85); setTimeout(() => noise(0.12, 0.05, 5200), 150); },
+  legendary: () => [1046, 1319, 1568, 2093].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'sine', 0.1), i * 95)),
+  launchPad: () => { tone(240, 0.34, 'sine', 0.14, 980); noise(0.2, 0.06, 1200); },
+  shieldCell: () => { tone(520, 0.3, 'sine', 0.1, 1040); setTimeout(() => tone(1568, 0.18, 'sine', 0.08), 160); },
+  horn: (gain = 1, pan = 0) => { tone(370, 0.34, 'square', 0.045 * Math.min(1, gain), null, pan); tone(466, 0.34, 'square', 0.04 * Math.min(1, gain), null, pan); },
+  // Ambiente de Nova Laranja: trânsito distante + buzina rara, bem baixo.
+  cityAmbience: () => {
+    noise(1.6, 0.028, 380);
+    if (Math.random() < 0.4) setTimeout(() => sfx.horn(0.55, Math.random() * 1.6 - 0.8), 500 + Math.random() * 700);
+  },
 };

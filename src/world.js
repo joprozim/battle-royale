@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=3.3';
-import { MAP_SIZE } from './config.js?v=3.3';
+import { seededRng } from './utils.js?v=3.4';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=3.4';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 
@@ -523,7 +523,7 @@ export function buildWorld(scene, seed = 20261206) {
 
   // ---- 2.1: PRÉDIOS de 2 andares enteráveis (escada interna) ----
   const buildingSpots = [
-    [-142, -178], [178, -225], [-249, 107], [284, 142], [-71, 355], [107, -391],
+    [-142, -178], [455, -180], // 3.4: saiu de dentro de Nova Laranja [-249, 107], [284, 142], [-71, 355], [107, -391],
     [-450, -308], [474, -355], [-497, 355], [509, 391], [0, 556], [-355, -556],
     [391, 556], [616, 71], [-639, -95], [71, -616],
     // 2.5: prédios extras nos bairros novos/bordas do mapa maior
@@ -623,6 +623,327 @@ export function buildWorld(scene, seed = 20261206) {
     lootPoints.push({ x: bx + w / 5, z: bz + d / 5, y: fh, inside: true });
     lootPoints.push({ x: bx + w / 2 + 2.6, z: bz });
   }
+
+
+  // ---- 3.4: NOVA LARANJA, a CIDADE GIGANTESCA (hot drop) ----
+  // Bairro-cidade denso no quadrante nordeste, costurado nas avenidas
+  // centrais: 3 avenidas verticais x 3 horizontais, quarteirões com
+  // torres altas de fachada com janelas, 6 prédios enteráveis (térreo +
+  // mezanino com escada), praça central com laranja gigante, estaciona-
+  // mento com os carros novos, letreiros e loot melhor (raridade
+  // 'cidade'). Performance: TUDO instanciado (torres em 3 meshes por
+  // altura de fachada), sem mesh por prédio.
+  const facadeTexture = (rows) => {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#c8d0d8'; c.fillRect(0, 0, 256, 256);
+    speckle(c, 256, ['rgba(90,100,110,.16)', 'rgba(255,255,255,.14)'], 260, 1, 3);
+    const cols = 8, cw = 256 / cols, ch = 256 / rows;
+    let sd = rows * 7919 + 13;
+    const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        const lit = rnd();
+        c.fillStyle = lit < 0.16 ? '#ffd98a' : lit < 0.55 ? '#7fb6cf' : '#46606f';
+        c.fillRect(col * cw + 5, r * ch + 5, cw - 10, ch - 10);
+        c.fillStyle = 'rgba(255,255,255,.35)';
+        c.fillRect(col * cw + 5, r * ch + 5, cw - 10, 3);
+      }
+      c.fillStyle = 'rgba(70,84,96,.5)';
+      c.fillRect(0, r * ch, 256, 2); // laje entre andares
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  };
+  const citySignTexture = (text, bg, fg = '#ffffff') => {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 128;
+    const c = cv.getContext('2d');
+    c.fillStyle = bg; c.fillRect(0, 0, 512, 128);
+    c.strokeStyle = fg; c.lineWidth = 6; c.strokeRect(8, 8, 496, 112);
+    c.fillStyle = fg;
+    c.font = '900 58px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(text, 256, 68);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  const cityDetail = [];
+  const towerT = { baixa: [], media: [], alta: [] };
+  const towerC = { baixa: [], media: [], alta: [] };
+  const cityTrim = [], cityGlass = [], cityAwnings = [], cityAwningColors = [];
+  const cityRoof = [], cityTanks = [];
+  const towerPalette = [0xf2e8d8, 0xdfe7ee, 0xf6d9c3, 0xd8e6d2, 0xe8d8ec, 0xf9e2ae, 0xcfe0ea, 0xf3cfc0];
+  const cityAwningPalette = [0xff7b1c, 0x00838f, 0xc62828, 0x2e7d32, 0x6a1b9a, 0x1565c0];
+  const addTower = (cx, cz, w, d, h, baseY = 0) => {
+    const cls = h < 24 ? 'baixa' : h < 40 ? 'media' : 'alta';
+    towerT[cls].push({ x: cx, y: baseY + h / 2, z: cz, sx: w, sy: h, sz: d });
+    towerC[cls].push(towerPalette[Math.floor(rng() * towerPalette.length)]);
+    colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, top: baseY + h, bottom: baseY });
+    cityTrim.push({ x: cx, y: baseY + h + 0.35, z: cz, sx: w + 0.9, sy: 0.7, sz: d + 0.9 }); // platibanda
+    if (rng() < 0.8) cityRoof.push({ x: cx + (rng() - 0.5) * w * 0.5, y: baseY + h + 1.1, z: cz + (rng() - 0.5) * d * 0.5, sx: 2.6, sy: 1.6, sz: 2.2 });
+    if (rng() < 0.35) cityTanks.push({ x: cx - w * 0.28, y: baseY + h + 2.0, z: cz - d * 0.28, sx: 1, sy: 1, sz: 1 });
+    if (baseY === 0) { // térreo comercial: vitrine escura + toldo colorido
+      cityGlass.push({ x: cx, y: 1.9, z: cz, sx: w + 0.24, sy: 3.8, sz: d + 0.24 });
+      cityAwnings.push({ x: cx, y: 4.05, z: cz, sx: w + 1.1, sy: 0.32, sz: d + 1.1 });
+      cityAwningColors.push(cityAwningPalette[Math.floor(rng() * cityAwningPalette.length)]);
+    }
+  };
+  // Ruas da cidade (asfalto + calçada + faixa central + faixas de pedestre)
+  const cityAsphalt = [], citySidewalk = [], cityDashes = [], cityCross = [];
+  const streetsV = [130, 215, 300], streetsH = [-100, -165, -230];
+  for (const sx of streetsV) {
+    cityAsphalt.push({ x: sx, y: 0.07, z: CITY.z, sx: 16, sy: 0.1, sz: 238 });
+    for (const side of [-1, 1]) citySidewalk.push({ x: sx + side * 9.3, y: 0.09, z: CITY.z, sx: 2.6, sy: 0.12, sz: 238 });
+    for (let z = CITY.minZ + 6; z < CITY.maxZ - 4; z += 9) {
+      if (streetsH.some((hz) => Math.abs(z - hz) < 11)) continue;
+      cityDashes.push({ x: sx, y: 0.13, z, sx: 0.55, sy: 0.04, sz: 3.6 });
+    }
+  }
+  for (const sz of streetsH) {
+    cityAsphalt.push({ x: CITY.x, y: 0.075, z: sz, sx: 278, sy: 0.1, sz: 16 });
+    for (const side of [-1, 1]) citySidewalk.push({ x: CITY.x, y: 0.095, z: sz + side * 9.3, sx: 278, sy: 0.12, sz: 2.6 });
+    for (let x = CITY.minX + 6; x < CITY.maxX - 4; x += 9) {
+      if (streetsV.some((vx) => Math.abs(x - vx) < 11)) continue;
+      cityDashes.push({ x, y: 0.135, z: sz, sx: 3.6, sy: 0.04, sz: 0.55 });
+    }
+  }
+  for (const sx of streetsV) for (const sz of streetsH) {
+    for (let i = -4; i <= 4; i++) {
+      cityCross.push({ x: sx + i * 1.7, y: 0.14, z: sz - 10.5, sx: 0.95, sy: 0.04, sz: 3.4 });
+      cityCross.push({ x: sx - 10.5, y: 0.14, z: sz + i * 1.7, sx: 3.4, sy: 0.04, sz: 0.95 });
+    }
+  }
+  // Praça central (cruzamento principal) + estacionamento (quadra SE)
+  const cityPlaza = new THREE.Mesh(new THREE.CylinderGeometry(25, 25, 0.22, 28), mat(0xe8dcc4, { map: TEX.concrete }));
+  cityPlaza.position.set(CITY.x, 0.11, CITY.z);
+  cityPlaza.receiveShadow = true;
+  scene.add(cityPlaza);
+  cityAsphalt.push({ x: 329, y: 0.08, z: -71, sx: 44, sy: 0.1, sz: 44 }); // estacionamento
+  for (let i = 0; i < 6; i++) {
+    cityDashes.push({ x: 312 + i * 6.8, y: 0.14, z: -71, sx: 0.4, sy: 0.04, sz: 34 });
+  }
+  // Laranja gigante da praça (símbolo da cidade) + fonte
+  const statueBase = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.4, 2.2, 14), mat(0xcfc4ae, { map: TEX.concrete }));
+  statueBase.position.set(CITY.x, 1.1, CITY.z);
+  statueBase.castShadow = true;
+  scene.add(statueBase);
+  const bigOrange = new THREE.Mesh(new THREE.SphereGeometry(3.6, 20, 15),
+    mat(0xff7b1c, { emissive: 0x903c00, emissiveIntensity: 0.25 }));
+  bigOrange.position.set(CITY.x, 5.6, CITY.z);
+  bigOrange.castShadow = true;
+  scene.add(bigOrange);
+  const leafTop = new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.1, 8), mat(0x2e7d32, { map: TEX.leaf }));
+  leafTop.position.set(CITY.x, 9.4, CITY.z);
+  leafTop.rotation.z = 0.5;
+  scene.add(leafTop);
+  colliders.push({ minX: CITY.x - 4.8, maxX: CITY.x + 4.8, minZ: CITY.z - 4.8, maxZ: CITY.z + 4.8, top: 2.2 });
+  // Quarteirões: torres + prédios enteráveis
+  const blockCols = [[80, 122], [138, 207], [223, 292], [308, 350]];
+  const blockRows = [[-280, -238], [-222, -173], [-157, -108], [-92, -50]];
+  const enterableBlocks = new Set(['1,0', '2,1', '0,2', '2,2', '1,3', '3,1']);
+  const citySignSpots = [];
+  let cityBuildings = 0, cityLoot = 0;
+  const cityLootPoint = (x, z, extra = {}) => { lootPoints.push({ x, z, cidade: true, ...extra }); cityLoot++; };
+  blockCols.forEach(([x0, x1], ci) => {
+    blockRows.forEach(([z0, z1], ri) => {
+      const key = `${ci},${ri}`;
+      const bcx = (x0 + x1) / 2, bcz = (z0 + z1) / 2;
+      if (ci === 3 && ri === 3) { // estacionamento: só loot e cobertura
+        for (let i = 0; i < 6; i++) cityLootPoint(312 + rng() * 34, -88 + rng() * 34);
+        return;
+      }
+      if (enterableBlocks.has(key)) {
+        // Prédio enterável: térreo aberto (porta +X p/ rua), mezanino com
+        // escada e torre de fachada por cima. Bots entram pela porta.
+        const w = Math.min(30, x1 - x0 - 12), d = Math.min(28, z1 - z0 - 12);
+        const fh = 4.2;
+        const hTower = 20 + rng() * 22;
+        const color = towerPalette[Math.floor(rng() * towerPalette.length)];
+        houseRects.push({ cx: bcx, cz: bcz, minX: bcx - w / 2, maxX: bcx + w / 2, minZ: bcz - d / 2, maxZ: bcz + d / 2, doorX: bcx + w / 2 + 1.8 });
+        const cwall = (x, y, z, sx, sy, sz, bottom = 0) => {
+          bWalls.push({ x, y, z, sx, sy, sz }); bColors.push(color);
+          colliders.push({ minX: x - sx / 2, maxX: x + sx / 2, minZ: z - sz / 2, maxZ: z + sz / 2, top: y + sy / 2, bottom });
+        };
+        for (let floor = 0; floor < 2; floor++) {
+          const y0 = floor * fh;
+          cwall(bcx - w / 2 + WT / 2, y0 + fh / 2, bcz, WT, fh, d, y0);
+          for (const side of [-1, 1]) {
+            cwall(bcx, y0 + fh / 2, bcz + side * (d / 2 - WT / 2), w, fh, WT, y0);
+            bGlass.push({ x: bcx - w / 4, y: y0 + 2.3, z: bcz + side * (d / 2 - WT / 2), sx: w * 0.36, sy: 1.7, sz: 0.08 });
+            bGlass.push({ x: bcx + w / 4, y: y0 + 2.3, z: bcz + side * (d / 2 - WT / 2), sx: w * 0.36, sy: 1.7, sz: 0.08 });
+          }
+          if (floor === 0) {
+            const seg = (d - 3.0) / 2;
+            cwall(bcx + w / 2 - WT / 2, fh / 2, bcz - 1.5 - seg / 2, WT, fh, seg);
+            cwall(bcx + w / 2 - WT / 2, fh / 2, bcz + 1.5 + seg / 2, WT, fh, seg);
+            cwall(bcx + w / 2 - WT / 2, (3.1 + fh) / 2, bcz, WT, fh - 3.1, 3.0, 3.1);
+            houseDoors.push({ x: bcx + w / 2 + 1.8, z: bcz, ix: bcx, iz: bcz });
+            cityAwnings.push({ x: bcx + w / 2 + 1.6, y: 3.45, z: bcz, sx: 3.4, sy: 0.28, sz: 6.4 });
+            cityAwningColors.push(cityAwningPalette[Math.floor(rng() * cityAwningPalette.length)]);
+          } else {
+            cwall(bcx + w / 2 - WT / 2, y0 + fh / 2, bcz, WT, fh, d, y0);
+            bGlass.push({ x: bcx + w / 2 - WT / 2, y: y0 + 2.3, z: bcz, sx: 0.08, sy: 1.9, sz: d * 0.6 });
+          }
+        }
+        const slabZ = bcz + 2.2, slabD = d - 4.4;
+        bSlabs.push({ x: bcx, y: fh - 0.14, z: slabZ, sx: w, sy: 0.28, sz: slabD });
+        colliders.push({ minX: bcx - w / 2, maxX: bcx + w / 2, minZ: slabZ - slabD / 2, maxZ: slabZ + slabD / 2, top: fh, bottom: fh - 0.28, floor: true });
+        bSlabs.push({ x: bcx, y: 0.1, z: bcz, sx: w, sy: 0.2, sz: d });
+        const steps = 11, stairZ = bcz - d / 2 + 2.1;
+        for (let i = 0; i < steps; i++) {
+          const top = (i + 1) * (fh / steps);
+          const sx = bcx + w / 2 - 2.6 - i * ((w - 5.2) / steps);
+          bStairs.push({ x: sx, y: top / 2, z: stairZ, sx: (w - 5.2) / steps + 0.15, sy: top, sz: 3.0 });
+          colliders.push({ minX: sx - 0.85, maxX: sx + 0.85, minZ: stairZ - 1.5, maxZ: stairZ + 1.5, top, floor: true });
+        }
+        const cfurn = (fx, fy, fz, sx, sy, sz, c) => {
+          bFurniture.push({ x: fx, y: fy + sy / 2, z: fz, sx, sy, sz });
+          bFurnitureColors.push(c);
+          colliders.push({ minX: fx - sx / 2, maxX: fx + sx / 2, minZ: fz - sz / 2, maxZ: fz + sz / 2, top: fy + sy, bottom: fy });
+        };
+        cfurn(bcx - w / 4, 0.2, bcz + d / 4, 5.5, 1.05, 1.6, 0x00838f); // balcão da loja
+        cfurn(bcx + w / 5, 0.2, bcz + d / 2 - 1.4, 4.5, 2.1, 0.8, 0x6b4a2b); // prateleira
+        cfurn(bcx - w / 4, fh, bcz + d / 4, 4.2, 0.85, 2.0, 0x7a4a6b); // sofá mezanino
+        addTower(bcx, bcz, w - 3, d - 3, hTower, fh * 2);
+        citySignSpots.push({ x: bcx + w / 2 + 0.35, y: 6.4, z: bcz, ry: Math.PI / 2 });
+        cityLootPoint(bcx - w / 4, bcz + d / 4, { inside: true });
+        cityLootPoint(bcx + w / 4, bcz - d / 6, { inside: true });
+        cityLootPoint(bcx, bcz + d / 5, { inside: true });
+        cityLootPoint(bcx - w / 4, bcz + d / 4, { y: fh, inside: true });
+        cityLootPoint(bcx + w / 5, bcz + d / 5, { y: fh, inside: true });
+        cityLootPoint(bcx + w / 2 + 3.2, bcz + 3.4);
+        cityBuildings++;
+        return;
+      }
+      // Quarteirão comum: 1-2 torres (mais altas perto do centro)
+      const bw = x1 - x0, bd = z1 - z0;
+      const two = bw > 52 && rng() < 0.85;
+      const spots = two
+        ? [[x0 + bw * 0.27, bcz, bw * 0.4, bd - 13], [x0 + bw * 0.74, bcz, bw * 0.4, bd - 13]]
+        : [[bcx, bcz, bw - 13, bd - 13]];
+      for (const [tx, tz, tw, td] of spots) {
+        const distC = Math.hypot(tx - CITY.x, tz - CITY.z);
+        const h = Math.max(15, Math.min(62, 60 - distC * 0.24 + rng() * 15));
+        addTower(tx, tz, tw, td, h);
+        cityBuildings++;
+        if (h > 34 && citySignSpots.length < 10) {
+          citySignSpots.push({ x: tx + tw / 2 + 0.35, y: Math.min(h - 4, 17), z: tz, ry: Math.PI / 2 });
+        }
+        cityLootPoint(tx + tw / 2 + 3.4, tz + (rng() - 0.5) * td * 0.6);
+        cityLootPoint(tx - tw / 2 - 3.4, tz + (rng() - 0.5) * td * 0.6);
+      }
+    });
+  });
+  // Loot nas calçadas/avenidas + anel da praça (hot drop de verdade)
+  for (const sx of streetsV) for (let z = CITY.minZ + 14; z < CITY.maxZ - 8; z += 27) {
+    cityLootPoint(sx + (rng() < 0.5 ? -10.6 : 10.6), z + (rng() - 0.5) * 7);
+  }
+  for (const sz of streetsH) for (let x = CITY.minX + 14; x < CITY.maxX - 8; x += 27) {
+    if (streetsV.some((vx) => Math.abs(x - vx) < 13)) continue;
+    cityLootPoint(x + (rng() - 0.5) * 7, sz + (rng() < 0.5 ? -10.6 : 10.6));
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    cityLootPoint(CITY.x + Math.cos(a) * 19, CITY.z + Math.sin(a) * 19);
+  }
+  // Postes, bancos, floreiras e cobertura (caixas/barris) da cidade
+  const cityPoles = [], cityLampHeads = [], cityBenches = [], cityPlanters = [];
+  const cityCrates = [], cityBarrels = [];
+  for (const sx of streetsV) for (let z = CITY.minZ + 12; z < CITY.maxZ - 6; z += 34) {
+    if (streetsH.some((hz) => Math.abs(z - hz) < 12)) continue;
+    cityPoles.push({ x: sx - 9.6, y: 3.4, z, sx: 0.32, sy: 6.8, sz: 0.32 });
+    cityLampHeads.push({ x: sx - 8.6, y: 6.9, z, sx: 1.7, sy: 0.32, sz: 0.6 });
+    cityPoles.push({ x: sx + 9.6, y: 3.4, z: z + 17, sx: 0.32, sy: 6.8, sz: 0.32 });
+    cityLampHeads.push({ x: sx + 8.6, y: 6.9, z: z + 17, sx: 1.7, sy: 0.32, sz: 0.6 });
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.3;
+    const bx = CITY.x + Math.cos(a) * 15.5, bz = CITY.z + Math.sin(a) * 15.5;
+    cityBenches.push({ x: bx, y: 0.55, z: bz, ry: -a, sx: 3.2, sy: 0.5, sz: 1.0 });
+    cityPlanters.push({ x: CITY.x + Math.cos(a + 0.31) * 22, y: 0.7, z: CITY.z + Math.sin(a + 0.31) * 22, sx: 2.4, sy: 1.4, sz: 2.4 });
+  }
+  for (let i = 0; i < 46; i++) {
+    const sx = streetsV[Math.floor(rng() * 3)], sz = streetsH[Math.floor(rng() * 3)];
+    const x = sx + (rng() < 0.5 ? -12.5 : 12.5) + (rng() - 0.5) * 3;
+    const z = sz + (rng() - 0.5) * 90;
+    if (!inCity(x, z) || blocksHouseOrDoor(x, z, 1.6)) continue;
+    if (rng() < 0.6) {
+      const s = 1.7 + rng() * 0.9;
+      cityCrates.push({ x, y: s / 2, z, ry: rng() * 0.6, s });
+      colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, top: s });
+    } else {
+      cityBarrels.push({ x, y: 0.9, z, sx: 0.85, sy: 1.8, sz: 0.85 });
+      colliders.push({ minX: x - 0.63, maxX: x + 0.63, minZ: z - 0.63, maxZ: z + 0.63, top: 1.8 });
+    }
+  }
+  // Letreiros neon nas fachadas (canvas, sem asset externo)
+  const citySignDefs = [
+    ['NOVA LARANJA', '#e65100'], ['HOTEL SOL', '#1565c0'], ['MERCADO', '#2e7d32'],
+    ['CINEMA', '#6a1b9a'], ['BANCO ILHA', '#37474f'], ['LOJA NEON', '#ad1457'],
+    ['PIZZA', '#c62828'], ['ACADEMIA', '#00838f'], ['FARMÁCIA', '#2e7d6b'], ['BAR DO PORTO', '#4e342e'],
+  ];
+  citySignSpots.slice(0, 10).forEach((sp, i) => {
+    const [text, bg] = citySignDefs[i % citySignDefs.length];
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(15, 3.75),
+      new THREE.MeshBasicMaterial({ map: citySignTexture(text, bg) }));
+    sign.position.set(sp.x, sp.y, sp.z);
+    sign.rotation.y = sp.ry;
+    scene.add(sign);
+  });
+  // Meshes instanciadas da cidade (poucos draw calls p/ um bairro inteiro)
+  const cityAsphaltMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.asphalt }), cityAsphalt);
+  cityAsphaltMesh.castShadow = false;
+  scene.add(cityAsphaltMesh);
+  const citySideMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xd9d2c2, { map: TEX.concrete }), citySidewalk);
+  citySideMesh.castShadow = false;
+  scene.add(citySideMesh);
+  const cityDashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffd23f), [...cityDashes, ...cityCross]);
+  cityDashMesh.castShadow = false;
+  scene.add(cityDashMesh);
+  for (const [cls, rows] of [['baixa', 6], ['media', 10], ['alta', 16]]) {
+    if (!towerT[cls].length) continue;
+    scene.add(instanced(new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshLambertMaterial({ color: 0xffffff, map: facadeTexture(rows) }), towerT[cls], towerC[cls]));
+  }
+  const cityTrimMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xe8e2d4, { map: TEX.concrete }), cityTrim);
+  cityTrimMesh.castShadow = false;
+  scene.add(cityTrimMesh);
+  const cityGlassMesh = instanced(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshLambertMaterial({ color: 0x2c4656, emissive: 0x14303e, emissiveIntensity: 0.5 }), cityGlass);
+  cityGlassMesh.castShadow = false;
+  scene.add(cityGlassMesh);
+  const cityAwningMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff), cityAwnings, cityAwningColors);
+  cityAwningMesh.castShadow = false;
+  scene.add(cityAwningMesh);
+  const cityRoofMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xb9c2ca, { map: TEX.metal }), cityRoof);
+  cityRoofMesh.castShadow = false;
+  scene.add(cityRoofMesh);
+  const cityTankMesh = instanced(new THREE.CylinderGeometry(1.7, 1.7, 3.4, 10), mat(0x8a6a42, { map: TEX.wood }), cityTanks);
+  cityTankMesh.castShadow = false;
+  scene.add(cityTankMesh);
+  const cityPoleMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x37474f, { map: TEX.metal }), cityPoles);
+  cityPoleMesh.castShadow = false;
+  scene.add(cityPoleMesh);
+  const cityLampHeadMesh = instanced(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xfff2b8 }), cityLampHeads);
+  cityLampHeadMesh.castShadow = false;
+  scene.add(cityLampHeadMesh);
+  const cityBenchMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x8a6a42, { map: TEX.wood }), cityBenches);
+  cityBenchMesh.castShadow = false;
+  scene.add(cityBenchMesh);
+  const cityPlanterMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x3d8b4f, { map: TEX.leaf }), cityPlanters);
+  cityPlanterMesh.castShadow = false;
+  scene.add(cityPlanterMesh);
+  cityDetail.push(cityBenchMesh, cityPlanterMesh);
+  scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), cityCrates));
+  scene.add(instanced(new THREE.CylinderGeometry(0.72, 0.72, 1, 10), mat(0xc62828, { map: TEX.metal }), cityBarrels));
+  // Paredes/vidros/escadas/móveis dos enteráveis entram nos meshes dos
+  // prédios — por isso a cidade é construída ANTES de fechar esses meshes.
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wall }), bWalls, bColors));
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.concrete }), bSlabs));
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), bStairs));
@@ -664,7 +985,7 @@ export function buildWorld(scene, seed = 20261206) {
   for (let i = 0; i < 920; i++) {
     const a = rng() * Math.PI * 2, r = 18 + Math.sqrt(rng()) * 735;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (tooClose(x, z, 11) || Math.abs(x) < 9 || Math.abs(z) < 9 || blocksHouseOrDoor(x, z, 1)) continue;
+    if (tooClose(x, z, 11) || Math.abs(x) < 9 || Math.abs(z) < 9 || blocksHouseOrDoor(x, z, 1) || inCity(x, z, 2)) continue;
     const s = 1.1 + rng() * 0.92; // 2.3: árvores maiores
     trunks.push({ x, y: 1.1 * s, z, sx: 0.42 * s, sy: 2.2 * s, sz: 0.42 * s });
     canopies.push({ x, y: (2.2 + 1.7) * s, z, sx: 1.9 * s, sy: 3.6 * s, sz: 1.9 * s });
@@ -680,7 +1001,7 @@ export function buildWorld(scene, seed = 20261206) {
     const near = placed.length && rng() < 0.65 ? placed[Math.floor(rng() * placed.length)] : null;
     const x = near ? near.x + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     const z = near ? near.z + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
-    if (Math.hypot(x, z) > 775 || blocksHouseOrDoor(x, z, 1.4)) continue;
+    if (Math.hypot(x, z) > 775 || blocksHouseOrDoor(x, z, 1.4) || inCity(x, z, 1)) continue;
     const s = 1.55 + rng() * 0.98; // 2.3: caixas maiores
     const stack = rng() < 0.3 ? 2 : 1;
     for (let k = 0; k < stack; k++) {
@@ -691,7 +1012,7 @@ export function buildWorld(scene, seed = 20261206) {
   }
   for (let i = 0; i < 210; i++) {
     const x = (rng() - 0.5) * 2 * (half - 26), z = (rng() - 0.5) * 2 * (half - 26);
-    if (Math.hypot(x, z) > 772 || blocksHouseOrDoor(x, z, 1)) continue;
+    if (Math.hypot(x, z) > 772 || blocksHouseOrDoor(x, z, 1) || inCity(x, z, 1)) continue;
     barrels.push({ x, y: 0.9, z, sx: 0.85, sy: 1.8, sz: 0.85 });
     colliders.push({ minX: x - 0.63, maxX: x + 0.63, minZ: z - 0.63, maxZ: z + 0.63, top: 1.8 });
   }
@@ -703,7 +1024,7 @@ export function buildWorld(scene, seed = 20261206) {
   for (let i = 0; i < 265; i++) {
     const a = rng() * Math.PI * 2, r = 24 + Math.sqrt(rng()) * 725;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (tooClose(x, z, 11) || blocksHouseOrDoor(x, z, 1.4)) continue;
+    if (tooClose(x, z, 11) || blocksHouseOrDoor(x, z, 1.4) || inCity(x, z, 2)) continue;
     const s = 1.44 + rng() * 2.65; // 2.3: pedras maiores
     rocks.push({ x, y: s * 0.42, z, ry: rng() * Math.PI, sx: s, sy: s * 0.85, sz: s });
     colliders.push({ minX: x - s * 0.62, maxX: x + s * 0.62, minZ: z - s * 0.62, maxZ: z + s * 0.62, top: s * 0.85 });
@@ -713,7 +1034,8 @@ export function buildWorld(scene, seed = 20261206) {
   // Pontos de loot espalhados pelo campo
   for (let i = 0; i < 310; i++) {
     const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 758;
-    lootPoints.push({ x: Math.cos(a) * r, z: Math.sin(a) * r });
+    const lx = Math.cos(a) * r, lz = Math.sin(a) * r;
+    if (!inCity(lx, lz)) lootPoints.push({ x: lx, z: lz }); // cidade tem loot próprio
   }
 
 
@@ -865,7 +1187,7 @@ export function buildWorld(scene, seed = 20261206) {
   for (let i = 0; i < 530; i++) {
     const a = rng() * Math.PI * 2, r = 16 + Math.sqrt(rng()) * 742;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.abs(x) < 7 || Math.abs(z) < 7 || blocksHouseOrDoor(x, z, 0.4)) continue;
+    if (Math.abs(x) < 7 || Math.abs(z) < 7 || blocksHouseOrDoor(x, z, 0.4) || inCity(x, z, 1)) continue;
     const s = 0.92 + rng() * 1.5;
     bushes.push({ x, y: s * 0.45, z, sx: s, sy: s * 0.75, sz: s });
     bushColors.push([0x2e7d32, 0x43a047, 0x66bb6a, 0x558b2f][Math.floor(rng() * 4)]);
@@ -877,7 +1199,7 @@ export function buildWorld(scene, seed = 20261206) {
   for (let i = 0; i < 670; i++) {
     const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 752;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.abs(x) < 6 || Math.abs(z) < 6) continue;
+    if (Math.abs(x) < 6 || Math.abs(z) < 6 || inCity(x, z, 1)) continue;
     flowers.push({ x, y: 0.32, z, s: 0.28 + rng() * 0.22 });
     flowerColors.push([0xff4081, 0xffd23f, 0xffffff, 0xff7b1c, 0xba68c8][Math.floor(rng() * 5)]);
   }
@@ -886,7 +1208,7 @@ export function buildWorld(scene, seed = 20261206) {
   for (let i = 0; i < 1080; i++) {
     const a = rng() * Math.PI * 2, r = 10 + Math.sqrt(rng()) * 762;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.abs(x) < 6 || Math.abs(z) < 6) continue;
+    if (Math.abs(x) < 6 || Math.abs(z) < 6 || inCity(x, z, 1)) continue;
     const s = 0.35 + rng() * 0.45;
     tufts.push({ x, y: s * 0.5, z, sx: s, sy: s * 1.15, sz: s });
     tuftColors.push([0x4f9a3d, 0x5aa544, 0x74c25a][Math.floor(rng() * 3)]);
@@ -919,12 +1241,12 @@ export function buildWorld(scene, seed = 20261206) {
     const fx0 = v.x + (rng() - 0.5) * 40, fz0 = v.z + (rng() - 0.5) * 40;
     const horizontal = rng() < 0.5;
     const len = 14 + Math.floor(rng() * 4) * 4;
-    if (Math.hypot(fx0, fz0) > 735 || Math.abs(fx0) < 12 || Math.abs(fz0) < 12) continue;
+    if (Math.hypot(fx0, fz0) > 735 || Math.abs(fx0) < 12 || Math.abs(fz0) < 12 || inCity(fx0, fz0, 4)) continue;
     for (let t = -len / 2; t <= len / 2; t += 4) {
       if (Math.abs(t) < 2.5) continue; // vão de passagem no meio
       const px = horizontal ? fx0 + t : fx0;
       const pz = horizontal ? fz0 : fz0 + t;
-      if (blocksHouseOrDoor(px, pz, 1.2)) continue;
+      if (blocksHouseOrDoor(px, pz, 1.2) || inCity(px, pz, 1)) continue;
       fencePanels.push({ x: px, y: 0.64, z: pz, ry: horizontal ? 0 : Math.PI / 2, sx: 3.9, sy: 1.28, sz: 0.16 });
       colliders.push(horizontal
         ? { minX: px - 1.95, maxX: px + 1.95, minZ: pz - 0.12, maxZ: pz + 0.12, top: 1.1 }
@@ -1005,5 +1327,6 @@ export function buildWorld(scene, seed = 20261206) {
 
   return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length,
     // 3.2 LOD: detalhe pequeno some em qualidade leve (main.applyQuality)
-    detailMeshes: [flowerMesh, tuftMesh, berryMesh, decalMesh, contactMesh] };
+    detailMeshes: [flowerMesh, tuftMesh, berryMesh, decalMesh, contactMesh, ...cityDetail],
+    city: { ...CITY, buildings: cityBuildings, loot: cityLoot } };
 }
