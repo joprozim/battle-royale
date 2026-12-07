@@ -1109,6 +1109,26 @@ function createGameServer(options = {}) {
         }, player.id);
         break;
       }
+      case 'ping': {
+        // 3.3: ping contextual (tipo validado, ponto limitado).
+        if (!['inimigo', 'perigo', 'loot', 'ir'].includes(msg.kind)) break;
+        const point = cleanPoint(msg.x, msg.y, msg.z);
+        if (!point) break;
+        broadcastToRoom(room, {
+          t: 'ping', id: player.id, kind: msg.kind,
+          x: point.x, y: point.y, z: point.z,
+        }, player.id);
+        break;
+      }
+      case 'chat': {
+        // 3.3: chat rápido — só índice de frase pronta (sem texto livre).
+        const phrase = finiteNumber(msg.phrase);
+        if (phrase === null || phrase < 0 || phrase > 5 || !Number.isInteger(phrase)) break;
+        broadcastToRoom(room, {
+          t: 'chat', id: player.id, fromName: player.name, phrase,
+        }, player.id);
+        break;
+      }
       default:
         break;
     }
@@ -1116,10 +1136,10 @@ function createGameServer(options = {}) {
 
   // ----- despacho de mensagens -----
 
-  const RATE_LIMITS = { state: 20, hit: 15, shot: 20, botState: 8 }; // por segundo
+  const RATE_LIMITS = { state: 20, hit: 15, shot: 20, botState: 8, ping: 5, chat: 3 }; // por segundo
   const GAMEPLAY_TYPES = new Set([
     'state', 'shot', 'hit', 'botHit', 'botState', 'dmg', 'death',
-    'botDeath', 'loot', 'barrier', 'smoke', 'grenade', 'result',
+    'botDeath', 'loot', 'barrier', 'smoke', 'grenade', 'result', 'ping', 'chat',
   ]);
 
   function allowRate(conn, key, limit) {

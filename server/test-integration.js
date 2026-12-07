@@ -290,6 +290,13 @@ async function main() {
     caio.send({ t: 'smoke', x: 6, y: 1, z: 6 });
     await ana.waitFor((m) => m.t === 'smoke' && m.fromId === caioId, 'smoke relayada');
     check(true, 'loot, barrier e smoke são relayados na sala');
+    // 3.3: ping contextual + chat rápido (frase pronta por índice)
+    caio.send({ t: 'ping', kind: 'inimigo', x: 10, y: 1, z: -20 });
+    const pingMsg = await ana.waitFor((m) => m.t === 'ping', 'ping relayado');
+    check(pingMsg.kind === 'inimigo' && pingMsg.id === caioId, 'ping relayado com tipo e autor');
+    caio.send({ t: 'chat', phrase: 2 });
+    const chatMsg = await ana.waitFor((m) => m.t === 'chat', 'chat relayado');
+    check(chatMsg.phrase === 2 && chatMsg.fromName, 'chat rápido relayado com nome');
 
     caio.send({ t: 'death', killerId: anaId, killerName: 'AnaTeste', head: true });
     const death = await ana.waitFor((m) => m.t === 'death' && m.id === caioId, 'morte do Caio');

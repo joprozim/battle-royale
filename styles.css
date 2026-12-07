@@ -276,7 +276,7 @@ body.touch #bottom-right { top: calc(var(--hud-edge) + env(safe-area-inset-top) 
   grid-template-rows: var(--btn-size) var(--fire-size);
   gap: var(--hud-gap); align-items: end; justify-items: end; }
 #item-row { display: grid; pointer-events: none;
-  grid-template-columns: var(--item-size) var(--item-size) var(--item-size);
+  grid-template-columns: repeat(4, var(--item-size)); /* 3.3: 7 itens em 2 fileiras, altura igual */
   gap: var(--hud-gap); align-content: end; }
 @media (orientation: portrait) {
   #touch-cluster { flex-direction: column; align-items: flex-end; }
@@ -505,3 +505,33 @@ body.touch.hud-portrait #btn-vehicle { bottom: calc(var(--hud-edge) + env(safe-a
 .sound-ind.step { border-color:rgba(255,255,255,.6); font-size:14px; }
 .sound-ind.vehicle { border-color:rgba(33,230,255,.8); }
 #flash-fx { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
+
+/* ---------- 3.3: inventário/mochila ---------- */
+#inventory-panel { position:fixed; inset:0; z-index:12; display:flex; align-items:center; justify-content:center;
+  padding:12px; background:rgba(4,24,36,.45); pointer-events:auto; }
+.inv-card { position:relative; width:min(440px,96vw); max-height:92dvh; overflow-y:auto;
+  background:linear-gradient(160deg, rgba(8,38,56,.97), rgba(7,26,40,.96));
+  border:2px solid rgba(255,180,90,.8); border-radius:20px; padding:18px 20px;
+  box-shadow:0 24px 60px rgba(0,0,0,.65); }
+.inv-card h2 { color:#ffd9a8; font-size:20px; margin-bottom:10px; }
+#inventory-close { position:absolute; top:10px; right:12px; cursor:pointer; border:none; border-radius:50%;
+  width:32px; height:32px; font-size:15px; font-weight:900; color:#fff; background:rgba(255,255,255,.16); }
+.inv-head { font-weight:900; margin-bottom:8px; }
+.inv-head small { color:#bfe3f7; font-weight:600; }
+.inv-weapon { border:1.5px solid rgba(255,255,255,.3); border-radius:12px; padding:8px 11px; margin-bottom:7px;
+  display:flex; flex-direction:column; gap:2px; background:rgba(255,255,255,.05); }
+.inv-weapon small { color:#cfe8f5; }
+.inv-row { display:flex; align-items:center; gap:10px; padding:6px 2px; border-bottom:1px solid rgba(255,255,255,.1); font-size:14.5px; }
+.inv-row span { flex:1; }
+.inv-drop { cursor:pointer; border:1.5px solid rgba(255,255,255,.35); border-radius:9px; padding:6px 12px;
+  font-weight:900; color:#fff; background:rgba(200,60,20,.55); font-family:inherit; }
+.inv-drop:disabled { opacity:.35; cursor:default; }
+.inv-chat { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 8px; }
+.inv-chat-btn { cursor:pointer; border:1.5px solid rgba(127,227,255,.6); border-radius:999px; padding:6px 11px;
+  font-weight:800; font-size:13px; color:#eaf9ff; background:rgba(13,78,115,.7); font-family:inherit; }
+#autoloot-select { pointer-events:auto; border:2px solid rgba(255,255,255,.3); border-radius:10px;
+  padding:8px 10px; font-size:14px; font-weight:800; color:#fff; background:rgba(4,22,34,.9); }
+@media (orientation:landscape) and (max-height:500px) {
+  .inv-card { padding:12px 16px; }
+  .inv-row { padding:4px 2px; font-size:13.5px; }
+}

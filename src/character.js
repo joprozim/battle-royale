@@ -10,7 +10,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=3.2';
+import { getTexture } from './textures.js?v=3.3';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);

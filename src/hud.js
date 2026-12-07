@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS } from './config.js?v=3.2';
+import { MAP_RADIUS } from './config.js?v=3.3';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -138,6 +138,7 @@ export class Hud {
     e.barriers.textContent = state.barriers;
     e.weaponName.textContent = state.weaponName;
     e.weaponName.classList.toggle('gold-weapon', !!state.weaponGold); // 👑 arma de ouro
+    if (state.weaponRarityCss) e.weaponName.style.color = state.weaponRarityCss; // 3.3 raridade
     // Barra de vida do boss próximo (2.2)
     if (e.bossBar) {
       const boss = state.boss || null;
@@ -282,7 +283,7 @@ export class Hud {
     setTimeout(() => { this.els.vignette.style.opacity = '0'; }, 130);
   }
 
-  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null, vehicles = null, bosses = null) {
+  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null, vehicles = null, bosses = null, pings = null) {
     const c = this.els.minimap;
     const ctx = c.getContext('2d');
     const S = c.width;
@@ -363,6 +364,16 @@ export class Hud {
         if (!b.alive) continue;
         const [bx, by] = toMap(b.pos.x, b.pos.z);
         ctx.fillText('👑', bx, by + 6);
+      }
+    }
+    // 3.3: pings contextuais
+    if (pings) {
+      ctx.font = '14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const icons = { inimigo: '⚔️', perigo: '⚠️', loot: '📦', ir: '📍' };
+      for (const p of pings) {
+        const [mx, my] = toMap(p.x, p.z);
+        ctx.fillText(icons[p.kind] || '📍', mx, my + 5);
       }
     }
     // Jogador (seta na direção da câmera)

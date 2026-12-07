@@ -1,20 +1,21 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=3.2';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.2';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=3.2';
-import { OnlineClient } from './online.js?v=3.2';
-import { getTexture } from './textures.js?v=3.2';
-import { buildWorld } from './world.js?v=3.2';
-import { makeCharacter } from './character.js?v=3.2';
-import { createVehicles, syncVehicle } from './vehicles.js?v=3.2';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=3.2';
-import { Input } from './input.js?v=3.2';
-import { Hud } from './hud.js?v=3.2';
-import { unlockAudio, sfx } from './audio.js?v=3.2';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.2';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=3.2';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=3.2';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT } from './config.js?v=3.3';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.3';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=3.3';
+import { OnlineClient } from './online.js?v=3.3';
+import { getTexture } from './textures.js?v=3.3';
+import { buildWorld } from './world.js?v=3.3';
+import { makeCharacter } from './character.js?v=3.3';
+import { createVehicles, syncVehicle } from './vehicles.js?v=3.3';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=3.3';
+import { Input } from './input.js?v=3.3';
+import { Hud } from './hud.js?v=3.3';
+import { unlockAudio, sfx } from './audio.js?v=3.3';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.3';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch } from './pass.js?v=3.3';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=3.3';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=3.3';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -229,6 +230,10 @@ let smokes = [];           // nuvens de fumaça ativas {mesh,x,z,t}
 let grenadeProjectiles = []; // 3.2: granadas voando {type,mesh,pos,vel,fuse,attacker}
 let firePools = [];        // 3.2: poças incendiárias {x,z,y,t,attacker,mesh}
 let soundEvents = [];      // 3.2: sons recentes p/ indicador visual {x,z,kind,t}
+let pings = [];            // 3.3: marcadores {kind,x,y,z,t,mesh,from}
+let invOpen = false;       // 3.3: painel de inventário aberto?
+let autoLootMode = 'tudo'; // 3.3: tudo | melhor | manual (Ajustes)
+try { const m = localStorage.getItem('ilha-autoloot'); if (['tudo','melhor','manual'].includes(m)) autoLootMode = m; } catch { /* padrão */ }
 let lastKiller = null;     // 3.2: quem matou o jogador {name, weapon}
 let leanT = 0;             // 3.2: inclinação suave -1..1
 let recoilKick = 0;        // 3.2: coice visual da câmera
@@ -368,7 +373,7 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     name, isPlayer, parts,
     pos: new THREE.Vector3(spawn.x, 0, spawn.z),
     velY: 0, yaw: rand(0, Math.PI * 2), hp: PLAYER_HP, shield: 0, alive: true,
-    weapons: [{ id: 'pistola', mag: WEAPONS.pistola.pente }],
+    weapons: [mkWeapon('pistola')], backpack: 0, // 3.3: mochila Nv.0-3
     current: 0,
     reserve: { pistola: 96, leve: 120, sub: 144, rifle: 96, escopeta: 36, sniper: 20, pesado: 80, besta: 36, granadas: 16, giratoria: 160, plasma: 48, ourofuzil: 72, ourosniper: 18 },
     crouch: false, crouchT: 0, // 2.2: agachar
@@ -913,10 +918,11 @@ function dropGoldWeapon(boss) {
     group.add(sp);
     sparks.push(sp);
   }
+  group.add(rarityBeam('lendario')); // 3.3: feixe dourado de lendário
   group.position.set(boss.pos.x, 1.0, boss.pos.z);
   dynamicGroup.add(group);
   const item = {
-    type: 'armaouro', mesh: group, sparks, taken: false, weaponId: boss.weaponId,
+    type: 'armaouro', mesh: group, sparks, taken: false, weaponId: boss.weaponId, rarity: 'lendario',
     pos: { x: boss.pos.x, z: boss.pos.z }, baseY: 1.0, phase: rand(0, Math.PI * 2), inside: false,
     id: 'gold' + boss.bossIndex,
   };
@@ -1060,10 +1066,63 @@ const LOOT_STYLE = {
   granadafrag: { color: 0x4a6b4a, geo: new THREE.SphereGeometry(0.34, 9, 7) },
   granadaflash: { color: 0xf2f2f2, geo: new THREE.CylinderGeometry(0.24, 0.24, 0.66, 9) },
   granadafire: { color: 0xff5a1c, geo: new THREE.CylinderGeometry(0.26, 0.26, 0.7, 9) },
+  acessorio: { color: 0x9be7ff, geo: new THREE.BoxGeometry(0.62, 0.34, 0.62) },
+  mochila: { color: 0x8a5a2b, geo: new THREE.BoxGeometry(0.78, 1.0, 0.5) },
+  caixamorte: { color: 0x5d4037, geo: new THREE.BoxGeometry(1.5, 0.9, 1.1) },
 };
 const lootMats = {};
 for (const [k, v] of Object.entries(LOOT_STYLE)) {
   lootMats[k] = new THREE.MeshLambertMaterial({ color: v.color, emissive: v.color, emissiveIntensity: 0.55 });
+}
+// 3.3: material por raridade (cache compartilhado, sem alocar por item).
+const rarityMats = {};
+function lootMaterial(type, rarity) {
+  if (!rarity || rarity === 'comum') return lootMats[type];
+  const key = type + ':' + rarity;
+  if (!rarityMats[key]) {
+    const rc = RARITIES[rarity].cor;
+    const tinted = ['arma', 'acessorio', 'mochila'].includes(type);
+    rarityMats[key] = new THREE.MeshLambertMaterial({
+      color: tinted ? rc : LOOT_STYLE[type].color,
+      emissive: rc, emissiveIntensity: rarity === 'lendario' ? 0.95 : 0.7,
+    });
+  }
+  return rarityMats[key];
+}
+const BEAM_GEO = new THREE.CylinderGeometry(0.34, 0.5, 8, 10, 1, true);
+const beamMats = {};
+function rarityBeam(rarity) {
+  if (!beamMats[rarity]) {
+    beamMats[rarity] = new THREE.MeshBasicMaterial({
+      color: RARITIES[rarity].cor, transparent: true, opacity: 0.30,
+      side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+  }
+  const beam = new THREE.Mesh(BEAM_GEO, beamMats[rarity]);
+  beam.position.y = 3.6;
+  return beam;
+}
+// Cria um item de loot no mundo (spawn inicial, drop, morte, boss).
+function spawnLootItem(type, x, y, z, opts = {}) {
+  const rarity = opts.rarity || 'comum';
+  const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMaterial(type, rarity));
+  mesh.scale.setScalar(type === 'caixamorte' ? 1 : 1.18);
+  mesh.position.set(x, y + 0.68, z);
+  mesh.rotation.y = opts.rotY ?? rand(0, Math.PI);
+  mesh.visible = false; // updateLoot liga só o loot perto (FPS)
+  if (RARITIES[rarity].feixe) mesh.add(rarityBeam(rarity)); // épico/lendário: feixe de luz
+  dynamicGroup.add(mesh);
+  const item = {
+    type, mesh, taken: false, rarity,
+    weaponId: opts.weaponId || null, attId: opts.attId || null,
+    backpackLevel: opts.backpackLevel || 0, amt: opts.amt || 1,
+    label: opts.label || null,
+    pos: { x, z }, baseY: y + 0.68, phase: rand(0, Math.PI * 2), inside: !!opts.inside,
+    id: opts.id,
+  };
+  lootItems.push(item);
+  addLootToGrid(item);
+  return item;
 }
 
 // Grade do loot: pegar item só olha as células vizinhas, não os ~250 itens.
@@ -1100,35 +1159,29 @@ function spawnLoot() {
   for (const p of points) {
     const roll = mr();
     let type = 'municao';
-    if (roll < 0.27) type = 'arma';
-    else if (roll < 0.53) type = 'municao';        // 2.1: MUITO mais munição
-    else if (roll < 0.60) type = 'municaogrande';
-    else if (roll < 0.71) type = 'cura';
-    else if (roll < 0.75) type = 'kitmedico';
-    else if (roll < 0.83) type = 'placa';
-    else if (roll < 0.89) type = 'colete';
-    else if (roll < 0.92) type = 'fumaca';
-    else if (roll < 0.945) type = 'granadafrag';   // 3.2 utilitários
-    else if (roll < 0.96) type = 'granadaflash';
-    else if (roll < 0.975) type = 'granadafire';
-    else type = 'energetico';
-    const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMats[type]);
-    mesh.scale.setScalar(1.18); // 2.3: loot maior
-    mesh.position.set(p.x, (p.y || 0) + 0.68, p.z);
-    mesh.rotation.y = mrand(0, Math.PI);
-    mesh.visible = false; // updateLoot liga só o loot perto (FPS)
-    dynamicGroup.add(mesh);
-    const item = {
-      type, mesh, taken: false,
+    if (roll < 0.25) type = 'arma';
+    else if (roll < 0.48) type = 'municao';        // 2.1: MUITO mais munição
+    else if (roll < 0.545) type = 'municaogrande';
+    else if (roll < 0.645) type = 'cura';
+    else if (roll < 0.68) type = 'kitmedico';
+    else if (roll < 0.75) type = 'placa';
+    else if (roll < 0.805) type = 'colete';
+    else if (roll < 0.83) type = 'fumaca';
+    else if (roll < 0.855) type = 'granadafrag';   // 3.2 utilitários
+    else if (roll < 0.87) type = 'granadaflash';
+    else if (roll < 0.885) type = 'granadafire';
+    else if (roll < 0.905) type = 'energetico';
+    else if (roll < 0.965) type = 'acessorio';     // 3.3: mira/grip/supressor…
+    else type = 'mochila';                          // 3.3: Nv.1/2/3
+    const rarity = rollRarity(mr(), 'chao'); // 3.3 (semeado no online)
+    spawnLootItem(type, p.x, p.y || 0, p.z, {
+      rarity, inside: !!p.inside, id: lootId++, rotY: mrand(0, Math.PI),
       weaponId: type === 'arma' ? mchoice(['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'pesado', 'besta', 'sniper', 'granadas', 'giratoria', 'plasma', 'leve', 'sub']) : null,
-      pos: { x: p.x, z: p.z }, baseY: (p.y || 0) + 0.68, phase: mrand(0, Math.PI * 2), inside: !!p.inside,
-      id: lootId++,
-    };
-    lootItems.push(item);
-    addLootToGrid(item);
+      attId: type === 'acessorio' ? mchoice(['reddot', 'reddot', 'mira2x', 'mira4x', 'carregador', 'carregador', 'grip', 'grip', 'supressor', 'coronha']) : null,
+      backpackLevel: type === 'mochila' ? (mr() < 0.55 ? 1 : mr() < 0.71 ? 2 : 3) : 0,
+    });
   }
 }
-
 function resetMatch() {
   clearDynamicGroup(); // 2.5: libera GPU da partida anterior (sem vazamento)
   bots = []; lootItems = []; barriers = []; bosses = []; targetList = [];
@@ -1148,6 +1201,9 @@ function resetMatch() {
     }
   }
   smokes = [];
+  for (const p of pings) { dynamicGroup.remove(p.mesh); disposeObject(p.mesh); }
+  pings = [];
+  setInventory(false);
   grenadeProjectiles = [];
   firePools = [];
   soundEvents = [];
@@ -1337,10 +1393,22 @@ function aliveCount() {
 // ---------- Ações do jogador ----------
 function currentWeapon(c) { return c.weapons[c.current]; }
 function weaponDef(c) { return WEAPONS[currentWeapon(c).id]; }
+// 3.3: instância de arma com raridade + acessórios por slot.
+function mkWeapon(id, rarity = 'comum') {
+  return { id, mag: WEAPONS[id].pente, rarity, att: {} };
+}
+// Stats efetivos (raridade + acessórios) da arma atual de c.
+function effDef(c) { const w = currentWeapon(c); return effWeapon(WEAPONS[w.id], w); }
+function weaponLabel(w) {
+  const def = WEAPONS[w.id];
+  const r = RARITIES[rarityOf(w)];
+  const att = attachmentIcons(w);
+  return `${def.icone} ${def.nome}${rarityOf(w) !== 'comum' ? ' · ' + r.nome : ''}${att ? ' ' + att : ''}`;
+}
 
 function startReload(c) {
   const w = currentWeapon(c);
-  const def = WEAPONS[w.id];
+  const def = effDef(c); // 3.3: carregador estendido/coronha contam
   if (c.reloadT > 0 || w.mag >= def.pente || c.reserve[w.id] <= 0) return;
   c.reloadT = def.recarga;
   if (c.isPlayer) sfx.reload();
@@ -1379,6 +1447,9 @@ function onAction(action) {
   else if (action === 'heal') startHeal(player);
   else if (action === 'smoke') throwSmoke(player);
   else if (action === 'energy') useEnergy(player);
+  else if (action === 'ping') playerPing(); // 3.3
+  else if (action === 'inventory') setInventory(!invOpen); // 3.3
+  else if (action === 'chat') quickChat(); // 3.3
 }
 
 // 3.2: slide — impulso na direção do movimento, corpo baixo, cooldown.
@@ -1423,7 +1494,7 @@ function swapWeapon(c) {
   if (c.weapons.length < 2) return;
   c.current = 1 - c.current;
   c.reloadT = 0;
-  if (c.isPlayer) hud.toast(`${weaponDef(c).icone} ${weaponDef(c).nome}`);
+  if (c.isPlayer) hud.toast(weaponLabel(currentWeapon(c)));
 }
 
 function startHeal(c) {
@@ -1784,14 +1855,22 @@ function kill(target, attacker, headshot = false, fromNet = false) {
       online.send({ t: 'botDeath', bot: target.botIndex, killerName: attacker && attacker !== target ? attacker.name : 'A zona' });
     }
   }
-  // Solta uma cura onde caiu (solo; online o loot é o semeado p/ todos)
-  if (!net.active && !target.isPlayer && Math.random() < 0.7) {
-    const mesh = new THREE.Mesh(LOOT_STYLE.cura.geo, lootMats.cura);
-    mesh.position.set(target.pos.x, target.pos.y + 0.68, target.pos.z);
-    dynamicGroup.add(mesh);
-    const dropItem = { type: 'cura', mesh, taken: false, weaponId: null, pos: { x: target.pos.x, z: target.pos.z }, baseY: target.pos.y + 0.68, phase: 0, inside: false };
-    lootItems.push(dropItem);
-    addLootToGrid(dropItem);
+  // 3.3: caixa da morte legível — arma (com raridade), curas e itens do
+  // morto em volta da caixa (solo; online o loot é o semeado p/ todos).
+  if (!net.active && !target.isPlayer && !target.isBoss) {
+    const parts = [];
+    const best = target.weapons?.slice().sort((a, b) => weaponValue(b) - weaponValue(a))[0];
+    if (best && best.id !== 'pistola') {
+      spawnLootItem('arma', target.pos.x + rand(-1.4, 1.4), target.pos.y, target.pos.z + rand(-1.4, 1.4),
+        { weaponId: best.id, rarity: rarityOf(best) });
+      parts.push(weaponLabel(best));
+    }
+    if (target.heals > 0) { spawnLootItem('cura', target.pos.x + rand(-1.6, 1.6), target.pos.y, target.pos.z + rand(-1.6, 1.6), { amt: Math.min(2, target.heals) }); parts.push(`${Math.min(2, target.heals)} cura`); }
+    if (target.bigHeals > 0) { spawnLootItem('kitmedico', target.pos.x + rand(-1.6, 1.6), target.pos.y, target.pos.z + rand(-1.6, 1.6), {}); parts.push('kit médico'); }
+    if (target.barrierCharges >= 2) { spawnLootItem('placa', target.pos.x + rand(-1.6, 1.6), target.pos.y, target.pos.z + rand(-1.6, 1.6), {}); parts.push('placas'); }
+    if (target.backpack > 0) { spawnLootItem('mochila', target.pos.x + rand(-1.6, 1.6), target.pos.y, target.pos.z + rand(-1.6, 1.6), { backpackLevel: target.backpack }); parts.push(BACKPACKS[target.backpack].nome); }
+    spawnLootItem('caixamorte', target.pos.x, target.pos.y, target.pos.z,
+      { label: `Caixa de ${target.name}: ${parts.length ? parts.join(' · ') : 'quase nada'}` });
   }
   if (target.isPlayer) {
     endTimer = 1.4;
@@ -1800,6 +1879,178 @@ function kill(target, attacker, headshot = false, fromNet = false) {
     endTimer = 1.2;
     hud.centerMessage('🏆 Último de pé!', 2.4);
   }
+}
+
+// ---------- 3.3: ping contextual + chat rápido ----------
+const PING_GEO = new THREE.ConeGeometry(0.55, 1.5, 4);
+function placePing(kind, x, y, z, fromName = null, sendNet = true) {
+  if (!PING_KINDS[kind]) kind = 'ir';
+  const def = PING_KINDS[kind];
+  const mesh = new THREE.Mesh(PING_GEO, new THREE.MeshBasicMaterial({ color: def.cor, transparent: true, opacity: 0.92, depthTest: false }));
+  mesh.rotation.x = Math.PI; // ponta pra baixo, flutuando sobre o ponto
+  mesh.position.set(x, y + 2.6, z);
+  mesh.renderOrder = 5;
+  dynamicGroup.add(mesh);
+  // Um ping por pessoa: o novo substitui o antigo do mesmo autor.
+  for (let i = pings.length - 1; i >= 0; i--) {
+    if (pings[i].from === fromName) { dynamicGroup.remove(pings[i].mesh); disposeObject(pings[i].mesh); pings.splice(i, 1); }
+  }
+  pings.push({ kind, x, y, z, t: matchTime, mesh, from: fromName });
+  sfx.ping();
+  if (fromName && fromName !== player.name) hud.feed(`${def.icone} ${fromName}: ${def.nome}`);
+  if (sendNet && net.active && online) online.send({ t: 'ping', kind, x, y, z });
+  // Solo/host: bots próximos reagem de forma plausível ao ping do jogador.
+  if (fromName === player.name && (!net.active || net.host)) {
+    let reacted = 0;
+    for (const bot of bots) {
+      if (!bot.alive || bot.isRemote || bot.dropState !== 'landed') continue;
+      const d = Math.hypot(bot.pos.x - x, bot.pos.z - z);
+      if (kind === 'inimigo' || kind === 'perigo') {
+        if (d < 62) { // recua do perigo / procura cobertura
+          const ax = bot.pos.x - x, az = bot.pos.z - z, al = Math.hypot(ax, az) || 1;
+          bot.target = { x: bot.pos.x + (ax / al) * 20, z: bot.pos.z + (az / al) * 20 };
+          bot.afterDoor = null; bot.crouch = true; reacted++;
+        }
+      } else if (d < 90 && reacted < 3) { // loot/ir: os mais perto vão olhar
+        bot.target = { x, z }; bot.afterDoor = null; reacted++;
+      }
+    }
+    return reacted;
+  }
+  return 0;
+}
+function updatePings(dt) {
+  for (let i = pings.length - 1; i >= 0; i--) {
+    const p = pings[i];
+    if (matchTime - p.t > PING_TTL) {
+      dynamicGroup.remove(p.mesh); disposeObject(p.mesh); pings.splice(i, 1);
+      continue;
+    }
+    p.mesh.position.y = p.y + 2.6 + Math.sin(matchTime * 4 + i) * 0.22;
+    p.mesh.rotation.y += dt * 2.6;
+    p.mesh.material.opacity = matchTime - p.t > PING_TTL - 1.5 ? 0.45 : 0.92;
+  }
+}
+// Ping do jogador: o que a mira está vendo decide o tipo (inimigo > loot
+// raro+ > ponto no chão/parede). Alcance 160 m.
+function playerPing() {
+  if (!player.alive || player.dropState !== 'landed') return;
+  const origin = camera.position.clone();
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const MAXD = 160;
+  const rayEnd = origin.clone().addScaledVector(dir, MAXD);
+  let bestT = MAXD;
+  for (const c of collidersAlongSegment(origin, rayEnd)) {
+    const t = rayVsAABB(origin, dir, c, bestT);
+    if (t < bestT) bestT = t;
+  }
+  if (dir.y < -0.001) {
+    const tG = -origin.y / dir.y;
+    if (tG > 0 && tG < bestT) bestT = tG;
+  }
+  // Inimigo na mira?
+  for (const bot of targetList) {
+    if (!bot.alive || bot.dropState !== 'landed') continue;
+    const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.18, bot.pos.z);
+    const head = new THREE.Vector3(bot.pos.x, bot.pos.y + (bot.isBoss ? 3.6 : 1.87), bot.pos.z);
+    const hit = segmentSegmentClosest(origin, rayEnd, feet, head);
+    if (hit.dist < 1.15 && hit.t * MAXD < bestT + 2) {
+      placePing('inimigo', bot.pos.x, bot.pos.y, bot.pos.z, player.name);
+      hud.toast(`⚔️ Inimigo marcado: ${bot.name}!`);
+      return;
+    }
+  }
+  const point = origin.clone().addScaledVector(dir, Math.min(bestT, MAXD));
+  // Loot raro+ perto do ponto mirado?
+  let lootKind = null;
+  for (const item of lootNear(point.x, point.z, 6)) {
+    if (!item.taken && rarityScore(item.rarity) >= 1 &&
+        Math.hypot(item.pos.x - point.x, item.pos.z - point.z) < 5) { lootKind = item.rarity; break; }
+  }
+  const kind = pingKindFor({ lootRarity: lootKind });
+  placePing(kind, point.x, Math.max(0, point.y), point.z, player.name);
+  hud.toast(`${PING_KINDS[kind].icone} ${PING_KINDS[kind].nome}`);
+}
+let quickChatIdx = 0;
+function quickChat(idx = null) {
+  const i = idx === null ? (quickChatIdx++ % QUICK_CHAT.length) : idx;
+  const phrase = QUICK_CHAT[i];
+  if (!phrase) return;
+  hud.feed(`💬 ${player.name}: ${phrase}`);
+  sfx.ping();
+  if (net.active && online) online.send({ t: 'chat', phrase: i });
+}
+
+// ---------- 3.3: inventário / mochila ----------
+function inventoryCounts(c) {
+  return {
+    cura: c.heals, kit: c.bigHeals, placa: c.barrierCharges, fumaca: c.smokes,
+    energetico: c.energy, granada: c.grenades.frag + c.grenades.flash + c.grenades.fire,
+  };
+}
+function setInventory(open) {
+  invOpen = !!open;
+  const panel = document.getElementById('inventory-panel');
+  if (!panel) return;
+  panel.classList.toggle('hidden', !invOpen);
+  if (invOpen) {
+    renderInventory();
+    if (document.pointerLockElement) document.exitPointerLock?.();
+  }
+}
+function renderInventory() {
+  const body = document.getElementById('inventory-body');
+  if (!body || !player) return;
+  const caps = backpackCaps(player.backpack);
+  const counts = inventoryCounts(player);
+  const rows = [
+    ['cura', '🧰 Cura', counts.cura, caps.cura],
+    ['kitmedico', '🩺 Kit médico grande', counts.kit, caps.kit],
+    ['placa', '🟧 Placas de espuma', counts.placa, caps.placa],
+    ['fumaca', '💨 Fumaça', counts.fumaca, caps.fumaca],
+    ['energetico', '⚡ Energético', counts.energetico, caps.energetico],
+    ['granadafrag', `💣 Granadas (frag ${player.grenades.frag} · flash ${player.grenades.flash} · fogo ${player.grenades.fire})`, counts.granada, caps.granada],
+  ];
+  const weaponsHtml = player.weapons.map((w, i) => {
+    const r = RARITIES[rarityOf(w)];
+    const atts = Object.values(w.att || {}).filter(Boolean)
+      .map((id) => `${ATTACHMENTS[id].icone} ${ATTACHMENTS[id].nome}`).join(' · ') || 'sem acessórios';
+    return `<div class="inv-weapon" style="border-color:${r.corCss}"><b style="color:${r.corCss}">${i + 1}. ${weaponLabel(w)}</b><small>${atts} · pente ${w.mag}/${effWeapon(WEAPONS[w.id], w).pente} · reserva ${player.reserve[w.id]}</small></div>`;
+  }).join('');
+  body.innerHTML = `
+    <div class="inv-head">🎒 ${BACKPACKS[player.backpack].nome} <small>(capacidade dos itens abaixo)</small></div>
+    ${weaponsHtml}
+    ${rows.map(([kind, label, n, cap]) => `
+      <div class="inv-row"><span>${label}</span><b>${n}/${cap}</b>
+      <button type="button" class="inv-drop" data-drop="${kind}" ${n <= 0 ? 'disabled' : ''}>Dropar</button></div>`).join('')}
+    <div class="inv-chat">${QUICK_CHAT.map((p, i) => `<button type="button" class="inv-chat-btn" data-chat="${i}">${p}</button>`).join('')}</div>
+    <p class="panel-tip">P = ping contextual · I = inventário · Y = chat rápido. Auto-loot nos Ajustes do lobby.</p>`;
+  body.querySelectorAll('[data-drop]').forEach((btn) => {
+    btn.addEventListener('click', () => { dropItem(btn.dataset.drop); renderInventory(); });
+  });
+  body.querySelectorAll('[data-chat]').forEach((btn) => {
+    btn.addEventListener('click', () => quickChat(parseInt(btn.dataset.chat, 10)));
+  });
+}
+// Dropar 1 unidade no chão (vira loot normal, com raridade comum).
+function dropItem(kind) {
+  if (!player.alive || player.dropState !== 'landed') return false;
+  let amt = 1;
+  if (kind === 'cura') { if (player.heals <= 0) return false; player.heals--; }
+  else if (kind === 'kitmedico') { if (player.bigHeals <= 0) return false; player.bigHeals--; }
+  else if (kind === 'placa') { if (player.barrierCharges <= 0) return false; amt = Math.min(2, player.barrierCharges); player.barrierCharges -= amt; }
+  else if (kind === 'fumaca') { if (player.smokes <= 0) return false; player.smokes--; }
+  else if (kind === 'energetico') { if (player.energy <= 0) return false; player.energy--; }
+  else if (kind === 'granadafrag') {
+    const g = ['frag', 'flash', 'fire'].find((k) => player.grenades[k] > 0);
+    if (!g) return false;
+    player.grenades[g]--;
+    kind = g === 'frag' ? 'granadafrag' : g === 'flash' ? 'granadaflash' : 'granadafire';
+  } else return false;
+  spawnLootItem(kind, player.pos.x + rand(-1.2, 1.2), player.pos.y, player.pos.z + rand(-1.2, 1.2), { amt: kind === 'placa' ? amt / 2 : amt }); // placa no chão vale 2 cargas
+  hud.toast('Item dropado no chão');
+  return true;
 }
 
 // ---------- Tiros ----------
@@ -1841,7 +2092,7 @@ function explodeAt(point, def, attacker) {
 
 function playerShoot() {
   const w = currentWeapon(player);
-  const def = WEAPONS[w.id];
+  const def = effDef(player); // 3.3: raridade/acessórios no dano/dispersão/silêncio
   if (player.reloadT > 0 || player.fireCd > 0) return;
   if (w.mag <= 0) { startReload(player); player.fireCd = 0.3; return; }
   w.mag--;
@@ -1851,7 +2102,7 @@ function playerShoot() {
   player.recoilT = 0.14;
   player.shotsFired++;
   // 3.2 juice: coice de câmera por arma, flash do cano e cápsula ejetada.
-  recoilKick = Math.min(0.055, recoilKick + (def.dano >= 40 ? 0.045 : def.projeteis ? 0.04 : 0.016));
+  recoilKick = Math.min(0.055, recoilKick + (def.dano >= 40 ? 0.045 : def.projeteis ? 0.04 : 0.016) * (w.att?.grip ? 0.65 : 1)); // grip = menos coice
   spawnMuzzle(gunTip(player), def.cor);
   ejectShell(player);
   sfx.shotFor(w.id);
@@ -1948,7 +2199,7 @@ function damageBarrier(barrier, amount, attacker = null) {
 
 function botShoot(bot, enemy) {
   const w = currentWeapon(bot);
-  const def = WEAPONS[w.id];
+  const def = effDef(bot); // 3.3: bot também se beneficia de raridade/acessório
   if (w.mag <= 0) { startReload(bot); return; }
   w.mag--;
   bot.fireCd = def.cadencia * rand(1.05, 1.45) / Math.min(1.18, bot.skill?.aimMult || 1);
@@ -1986,6 +2237,8 @@ function botShoot(bot, enemy) {
   if (enemy.crouchT > 0.5) hitChance -= 0.12; // agachado = alvo menor (2.2)
   if (enemy.slideT > 0) hitChance -= 0.13; // 3.2: deslizando é difícil acertar
   if (bot.blindT > 0) hitChance *= 0.22; // 3.2: flashbang cegou o bot
+  if (w.att?.grip) hitChance += 0.04; // 3.3: grip
+  if (w.att?.mira) hitChance += 0.03; // 3.3: mira
   if (enemy.state === 'cover') hitChance -= 0.07;
   hitChance = clamp(hitChance, 0.08, d < 18 ? 0.58 : 0.50);
 
@@ -2013,71 +2266,175 @@ function botShoot(bot, enemy) {
 }
 
 // ---------- Loot ----------
+// 3.3: valor comparável de uma instância de arma (tier + raridade + acessórios).
+function weaponValue(w) {
+  if (!w) return -1;
+  return WEAPONS[w.id].nivel * 10 + rarityScore(w.rarity) * 3 +
+    Object.values(w.att || {}).filter(Boolean).length * 2;
+}
+function fullToast(c) {
+  if (!c.isPlayer) return;
+  if (matchTime - (c._fullT || -9) < 2.5) return;
+  c._fullT = matchTime;
+  hud.toast('🎒 Mochila cheia! Pegue uma mochila maior ou drope algo (I)');
+}
+// Soma respeitando o teto da mochila; retorna quanto coube.
+function addCapped(c, kind, current, amt) {
+  const add = Math.min(amt, roomFor(c.backpack || 0, kind, current));
+  return Math.max(0, add);
+}
 function tryPickup(c, item) {
+  const rarity = rarityOf(item);
+  const rName = rarity !== 'comum' ? ` (${RARITIES[rarity].nome})` : '';
+  if (item.type === 'caixamorte') return false; // só o conteúdo em volta pega
   if (item.type === 'armaouro') {
-    // 👑 Ultra mega rara: sempre pega (substitui a atual se preciso)
+    // 👑 Ultra mega rara: sempre pega (substitui a atual se preciso).
+    // 3.3: vem lendária e com grip + carregador estendido de fábrica.
     const id = item.weaponId;
+    const gold = mkWeapon(id, 'lendario');
+    gold.att = { grip: 'grip', carregador: 'carregador' };
+    gold.mag = effWeapon(WEAPONS[id], gold).pente;
     if (c.weapons.some((w) => w.id === id)) {
       c.reserve[id] += WEAPONS[id].pente * 2;
     } else if (c.weapons.length < 2) {
-      c.weapons.push({ id, mag: WEAPONS[id].pente });
+      c.weapons.push(gold);
       c.current = c.weapons.length - 1;
     } else {
-      c.weapons[c.current] = { id, mag: WEAPONS[id].pente };
+      c.weapons[c.current] = gold;
     }
     c.reserve[id] += WEAPONS[id].pente;
-    if (c.isPlayer) hud.toast(`👑 Pegou a ${WEAPONS[id].nome} ULTRA MEGA RARA!`);
+    if (c.isPlayer) hud.toast(`👑 Pegou a ${WEAPONS[id].nome} LENDÁRIA ULTRA MEGA RARA!`);
   } else if (item.type === 'arma') {
     const id = item.weaponId;
-    if (c.weapons.some((w) => w.id === id)) {
-      c.reserve[id] += WEAPONS[id].pente;
+    const fresh = mkWeapon(id, rarity);
+    const sameIdx = c.weapons.findIndex((w) => w.id === id);
+    if (sameIdx >= 0) {
+      // Mesma arma: só troca se a do chão for melhor (raridade); senão munição.
+      if (weaponValue(fresh) > weaponValue(c.weapons[sameIdx])) {
+        fresh.att = c.weapons[sameIdx].att || {}; // acessórios migram
+        fresh.mag = Math.max(fresh.mag, c.weapons[sameIdx].mag);
+        c.weapons[sameIdx] = fresh;
+        c.current = sameIdx;
+        if (c.isPlayer) hud.toast(`⬆️ ${weaponLabel(fresh)} — upgrade de raridade!`);
+      } else {
+        const add = addCapped(c, 'municao', c.reserve[id], WEAPONS[id].pente);
+        if (add <= 0) { fullToast(c); return false; }
+        c.reserve[id] += add;
+        if (c.isPlayer) hud.toast(`+${add} de munição (${WEAPONS[id].nome})`);
+      }
     } else if (c.weapons.length < 2) {
-      c.weapons.push({ id, mag: WEAPONS[id].pente });
+      c.weapons.push(fresh);
       c.current = c.weapons.length - 1;
+      if (c.isPlayer) hud.toast(`Pegou: ${weaponLabel(fresh)}`);
     } else {
-      // 3.1: substitui o slot mais fraco (não só o atual) e equipa a nova.
-      const weak = WEAPONS[c.weapons[0].id].nivel <= WEAPONS[c.weapons[1].id].nivel ? 0 : 1;
-      if (WEAPONS[id].nivel > WEAPONS[c.weapons[weak].id].nivel) {
-        c.weapons[weak] = { id, mag: WEAPONS[id].pente };
+      // Substitui o slot mais fraco se a nova valer mais (tier+raridade).
+      const weak = weaponValue(c.weapons[0]) <= weaponValue(c.weapons[1]) ? 0 : 1;
+      if (weaponValue(fresh) > weaponValue(c.weapons[weak])) {
+        c.weapons[weak] = fresh;
         c.current = weak;
         c.weaponUpgrades = (c.weaponUpgrades || 0) + 1;
+        if (c.isPlayer) hud.toast(`Pegou: ${weaponLabel(fresh)}`);
       } else return false; // já tem armas melhores; deixa no chão
     }
-    if (c.isPlayer) hud.toast(`Pegou: ${WEAPONS[id].icone} ${WEAPONS[id].nome}`);
+  } else if (item.type === 'acessorio') {
+    const att = ATTACHMENTS[item.attId];
+    if (!att) return false;
+    // Encaixa automático: arma atual primeiro, depois a outra.
+    const order = [c.current, 1 - c.current].filter((i) => c.weapons[i]);
+    let fitted = null;
+    for (const i of order) {
+      const w = c.weapons[i];
+      if (attachmentFits(item.attId, w.id) && attachmentBetter(item.attId, w.att?.[att.slot])) {
+        w.att = w.att || {};
+        w.att[att.slot] = item.attId;
+        fitted = w;
+        break;
+      }
+    }
+    if (!fitted) {
+      if (c.isPlayer && matchTime - (c._fullT || -9) > 2.5) {
+        c._fullT = matchTime;
+        hud.toast(`${att.icone} ${att.nome} não encaixa/melhor nas suas armas`);
+      }
+      return false;
+    }
+    if (c.isPlayer) hud.toast(`${att.icone} ${att.nome}${rName} encaixado em ${WEAPONS[fitted.id].nome}!`);
+  } else if (item.type === 'mochila') {
+    if ((item.backpackLevel || 0) <= (c.backpack || 0)) return false;
+    c.backpack = item.backpackLevel;
+    if (c.isPlayer) hud.toast(`🎒 ${BACKPACKS[c.backpack].nome}${rName}! Capacidade maior`);
   } else if (item.type === 'municao') {
-    c.reserve[currentWeapon(c).id] += 45;
-    if (c.isPlayer) hud.toast('+45 de munição');
+    const id = currentWeapon(c).id;
+    const add = addCapped(c, 'municao', c.reserve[id], 45);
+    if (add <= 0) { fullToast(c); return false; }
+    c.reserve[id] += add;
+    if (c.isPlayer) hud.toast(`+${add} de munição${rName}`);
   } else if (item.type === 'municaogrande') {
-    for (const id of Object.keys(c.reserve)) c.reserve[id] += WEAPONS[id].pente;
+    let total = 0;
+    for (const id of Object.keys(c.reserve)) {
+      const add = addCapped(c, 'municao', c.reserve[id], WEAPONS[id].pente);
+      c.reserve[id] += add; total += add;
+    }
+    if (total <= 0) { fullToast(c); return false; }
     if (c.isPlayer) hud.toast('🧰 Caixa de munição grande! Todas as armas abastecidas');
   } else if (item.type === 'kitmedico') {
-    c.bigHeals++;
-    if (c.isPlayer) hud.toast('+1 kit médico grande (H cura tudo)');
+    const add = addCapped(c, 'kit', c.bigHeals, item.amt || 1);
+    if (add <= 0) { fullToast(c); return false; }
+    c.bigHeals += add;
+    if (c.isPlayer) hud.toast(`+${add} kit médico grande (H cura tudo)`);
   } else if (item.type === 'energetico') {
-    c.energy++;
-    if (c.isPlayer) hud.toast('+1 energético (T para correr rápido)');
+    const add = addCapped(c, 'energetico', c.energy, item.amt || 1);
+    if (add <= 0) { fullToast(c); return false; }
+    c.energy += add;
+    if (c.isPlayer) hud.toast(`+${add} energético (T para correr rápido)`);
   } else if (item.type === 'cura') {
-    c.heals++;
-    if (c.isPlayer) hud.toast('+1 cura (H para usar)');
+    const add = addCapped(c, 'cura', c.heals, item.amt || 1);
+    if (add <= 0) { fullToast(c); return false; }
+    c.heals += add;
+    if (c.isPlayer) hud.toast(`+${add} cura${rName} (H para usar)`);
   } else if (item.type === 'placa') {
-    c.barrierCharges += 2;
-    if (c.isPlayer) hud.toast('+2 placas de espuma (F)');
+    const add = addCapped(c, 'placa', c.barrierCharges, (item.amt || 1) * 2);
+    if (add <= 0) { fullToast(c); return false; }
+    c.barrierCharges += add;
+    if (c.isPlayer) hud.toast(`+${add} placas de espuma (F)`);
   } else if (item.type === 'fumaca') {
-    c.smokes++;
-    if (c.isPlayer) hud.toast('+1 granada de fumaça (G)');
+    const add = addCapped(c, 'fumaca', c.smokes, item.amt || 1);
+    if (add <= 0) { fullToast(c); return false; }
+    c.smokes += add;
+    if (c.isPlayer) hud.toast(`+${add} granada de fumaça (G)`);
   } else if (item.type === 'granadafrag' || item.type === 'granadaflash' || item.type === 'granadafire') {
     const kind = item.type === 'granadafrag' ? 'frag' : item.type === 'granadaflash' ? 'flash' : 'fire';
-    c.grenades[kind]++;
+    const total = c.grenades.frag + c.grenades.flash + c.grenades.fire;
+    const add = addCapped(c, 'granada', total, item.amt || 1);
+    if (add <= 0) { fullToast(c); return false; }
+    c.grenades[kind] += add;
     if (c.grenades[c.grenadeType] <= 0) c.grenadeType = kind;
-    if (c.isPlayer) hud.toast(`${GRENADES[kind].icone} +1 ${GRENADES[kind].nome} (B joga · N troca)`);
+    if (c.isPlayer) hud.toast(`${GRENADES[kind].icone} +${add} ${GRENADES[kind].nome} (B joga · N troca)`);
   } else if (item.type === 'colete') {
     if (c.shield >= VEST_SHIELD) return false;
     c.shield = VEST_SHIELD;
-    if (c.isPlayer) hud.toast('Colete equipado (+60 de escudo)');
-  }
+    if (c.isPlayer) hud.toast(`Colete equipado (+60 de escudo)${rName}`);
+  } else return false;
   c.lootPicked = (c.lootPicked || 0) + 1;
   if (c.isPlayer) sfx.pickup();
   return true;
+}
+// 3.3: o item é upgrade de verdade p/ c? (auto-loot melhor/manual)
+function isUpgradeFor(c, item) {
+  if (item.type === 'armaouro') return true;
+  if (item.type === 'mochila') return (item.backpackLevel || 0) > (c.backpack || 0);
+  if (item.type === 'acessorio') {
+    const att = ATTACHMENTS[item.attId];
+    return !!att && c.weapons.some((w) => attachmentFits(item.attId, w.id) &&
+      attachmentBetter(item.attId, w.att?.[att.slot]));
+  }
+  if (item.type === 'arma') {
+    const fresh = mkWeapon(item.weaponId, rarityOf(item));
+    if (c.weapons.length < 2 && !c.weapons.some((w) => w.id === item.weaponId)) return true;
+    return c.weapons.some((w) => weaponValue(fresh) > weaponValue(w));
+  }
+  if (item.type === 'colete') return c.shield < VEST_SHIELD;
+  return false;
 }
 
 let lootVisAcc = 1, lootVisible = [], lootBotParity = 0;
@@ -2117,6 +2474,17 @@ function updateLoot(dt) {
         for (const item of arr) {
           if (item.taken) continue;
           if (Math.hypot(c.pos.x - item.pos.x, c.pos.z - item.pos.z) < 1.85 && Math.abs(c.pos.y - ((item.baseY || 0.68) - 0.68)) < 2.2) {
+            if (item.type === 'caixamorte') {
+              if (c.isPlayer && item.label && matchTime - (c._boxT || -9) > 4) {
+                c._boxT = matchTime;
+                hud.toast(`📦 ${item.label}`);
+              }
+              continue;
+            }
+            // 3.3: auto-loot configurável (só jogador; bot loota pela IA).
+            if (c.isPlayer && !autoLootAccept(autoLootMode, {
+              type: item.type, rarity: item.rarity, isUpgrade: isUpgradeFor(c, item),
+            })) continue;
             if (tryPickup(c, item)) {
               item.taken = true;
               item.mesh.visible = false;
@@ -2209,19 +2577,33 @@ function updateAirdrops(dt) {
         drop.group.visible = false;
         if (net.active && online) online.send({ t: 'loot', id: drop.id });
         const id = choice(['sniper', 'pesado', 'granadas', 'rifle', 'besta', 'plasma', 'giratoria']);
+        // 3.3: airdrop = raridade alta + acessório encaixado + mochila Nv.2+.
+        const dropWeapon = mkWeapon(id, rollRarity(Math.random(), 'airdrop'));
+        const attId = choice(ATTACHMENT_IDS.filter((a) => attachmentFits(a, id)));
+        if (attId) dropWeapon.att[ATTACHMENTS[attId].slot] = attId;
+        dropWeapon.mag = effWeapon(WEAPONS[id], dropWeapon).pente;
         if (!c.weapons.some((w) => w.id === id)) {
-          if (c.weapons.length < 2) c.weapons.push({ id, mag: WEAPONS[id].pente });
-          else c.weapons[c.current] = { id, mag: WEAPONS[id].pente };
+          if (c.weapons.length < 2) c.weapons.push(dropWeapon);
+          else c.weapons[c.current] = dropWeapon;
           c.current = c.weapons.findIndex((w) => w.id === id);
+        } else {
+          const i = c.weapons.findIndex((w) => w.id === id);
+          if (weaponValue(dropWeapon) > weaponValue(c.weapons[i])) c.weapons[i] = dropWeapon;
         }
         c.reserve[id] += WEAPONS[id].pente * 2;
-        c.heals += 2; c.bigHeals += 1; c.energy += 1;
-        c.grenades.frag += 1; c.grenades.flash += 1; c.grenades.fire += 1;
-        for (const wid of Object.keys(c.reserve)) c.reserve[wid] += WEAPONS[wid].pente;
-        c.barrierCharges += 3;
+        c.heals += addCapped(c, 'cura', c.heals, 2);
+        c.bigHeals += addCapped(c, 'kit', c.bigHeals, 1);
+        c.energy += addCapped(c, 'energetico', c.energy, 1);
+        for (const g of ['frag', 'flash', 'fire']) {
+          const total = c.grenades.frag + c.grenades.flash + c.grenades.fire;
+          c.grenades[g] += addCapped(c, 'granada', total, 1);
+        }
+        for (const wid of Object.keys(c.reserve)) c.reserve[wid] += addCapped(c, 'municao', c.reserve[wid], WEAPONS[wid].pente);
+        c.barrierCharges += addCapped(c, 'placa', c.barrierCharges, 3);
+        if (c.backpack < 2) c.backpack = 2;
         c.shield = 60;
         if (c.isPlayer) {
-          hud.toast(`📦 Airdrop: ${WEAPONS[id].icone} ${WEAPONS[id].nome} + curas + placas + colete!`);
+          hud.toast(`📦 Airdrop: ${weaponLabel(dropWeapon)} + curas + placas + colete + mochila!`);
           sfx.pickup();
         } else {
           hud.feed(`📦 ${c.name} pegou o airdrop!`);
@@ -2424,7 +2806,7 @@ function tickTimers(c, dt) {
     c.reloadT -= dt;
     if (c.reloadT <= 0) {
       const w = currentWeapon(c);
-      const need = WEAPONS[w.id].pente - w.mag;
+      const need = effWeapon(WEAPONS[w.id], w).pente - w.mag; // 3.3
       const take = Math.min(need, c.reserve[w.id]);
       w.mag += take;
       c.reserve[w.id] -= take;
@@ -2493,7 +2875,7 @@ function botThink(bot) {
 
   const distZone = Math.hypot(bot.pos.x - zone.x, bot.pos.z - zone.z);
   const outsideZone = distZone > zone.r * 0.94;
-  const needsLoot = weaponDef(bot).nivel < 3 || bot.shield < VEST_SHIELD ||
+  const needsLoot = weaponDef(bot).nivel < 3 || bot.shield < VEST_SHIELD || bot.backpack < 2 ||
     bot.heals + bot.bigHeals < 2 || currentWeapon(bot).mag + bot.reserve[currentWeapon(bot).id] < 24;
   // Rotação cedo: se está longe da zona e ela vai fechar, sai antes.
   const rotateEarly = distZone > zone.r * 0.82 && (zone.mode === 'encolhendo' || zone.timer < 45);
@@ -2577,21 +2959,28 @@ function botThink(bot) {
 }
 function lootValue(bot, item) {
   if (item.type === 'armaouro') return 130;
+  if (item.type === 'caixamorte') return 0;
+  if (item.type === 'mochila') return (item.backpackLevel || 0) > (bot.backpack || 0) ? 72 : 0; // 3.3
+  if (item.type === 'acessorio') return isUpgradeFor(bot, item) ? 56 + rarityScore(item.rarity) * 6 : 0; // 3.3
   if (item.type === 'arma') {
     const lvl = WEAPONS[item.weaponId]?.nivel || 1;
-    const bestLvl = Math.max(...bot.weapons.map((w) => WEAPONS[w.id].nivel));
-    if (bot.weapons.some((w) => w.id === item.weaponId)) return bot.reserve[item.weaponId] < 30 ? 26 : 0;
-    return bot.weapons.length < 2 ? 58 + lvl * 10 : (lvl > bestLvl ? 52 + lvl * 12 : 0);
+    const fresh = mkWeapon(item.weaponId, rarityOf(item));
+    const same = bot.weapons.find((w) => w.id === item.weaponId);
+    if (same) return weaponValue(fresh) > weaponValue(same) ? 66 + rarityScore(item.rarity) * 9
+      : bot.reserve[item.weaponId] < 30 ? 26 : 0;
+    const weakVal = Math.min(...bot.weapons.map(weaponValue));
+    return bot.weapons.length < 2 ? 58 + lvl * 10 + rarityScore(item.rarity) * 9
+      : (weaponValue(fresh) > weakVal ? 52 + lvl * 12 + rarityScore(item.rarity) * 9 : 0);
   }
   if (item.type === 'colete') return bot.shield < VEST_SHIELD ? 78 : 0;
-  if (item.type === 'kitmedico') return bot.bigHeals < 2 ? 62 : 18;
-  if (item.type === 'cura') return bot.hp < 75 ? 66 : bot.heals < 3 ? 42 : 8;
-  if (item.type === 'placa') return bot.barrierCharges < 4 ? 34 : 8;
-  if (item.type === 'fumaca') return bot.smokes < 2 ? 32 : 8;
-  if (item.type === 'energetico') return bot.energy < 2 ? 30 : 8;
+  if (item.type === 'kitmedico') return roomFor(bot.backpack, 'kit', bot.bigHeals) <= 0 ? 0 : bot.bigHeals < 2 ? 62 : 18;
+  if (item.type === 'cura') return roomFor(bot.backpack, 'cura', bot.heals) <= 0 ? 0 : bot.hp < 75 ? 66 : bot.heals < 3 ? 42 : 8;
+  if (item.type === 'placa') return roomFor(bot.backpack, 'placa', bot.barrierCharges) <= 0 ? 0 : bot.barrierCharges < 4 ? 34 : 8;
+  if (item.type === 'fumaca') return roomFor(bot.backpack, 'fumaca', bot.smokes) <= 0 ? 0 : bot.smokes < 2 ? 32 : 8;
+  if (item.type === 'energetico') return roomFor(bot.backpack, 'energetico', bot.energy) <= 0 ? 0 : bot.energy < 2 ? 30 : 8;
   if (item.type.startsWith('granada')) {
     const total = bot.grenades.frag + bot.grenades.flash + bot.grenades.fire;
-    return total < 3 ? 40 : 10;
+    return roomFor(bot.backpack, 'granada', total) <= 0 ? 0 : total < 3 ? 40 : 10;
   }
   if (item.type === 'municaogrande') return 38;
   if (item.type === 'municao') {
@@ -2608,7 +2997,7 @@ function equipBestWeapon(bot, enemyDist = 30) {
   let bestIdx = bot.current, bestScore = -Infinity;
   bot.weapons.forEach((w, i) => {
     const d = WEAPONS[w.id];
-    let score = d.nivel * 18 + Math.min(30, d.alcance * 0.12);
+    let score = d.nivel * 18 + Math.min(30, d.alcance * 0.12) + rarityScore(w.rarity) * 7 + Object.values(w.att || {}).filter(Boolean).length * 4; // 3.3
     if (enemyDist > 55) score += d.alcance * 0.22 + (d.mira || 1) * 8;
     if (enemyDist < 18) score += (1 / Math.max(0.05, d.cadencia)) * 0.55 + (d.projeteis || 0) * 7;
     if (w.mag === 0) score -= 45;
@@ -2967,7 +3356,7 @@ function updatePlayer(dt) {
     .add(new THREE.Vector3(0, 0.34 - 0.16 * adsT, 0)); // 2.3: câmera mais baixa
   // Zoom da mira (luneta da sniper é a maior)
   const baseFov = camera.aspect < 0.8 ? 76 : 68; // 2.3: FOV menor = personagem maior na tela
-  const zoom = weaponDef(player).mira || 1.5;
+  const zoom = effDef(player).mira || 1.5; // 3.3: mira red dot/2x/4x
   camera.fov = baseFov / (1 + (zoom - 1) * adsT);
   camera.updateProjectionMatrix();
   const toCam = desired.clone().sub(head);
@@ -3096,7 +3485,7 @@ function onNetEvent(msg) {
         c.hp = msg.s.hp; c.shield = msg.s.shield || 0;
         c.crouch = !!msg.s.crouch;
         c.vehIdx = msg.s.veh ?? -1;
-        if (msg.s.weapon && WEAPONS[msg.s.weapon]) c.weapons[0] = { id: msg.s.weapon, mag: WEAPONS[msg.s.weapon].pente };
+        if (msg.s.weapon && WEAPONS[msg.s.weapon] && c.weapons[0].id !== msg.s.weapon) c.weapons[0] = mkWeapon(msg.s.weapon);
         if (msg.s.alive === false && c.alive) applyRemoteDeath(c, 'A zona', false);
       }
       break;
@@ -3143,7 +3532,7 @@ function onNetEvent(msg) {
           const b = botByIndex(i); if (!b) continue;
           b.netTarget = { x: s[0], y: s[1], z: s[2], yaw: s[3], hp: s[4], alive: !!s[5], drop: DROP_NAME[s[6]] || 'landed', weapon: s[7], crouch: !!s[8], shield: s[9] || 0 };
           b.hp = s[4]; b.shield = s[9] || 0; b.crouch = !!s[8];
-          if (s[7] && WEAPONS[s[7]]) b.weapons[0] = { id: s[7], mag: WEAPONS[s[7]].pente };
+          if (s[7] && WEAPONS[s[7]] && b.weapons[0].id !== s[7]) b.weapons[0] = mkWeapon(s[7]);
           if (!s[5] && b.alive) applyRemoteDeath(b, 'A zona', false);
         }
       }
@@ -3197,6 +3586,16 @@ function onNetEvent(msg) {
     case 'barrier':
       spawnBarrierAt(msg.x, msg.y || 0, msg.z, msg.yaw || 0);
       break;
+    case 'ping': { // 3.3: marcador de outro humano
+      const from = remoteById(msg.id);
+      placePing(msg.kind, msg.x || 0, msg.y || 0, msg.z || 0, from ? from.name : 'Jogador', false);
+      break;
+    }
+    case 'chat': { // 3.3: frase pronta de outro humano
+      const phrase = QUICK_CHAT[msg.phrase];
+      if (phrase) hud.feed(`💬 ${msg.fromName || 'Jogador'}: ${phrase}`);
+      break;
+    }
     case 'smoke':
       spawnSmokeAt(msg.x, msg.y || 0, msg.z);
       break;
@@ -3446,6 +3845,7 @@ function animate() {
         if (matchTime > barriers[i].expires) removeBarrier(barriers[i]);
       }
       shotsOnMap = shotsOnMap.filter((s) => matchTime - s.t < 2.5);
+      updatePings(dt); // 3.3
       if (endTimer > 0) {
         endTimer -= dt;
         if (endTimer <= 0) {
@@ -3477,12 +3877,13 @@ function animate() {
         alive: aliveCount(), kills: player.kills,
         hp: player.hp, shield: player.shield,
         heals: player.heals, barriers: player.barrierCharges,
-        weaponName: `${WEAPONS[w.id].icone} ${WEAPONS[w.id].nome} · AUTO` + (player.weapons.length > 1 ? ' ⇄' : ''),
+        weaponName: `${weaponLabel(w)} · AUTO` + (player.weapons.length > 1 ? ' ⇄' : ''),
+        weaponRarityCss: RARITIES[rarityOf(w)].corCss,
         mag: w.mag, reserve: player.reserve[w.id],
         reloading: player.reloadT > 0,
         zoneText: zt.text, zoneWarn: zt.warn,
         firing: input.firing && player.alive && player.dropState === 'landed',
-        ads: adsT > 0.4, scope: adsT > 0.75 && currentWeapon(player).id === 'sniper',
+        ads: adsT > 0.4, scope: adsT > 0.75 && (currentWeapon(player).id === 'sniper' || currentWeapon(player).att?.mira === 'mira4x'),
         smokes: player.smokes, bigHeals: player.bigHeals, energy: player.energy,
         grenades: player.grenades[player.grenadeType],
         grenadeTotal: player.grenades.frag + player.grenades.flash + player.grenades.fire,
@@ -3535,7 +3936,7 @@ function animate() {
         x1: plane.startX, z1: plane.startZ, x2: plane.endX, z2: plane.endZ,
         x: plane.x, z: plane.z, active: player.dropState === 'plane',
       } : null,
-      vehicles.length ? vehicles : null, bosses);
+      vehicles.length ? vehicles : null, bosses, pings); // 3.3: pings no minimapa
       }
     }
   }
@@ -3708,6 +4109,17 @@ if (autofireToggle) {
   });
 }
 
+// Ajuste: auto-loot (3.3)
+const autolootSelect = document.getElementById('autoloot-select');
+if (autolootSelect) {
+  autolootSelect.value = autoLootMode;
+  autolootSelect.addEventListener('change', () => {
+    autoLootMode = autolootSelect.value;
+    try { localStorage.setItem('ilha-autoloot', autoLootMode); } catch { /* ignora */ }
+  });
+}
+document.getElementById('inventory-close')?.addEventListener('click', () => setInventory(false));
+
 // Gancho de teste (não afeta a jogabilidade)
 window.ILHA = {
   start: startMatch,
@@ -3729,6 +4141,10 @@ window.ILHA = {
   get autoFireAim() { return autoFireAim; },
   enemyUnderCrosshair,
   throwGrenade, startSlide, tryJump, damageBarrier, spawnGrenadeProjectile,
+  tryPickup, placePing, playerPing, setInventory, dropItem, effDef, weaponValue, isUpgradeFor,
+  get pings() { return pings; },
+  get autoLootMode() { return autoLootMode; },
+  set autoLootMode(v) { autoLootMode = v; },
   get barriers() { return barriers; },
   get grenadeProjectiles() { return grenadeProjectiles; },
   get firePools() { return firePools; },

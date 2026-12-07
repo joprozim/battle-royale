@@ -121,6 +121,7 @@ export const sfx = {
   fireNade: (gain = 1, pan = 0) => noise(0.5, 0.14 * Math.min(1, gain), 600, pan),
   hit: () => tone(880, 0.06, 'sine', 0.10),
   hurt: () => tone(160, 0.14, 'sawtooth', 0.12, 90),
+  ping: () => { tone(1175, 0.09, 'sine', 0.12); setTimeout(() => tone(1568, 0.12, 'sine', 0.10), 70); },
   pickup: () => { tone(660, 0.07, 'sine', 0.10); setTimeout(() => tone(990, 0.09, 'sine', 0.10), 60); },
   reload: () => { tone(300, 0.05, 'square', 0.07); setTimeout(() => tone(460, 0.05, 'square', 0.07), 140); },
   barrier: () => tone(220, 0.16, 'triangle', 0.16, 440),

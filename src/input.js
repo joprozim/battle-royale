@@ -5,7 +5,7 @@
 // window — não no botão — então segurar o botão de atirar e arrastar o dedo
 // para fora dele continua atirando e girando a mira, ao mesmo tempo em que
 // outro dedo usa o joystick e um terceiro ajusta a mira arrastando a tela.
-import { clamp } from './utils.js?v=3.2';
+import { clamp } from './utils.js?v=3.3';
 
 const LOOK_FACTOR = 2.4;  // multiplicador do arrasto de olhar no celular
 const FIRE_FACTOR = 2.3;  // idem arrastando com o dedo no botão de atirar
@@ -69,7 +69,7 @@ export class Input {
 
   bindKeyboard() {
     window.addEventListener('keydown', (e) => {
-      if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
       if (!this.active) return;
@@ -79,6 +79,7 @@ export class Input {
         KeyF: 'barrier', KeyH: 'heal', Digit4: 'heal', KeyE: 'vehicle', KeyG: 'smoke', KeyT: 'energy',
         KeyC: 'crouch', ControlLeft: 'crouch', // 2.2: agachar (correndo = slide 3.2)
         KeyB: 'grenade', KeyN: 'grenadeCycle', // 3.2: utilitários
+        KeyP: 'ping', KeyI: 'inventory', Tab: 'inventory', KeyY: 'chat', // 3.3
       };
       if (map[e.code]) this.onAction(map[e.code]);
     });
