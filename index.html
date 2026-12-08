@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=4.2.2">
+<link rel="stylesheet" href="styles.css?v=5.0">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -183,8 +183,7 @@
 
     <section id="panel-online" class="panel-section hidden">
       <h2>🌐 Modo Online</h2>
-      <p>Jogue com <b>players de verdade</b> + bots completando os 100! Clique em procurar, caia na <b>ilha de espera</b>, convide amigos pelo link e a partida começa. <span id="online-dot">⚪ servidor oficial</span></p>
-      <div id="online-invite-banner" class="hidden"></div>
+      <p>Jogue com <b>players de verdade</b> + bots completando os 100! Clique em procurar, caia na <b>ilha de espera 3D</b> (anda lá, ninguém se mata), monte <b>grupo 🎉</b> com amigos e a partida começa. <b>Conta = save no servidor ☁️</b> (moedas/skins/passe validados lá). <span id="online-dot">⚪ servidor oficial</span></p>
       <p id="online-status" class="panel-tip">🔌 Conectando automaticamente no servidor oficial… ele pode demorar ~1 min pra acordar. Sem servidor? O modo SOLO funciona normal!</p>
       <button id="online-retry" type="button" class="online-retry hidden">🔄 Tentar de novo</button>
       <button id="online-advanced-toggle" type="button" class="online-advanced-toggle" aria-expanded="false" aria-controls="online-advanced">⚙️ servidor avançado</button>
@@ -207,6 +206,7 @@
       <div class="online-row"><input id="online-room-code" type="text" maxlength="8" placeholder="Código da sala do amigo" autocomplete="off"><button id="online-join" type="button">🚪 Entrar na sala</button></div>
       <h3>👥 Amigos</h3>
       <div class="online-row"><input id="online-friend-code" type="text" maxlength="12" placeholder="Código IL-XXXXXX" autocomplete="off"><button id="online-friend-add" type="button">➕ Adicionar</button></div>
+      <div id="online-party"></div>
       <div id="online-friends"></div>
     </section>
     <section id="panel-settings" class="panel-section hidden">
@@ -232,22 +232,29 @@
     <button id="btn-play">▶ JOGAR SOLO</button>
     <button id="btn-online">🌐 ONLINE</button>
   </div>
-  <div id="lobby-version">Versão 4.2.2 · online automático</div>
+  <div id="lobby-version">Versão 5.0 · online de verdade</div>
 </div>
 
 
-<div id="online-wait" class="hidden" role="dialog" aria-label="Ilha de espera">
-  <div class="wait-card">
-    <h2 id="wait-title">🏝️ Ilha de espera</h2>
-    <p id="wait-count">Procurando partida…</p>
-    <div id="wait-list"></div>
-    <label class="online-label" for="wait-link">Link para convidar amigo (ele clica e entra direto)</label>
-    <div class="online-row"><input id="wait-link" type="text" readonly><button id="wait-copy" type="button">🔗 Copiar</button></div>
-    <p id="wait-status" class="panel-tip"></p>
-    <div class="online-row wrap">
-      <button id="wait-start" type="button" class="online-big" style="display:none">▶ COMEÇAR AGORA</button>
-      <button id="wait-leave" type="button">🚪 Sair</button>
+<div id="online-invite-banner" class="hidden"></div>
+<!-- 5.0 ilha de espera 3D: barra superior (a ilha é o canvas atrás) -->
+<div id="wait-hud" class="hidden" role="dialog" aria-label="Ilha de espera">
+  <div id="wait-hud-card">
+    <b id="wait-hud-title">🏝️ Ilha de espera</b>
+    <span id="wait-hud-count">Procurando partida…</span>
+    <div id="wait-hud-btns">
+      <button id="wait-hud-start" type="button" style="display:none">▶ COMEÇAR AGORA</button>
+      <button id="wait-hud-copy" type="button">🔗 Convidar</button>
+      <button id="wait-hud-leave" type="button">🚪 Sair</button>
     </div>
+  </div>
+</div>
+<!-- 5.0 conexão perdida: congela espera/partida até reconectar ou sair -->
+<div id="conn-lost" class="hidden" role="alertdialog" aria-label="Conexão perdida">
+  <div id="conn-lost-card">
+    <div id="conn-lost-emoji">📡</div>
+    <b>Conexão perdida!</b>
+    <p>Tentando reconectar… se a internet não voltar em ~30s, você sai da partida. (Partida online não continua sem internet!)</p>
   </div>
 </div>
 
@@ -265,6 +272,6 @@
 <div id="loading" class="hidden">Carregando a ilha…</div>
 <div id="fade" aria-hidden="true"></div>
 
-<script type="module" src="src/main.js?v=4.2.2"></script>
+<script type="module" src="src/main.js?v=5.0"></script>
 </body>
 </html>

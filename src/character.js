@@ -10,7 +10,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=4.2.2';
+import { getTexture } from './textures.js?v=5.0';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.68, 0.78, 0.38); // 4.0 ombros heroicos

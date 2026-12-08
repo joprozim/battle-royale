@@ -1,5 +1,8 @@
-// Ilha Laranja 3.0 — cliente ONLINE: conta/perfil, amigos, matchmaking,
-// ilha de espera, convite por link e relay de partida via WebSocket.
+// Ilha Laranja 5.0 — cliente ONLINE DE VERDADE: conta com save no
+// servidor, amigos+party, matchmaking com ilha de espera 3D, convite por
+// link e relay de partida via WebSocket. Heartbeat: se a internet cair
+// na espera/partida, congela, tenta reconectar ~30s e sai pro lobby —
+// nunca continua jogando offline numa partida online.
 // Servidor oficial no Render embutido: clicar ONLINE já conecta sozinho.
 // Termux/outro só pelo "servidor avançado" (server/README-TERMUX.md).
 // Solo continua funcionando sem servidor; aqui nada trava o lobby se o
@@ -24,6 +27,14 @@ export class OnlineClient {
     this.pendingJoin = null; // código de sala vindo do link de convite
     this.connectFailed = false;
     this.switching = false;
+    this.save = null; // 5.0 save da conta vindo do servidor (null = convidado/sem conta)
+    this.party = null; // 5.0 grupo de amigos {leaderId, members}
+    this.lastMsgAt = 0;
+    this.heartbeatTimer = null;
+    this.connectionLost = false; // caiu durante espera/partida (congelado)
+    this.lostDeadline = 0;
+    this.intentionalLeave = false;
+    this.restoring = false;
     // Endereço salvo manualmente antes (Termux/outro) é respeitado;
     // sem nada salvo, usa o servidor oficial embutido.
     const savedServer = localStorage.getItem('ilha-server') || '';
@@ -124,28 +135,34 @@ export class OnlineClient {
         clearTimeout(timeout);
         this.connected = true;
         this.connectFailed = false;
-        this.reconnectTries = 0;
+        this.lastMsgAt = Date.now();
+        this.startHeartbeat();
         this.setStatus('🟢 Conectado ao servidor!');
         if (this.token) this.send({ t: 'auth', token: this.token });
         this.render();
         done(true);
       };
       ws.onmessage = (ev) => {
+        this.lastMsgAt = Date.now();
         let msg; try { msg = JSON.parse(ev.data); } catch { return; }
         this.handle(msg);
       };
       ws.onclose = () => {
         clearTimeout(timeout);
+        this.stopHeartbeat();
         if (this.switching) { this.switching = false; if (!settled) done(false); return; }
         const was = this.connected;
         this.connected = false;
-        this.ws = null;
+        if (this.ws === ws) this.ws = null;
         this.render();
-        if (!settled) { this.failConnect('❌ Não consegui conectar no servidor. Toque em “Tentar de novo” — o modo SOLO continua funcionando.'); done(false); return; }
-        if (was && (this.inMatch || this.room) && this.wantReconnect && this.reconnectTries < 6) {
-          this.reconnectTries++;
-          this.setStatus(`📡 Conexão caiu — tentando reconectar (${this.reconnectTries}/6)… sua vaga fica guardada por 60s.`, true);
-          setTimeout(() => this.connect(), 1800 * this.reconnectTries);
+        if (!settled) {
+          // Falha ao conectar (ex.: reconectando): quem chamou decide.
+          if (!this.connectionLost) this.failConnect('❌ Não consegui conectar no servidor. Toque em “Tentar de novo” — o modo SOLO continua funcionando.');
+          done(false); return;
+        }
+        // 5.0: caiu durante espera/partida = congela e reconecta por ~30s.
+        if (was && (this.inMatch || this.room) && !this.intentionalLeave) {
+          this.beginConnectionLost();
         } else if (was) {
           this.failConnect('🔴 Desconectado do servidor. Toque em “Tentar de novo” — o modo SOLO continua funcionando.');
           this.room = null; this.inMatch = false;
@@ -166,12 +183,79 @@ export class OnlineClient {
     return false;
   }
 
+  // 5.0 heartbeat: ping a cada 3s; sem mensagem do servidor por 8s
+  // durante espera/partida = conexão morta (fecha e cai no fluxo de
+  // reconexão). É isso que impede continuar jogando sem internet.
+  startHeartbeat() {
+    this.stopHeartbeat();
+    this.heartbeatTimer = setInterval(() => {
+      if (!this.connected) return;
+      this.send({ t: 'ping' });
+      if ((this.inMatch || this.room) && Date.now() - this.lastMsgAt > 8000) {
+        try { this.ws?.close(); } catch { /* onclose trata */ }
+      }
+    }, 3000);
+  }
+  stopHeartbeat() {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
+  }
+  beginConnectionLost() {
+    if (this.connectionLost) return;
+    this.connectionLost = true;
+    this.restoring = true;
+    this.lostDeadline = Date.now() + 30000;
+    this.setStatus('📡 Conexão perdida! Tentando reconectar…', true);
+    this.hooks.onConnectionLost?.();
+    const attempt = async () => {
+      if (!this.connectionLost) return;
+      if (Date.now() > this.lostDeadline) {
+        this.connectionLost = false;
+        this.restoring = false;
+        this.room = null; this.inMatch = false; this.wantReconnect = false;
+        this.hideWait();
+        this.failConnect('📡 Sem conexão: você saiu da partida. O modo SOLO continua funcionando.');
+        this.hooks.onConnectionDead?.();
+        this.render();
+        return;
+      }
+      const ok = await this.connect();
+      if (!this.connectionLost) return;
+      if (ok && this.token) {
+        // Espera authOk + restore (room/matchStart) chegarem.
+        await new Promise((r) => setTimeout(r, 2500));
+        if (!this.connectionLost) return;
+      }
+      if (this.connectionLost) setTimeout(attempt, 2000);
+    };
+    setTimeout(attempt, 600);
+  }
+  markReconnected() {
+    if (!this.connectionLost) return;
+    this.connectionLost = false;
+    this.restoring = false;
+    this.reconnectTries = 0;
+    this.setStatus('🟢 Reconectado!');
+    this.hooks.onReconnected?.();
+  }
+  get serverSaveActive() {
+    // Conta (não convidado) com save no servidor = economia é do servidor.
+    return !!(this.profile && !this.profile.guest && this.save);
+  }
+
   // ---------- mensagens do servidor ----------
   handle(msg) {
     switch (msg.t) {
       case 'authOk': {
         this.profile = msg.profile;
         this.friends = msg.friends || [];
+        if (msg.party !== undefined) this.party = msg.party;
+        // 5.0 save do servidor (conta). needSave: manda o save local 1x.
+        if (msg.save) { this.save = msg.save; this.hooks.onSave?.(msg.save, {}); }
+        else if (msg.needSave && this.hooks.getLocalSave) {
+          this.send({ t: 'saveMigrate', save: this.hooks.getLocalSave() });
+        }
+        if (this.profile?.guest) this.save = null;
         if (msg.token) { this.token = msg.token; localStorage.setItem('ilha-token', msg.token); }
         if (msg.profile?.name) { this.savedName = msg.profile.name; localStorage.setItem('ilha-name', this.savedName); }
         this.setStatus(`👋 Olá, ${esc(msg.profile.name)}! Código ${esc(msg.profile.code)}`);
@@ -188,21 +272,55 @@ export class OnlineClient {
         this.friends = msg.list || [];
         this.renderFriends();
         break;
+      case 'saveSync': {
+        this.save = msg.save;
+        if (msg.msg) this.setStatus(esc(msg.msg));
+        this.hooks.onSave?.(msg.save, { msg: msg.msg, reward: msg.reward });
+        this.render();
+        break;
+      }
+      case 'party':
+        this.party = msg.party;
+        this.renderParty();
+        break;
+      case 'partyInvited': {
+        this.setStatus(`🎉 ${esc(msg.fromName)} te convidou pro grupo!`);
+        const el = $('online-invite-banner');
+        if (el) {
+          el.classList.remove('hidden');
+          el.innerHTML = `🎉 <b>${esc(msg.fromName)}</b> te convidou pro grupo! <button id="online-party-accept" type="button">Entrar no grupo</button>`;
+          $('online-party-accept')?.addEventListener('click', () => { el.classList.add('hidden'); this.send({ t: 'partyAccept', fromId: msg.fromId }); });
+        }
+        break;
+      }
+      case 'partyInviteSent':
+        this.setStatus('🎉 Convite de grupo enviado!');
+        break;
+      case 'waitState':
+        this.hooks.onWaitState?.(msg);
+        break;
       case 'room':
         this.room = msg.room;
         this.wantReconnect = true;
+        this.intentionalLeave = false;
+        this.markReconnected();
         this.renderWait();
+        this.hooks.onRoom?.(msg.room);
         break;
       case 'matchStart': {
+        const restored = this.restoring && this.inMatch;
         this.inMatch = true;
         this.wantReconnect = true;
+        this.intentionalLeave = false;
         this.hideWait();
+        this.markReconnected();
         const botNames = (msg.botNames && msg.botNames.length) ? msg.botNames : (this.room?.slots || []).filter((s) => s.kind === 'bot').map((s) => s.name);
-        this.hooks.onMatchStart({ ...msg, botNames, myId: this.profile?.id, profile: this.profile });
+        this.hooks.onMatchStart({ ...msg, botNames, myId: this.profile?.id, profile: this.profile, restored });
         break;
       }
       case 'leftRoom':
         this.room = null; this.inMatch = false; this.hideWait(); this.render();
+        this.hooks.onLeftRoom?.();
         break;
       case 'invited': {
         this.setStatus(`💌 ${esc(msg.fromName)} te convidou para a sala ${esc(msg.roomCode)}!`);
@@ -250,24 +368,37 @@ export class OnlineClient {
   }
 
   async queue() {
-    if (this.room && !this.inMatch) { this.showWait(); return; }
+    if (this.room && !this.inMatch) { this.hooks.onEnterWait?.(); return; }
     if (!await this.ensureAuth()) return;
     this.setStatus('🔎 Procurando partida…');
+    this.intentionalLeave = false;
     this.send({ t: 'queue', skin: this.hooks.getSkinId() });
-    this.showWait();
+    this.hooks.onEnterWait?.();
   }
 
   async joinRoom(code) {
     if (!await this.ensureAuth()) return;
     this.setStatus(`🚪 Entrando na sala ${esc(code)}…`);
+    this.intentionalLeave = false;
     this.send({ t: 'joinRoom', code: String(code).toUpperCase(), skin: this.hooks.getSkinId() });
-    this.showWait();
+    this.hooks.onEnterWait?.();
   }
 
   leaveRoom() {
+    this.intentionalLeave = true;
+    this.connectionLost = false;
     this.send({ t: 'leaveRoom' });
     this.room = null; this.inMatch = false; this.wantReconnect = false;
     this.hideWait(); this.render();
+  }
+
+  // 5.0 economia/party: manda pro servidor validar (retorna false se offline).
+  economy(t, data = {}) {
+    if (!this.connected) { this.setStatus('📡 Sem conexão com o servidor — compra/resgate precisa do servidor.', true); return false; }
+    return this.send({ t, ...data });
+  }
+  sendWaitState(x, z, yaw) {
+    this.send({ t: 'waitState', x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, yaw: Math.round(yaw * 100) / 100 });
   }
 
   // ---------- UI ----------
@@ -334,15 +465,35 @@ export class OnlineClient {
     el.innerHTML = this.friends.map((f) => `
       <div class="friend-row">
         <span>${f.online ? '🟢' : '⚪'} <b>${esc(f.name)}</b> <small>${esc(f.code)} · Nv. ${f.level ?? 1}</small></span>
-        ${f.online && this.room ? `<button type="button" class="friend-invite" data-friend="${esc(f.id)}">💌 Convidar</button>` : ''}
+        ${f.online ? `<button type="button" class="friend-party" data-friend="${esc(f.id)}">🎉 Grupo</button>` : ''}
+        ${f.online && this.room ? `<button type="button" class="friend-invite" data-friend="${esc(f.id)}">💌 Sala</button>` : ''}
       </div>`).join('');
     el.querySelectorAll('.friend-invite').forEach((b) => b.addEventListener('click', () => {
       this.send({ t: 'invite', friendId: b.dataset.friend });
       this.setStatus('💌 Convite enviado!');
     }));
+    el.querySelectorAll('.friend-party').forEach((b) => b.addEventListener('click', () => {
+      this.send({ t: 'partyInvite', friendId: b.dataset.friend });
+    }));
+  }
+
+  renderParty() {
+    const el = $('online-party');
+    if (!el) return;
+    if (!this.party || !this.party.members?.length) {
+      el.innerHTML = '<p class="panel-tip">🎉 Grupo: convide um amigo online (botão Grupo) e o líder procura a partida pra todo mundo cair junto.</p>';
+      return;
+    }
+    const isLeader = this.profile && this.party.leaderId === this.profile.id;
+    el.innerHTML = `<b>🎉 Seu grupo (${this.party.members.length}/4)</b>` +
+      this.party.members.map((m) => `<div class="friend-row"><span>${m.online ? '🟢' : '⚪'} ${m.leader ? '👑' : '🧑'} <b>${esc(m.name)}</b>${this.profile && m.id === this.profile.id ? ' (você)' : ''}</span></div>`).join('') +
+      `<p class="panel-tip">${isLeader ? 'Você é o líder: toque PROCURAR e o grupo cai junto na ilha de espera!' : 'O líder 👑 procura a partida pra todo mundo.'}</p>` +
+      '<button type="button" id="online-party-leave">🚪 Sair do grupo</button>';
+    $('online-party-leave')?.addEventListener('click', () => this.send({ t: 'partyLeave' }));
   }
 
   render() {
+    this.renderParty();
     const addr = $('online-server');
     if (addr && document.activeElement !== addr) addr.value = this.serverUrl;
     const nameEl = $('online-name');

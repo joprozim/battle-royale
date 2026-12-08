@@ -1,6 +1,11 @@
 'use strict';
 
-// Ilha Laranja 3.0 — servidor multiplayer (Node + WebSocket).
+// Ilha Laranja 5.0 — servidor multiplayer (Node + WebSocket).
+// 5.0 ONLINE DE VERDADE: save da conta no servidor (moedas/skins/passe/
+// missões/estatísticas/Natal validados aqui), party de amigos, ilha de
+// espera 3D (posições relayadas e limitadas), heartbeat curto e
+// anti-hack razoável (velocidade/teleporte, cadência, dano por arma,
+// recompensa calculada no servidor).
 // Pensado para rodar no celular via Termux: só depende do pacote "ws".
 // Contas/amigos/estatísticas ficam em data.json (ao lado deste arquivo),
 // com PIN guardado só como hash scrypt+salt e token só como hash SHA-256.
@@ -41,6 +46,105 @@ const BOT_NAMES = [
   'YagoYasmin', 'ZuleicaZangão', 'AndréAreia', 'BrunaBrisa', 'CarlosCoco',
   'DanielaDourada', 'EliasEstrela', 'FláviaFoguete', 'GabrielGaivota', 'HildaHorizonte',
 ];
+
+
+// ---------- 5.0 catálogo/economia (espelho de src/shop.js|pass.js|progress.js) ----------
+// O servidor é a fonte da verdade do save da conta: preço/recompensa que o
+// cliente mandar NÃO vale; vale esta tabela.
+const SKIN_PRICES = {
+  laranja: 0, noel: 45000, praia: 12000, camuflado: 20000, neon: 55000,
+  robo: 90000, galaxia: 130000, ouro: 220000, pirata: 38000, samurai: 150000,
+  astronauta: 260000, exploradora: 75000, ninja: 120000, cavaleiro: 200000,
+  mech: 340000, fenix: 420000, elfo: 95000, boneco: 160000, rena: 240000,
+  noel_mal: 380000,
+};
+const SKIN_EVENT = new Set(['noel_lendario']);
+const SKIN_PASS = new Set(['passe_bronze', 'passe_prata', 'passe_diamante', 'passe_elfo', 'passe_boneco', 'passe_rena', 'passe_lenda']);
+const PASS_PRICE = 300000;
+const PASS_LEVELS = 100;
+const xpForLevel = (level) => 600 + Math.max(0, level - 1) * 25;
+function passLevelOf(xp) {
+  let level = 1, rest = Math.max(0, xp || 0);
+  while (level < PASS_LEVELS && rest >= xpForLevel(level)) { rest -= xpForLevel(level); level++; }
+  return level;
+}
+const PASS_SKIN_LEVEL = { 10: 'passe_bronze', 25: 'passe_elfo', 35: 'passe_prata', 50: 'passe_boneco', 70: 'passe_diamante', 85: 'passe_rena', 100: 'passe_lenda' };
+const PASS_EMOTES = ['danca', 'giro', 'pulo', 'aceno', 'sino', 'neve'];
+const PASS_TITLES = ['Novato da Ilha', 'Sobrevivente', 'Caçador de Loot', 'Rei do Píer', 'Mestre do Buggy', 'Sniper Laranja', 'Lenda da Zona', 'Campeão da Ilha', '🎄 Espírito Natalino', '👹 Caçador do Noel do Mal'];
+const PASS_CHUTE = [0xff2bd6, 0x21e6ff, 0xffd23f, 0x2ecc71, 0x7b2ff7, 0x111111];
+const PASS_BARRIER = [0x21e6ff, 0xff2bd6, 0xffd23f, 0x2ecc71, 0xf4f6f8, 0x7b2ff7];
+function passRewardOf(level) {
+  if (PASS_SKIN_LEVEL[level]) return { tipo: 'skin', id: PASS_SKIN_LEVEL[level] };
+  if (level % 10 === 0) return { tipo: 'moedas', moedas: 3000 + level * 120 };
+  if (level % 10 === 8) return { tipo: 'emote', id: PASS_EMOTES[Math.floor(level / 10) % PASS_EMOTES.length] };
+  if (level % 10 === 5) return { tipo: 'paraquedas', cor: PASS_CHUTE[Math.floor(level / 10) % PASS_CHUTE.length] };
+  if (level % 10 === 7) return { tipo: 'placa', cor: PASS_BARRIER[Math.floor(level / 10) % PASS_BARRIER.length] };
+  if (level % 10 === 3) return { tipo: 'titulo', id: PASS_TITLES[Math.min(PASS_TITLES.length - 1, Math.floor(level / 13))] };
+  return { tipo: 'moedas', moedas: 500 + level * 70 };
+}
+const DAILY_MISSIONS = [
+  { id: 'd_abates', tipo: 'kills', meta: 5, moedas: 900, xp: 120 },
+  { id: 'd_top10', tipo: 'top10', meta: 1, moedas: 800, xp: 100 },
+  { id: 'd_dano', tipo: 'dano', meta: 600, moedas: 700, xp: 90 },
+  { id: 'd_loot', tipo: 'lootRaro', meta: 3, moedas: 700, xp: 90 },
+  { id: 'd_cidade', tipo: 'lootCidade', meta: 5, moedas: 800, xp: 100 },
+  { id: 'd_dirigir', tipo: 'dirigirSeg', meta: 60, moedas: 600, xp: 80 },
+  { id: 'd_sobreviver', tipo: 'sobreviverSeg', meta: 480, moedas: 700, xp: 90 },
+  { id: 'd_partidas', tipo: 'partidas', meta: 3, moedas: 600, xp: 80 },
+];
+const WEEKLY_MISSIONS = [
+  { id: 's_abates', tipo: 'kills', meta: 40, moedas: 5000, xp: 600 },
+  { id: 's_top10', tipo: 'top10', meta: 5, moedas: 4500, xp: 550 },
+  { id: 's_vitoria', tipo: 'vitoria', meta: 1, moedas: 6000, xp: 700 },
+  { id: 's_boss', tipo: 'boss', meta: 2, moedas: 5000, xp: 600 },
+  { id: 's_dano', tipo: 'dano', meta: 6000, moedas: 4500, xp: 550 },
+  { id: 's_cidade', tipo: 'lootCidade', meta: 30, moedas: 4500, xp: 550 },
+];
+function dailyMissionsFor(dateKey) {
+  let h = 2166136261;
+  const str = 'dia:' + dateKey;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const pool = DAILY_MISSIONS.slice();
+  const out = [];
+  let seed = h >>> 0;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  while (out.length < 4 && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  return out;
+}
+// Recompensa de partida calculada NO SERVIDOR (mesma fórmula da economia 3.4).
+function matchRewardOf({ kills = 0, position = 100, won = false, seconds = 0 } = {}) {
+  let total = kills * 250 + Math.floor(seconds / 60) * 120;
+  if (won) total += 9000;
+  else if (position <= 5) total += 5500;
+  else if (position <= 15) total += 3200;
+  else if (position <= 40) total += 1500;
+  else total += 600;
+  return total;
+}
+function matchXpOf({ kills = 0, position = 100, won = false, seconds = 0 } = {}) {
+  let xp = kills * 90 + Math.floor(seconds / 60) * 45;
+  if (won) xp += 700;
+  else if (position <= 5) xp += 420;
+  else if (position <= 15) xp += 260;
+  else if (position <= 40) xp += 140;
+  else xp += 50;
+  return xp;
+}
+// Dano/cadência por arma (src/config.js) p/ teto anti-hack.
+const WEAPON_STATS = {
+  pistola: [11, 0.21], leve: [7, 0.09], sub: [6, 0.065], rifle: [12, 0.16],
+  escopeta: [7, 0.78], sniper: [52, 1.35], pesado: [19, 0.24], besta: [42, 0.75],
+  granadas: [32, 1.1], giratoria: [4, 0.045], plasma: [23, 0.30], dupla: [9, 0.95],
+  dmr: [34, 0.42], sino: [8, 0.075], gelo: [36, 0.50], carabina: [16, 0.21],
+  maldicao: [24, 0.16], ourofuzil: [20, 0.11], ourosniper: [82, 1.05],
+};
+const BOT_WAIT_SKINS = ['laranja', 'praia', 'camuflado', 'neon', 'pirata', 'exploradora', 'elfo', 'ninja', 'robo', 'noel'];
+// Posição inicial determinística na ilha de espera (espiral dourada, raio < 22).
+function waitSpawnPos(index) {
+  const a = index * 2.39996;
+  const r = 3 + 19 * Math.sqrt((index % 100) / 100);
+  return { x: Math.round(Math.cos(a) * r * 10) / 10, z: Math.round(Math.sin(a) * r * 10) / 10, yaw: Math.round(((a + Math.PI) % (Math.PI * 2)) * 100) / 100 };
+}
 
 // ---------- utilidades ----------
 
@@ -201,6 +305,8 @@ function createGameServer(options = {}) {
   const playerRoom = new Map(); // playerId -> código da sala
   const ephemeralFriends = new Map(); // playerId -> Set (amizades com convidado)
   const authAttempts = new Map(); // ip -> timestamps
+  const parties = new Map(); // partyId -> {id, leaderId, members:Set}
+  const playerParty = new Map(); // playerId -> partyId
 
   // ----- persistência (data.json, escrita atômica) -----
 
@@ -224,6 +330,7 @@ function createGameServer(options = {}) {
         account.friends = Array.isArray(account.friends) ? account.friends : [];
         account.tokenHashes = Array.isArray(account.tokenHashes) ? account.tokenHashes : [];
         account.guest = false;
+        account.save = account.save ? sanitizeSave(account.save) : null;
         indexAccount(account);
       }
     } catch (err) {
@@ -239,6 +346,154 @@ function createGameServer(options = {}) {
     const tmp = `${dataFile}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, payload);
     fs.renameSync(tmp, dataFile); // atômico no mesmo sistema de arquivos
+  }
+
+
+
+  // ----- 5.0 save da conta no servidor -----
+  function defaultSave() {
+    return {
+      moedas: 3000, owned: ['laranja'], equipada: 'laranja',
+      pass: { owned: false, xp: 0, claimed: [], titulo: '', emote: 'aceno', paraquedas: 0xff7b1c, placa: 0xff7b1c },
+      progress: {
+        daily: { date: '', prog: {}, claimed: [] },
+        weekly: { week: '', prog: {}, claimed: [] },
+        stats: { partidas: 0, vitorias: 0, top10: 0, abates: 0, mortes: 0, dano: 0, tiros: 0, acertos: 0, tempoSeg: 0, melhorPosicao: 100, historico: [] },
+      },
+      natal: { presentes: 0, skinResgatada: false, totalColetados: 0 },
+    };
+  }
+  const capInt = (v, lo, hi, dflt = 0) => {
+    const n = finiteNumber(v);
+    return n === null ? dflt : clamp(Math.floor(n), lo, hi);
+  };
+  // Sanitiza save vindo do cliente (migração única) ou do disco, com tetos
+  // anti-abuso: cliente modificado não injeta moeda/skin/xp infinito.
+  function sanitizeSave(input) {
+    const base = defaultSave();
+    if (!input || typeof input !== 'object') return base;
+    const owned = Array.isArray(input.owned)
+      ? [...new Set(input.owned.filter((id) => typeof id === 'string' && (id in SKIN_PRICES || SKIN_EVENT.has(id) || SKIN_PASS.has(id))))]
+      : [];
+    if (!owned.includes('laranja')) owned.unshift('laranja');
+    const passIn = input.pass && typeof input.pass === 'object' ? input.pass : {};
+    const progIn = input.progress && typeof input.progress === 'object' ? input.progress : {};
+    const statsIn = progIn.stats && typeof progIn.stats === 'object' ? progIn.stats : {};
+    const bucket = (b) => ({
+      date: typeof b?.date === 'string' ? b.date.slice(0, 10) : '',
+      week: typeof b?.week === 'string' ? b.week.slice(0, 10) : '',
+      prog: (b && typeof b.prog === 'object' && b.prog)
+        ? Object.fromEntries(Object.entries(b.prog).filter(([k]) => /^[a-z_]{3,20}$/.test(k)).slice(0, 20).map(([k, v]) => [k, capInt(v, 0, 100000)]))
+        : {},
+      claimed: Array.isArray(b?.claimed) ? [...new Set(b.claimed.filter((id) => typeof id === 'string' && /^[a-z_]{3,20}$/.test(id)))].slice(0, 20) : [],
+    });
+    const daily = bucket(progIn.daily); delete daily.week;
+    const weekly = bucket(progIn.weekly); delete weekly.date;
+    const natalIn = input.natal && typeof input.natal === 'object' ? input.natal : {};
+    return {
+      moedas: capInt(input.moedas, 0, 3000000, 3000),
+      owned,
+      equipada: owned.includes(input.equipada) ? input.equipada : 'laranja',
+      pass: {
+        owned: !!passIn.owned,
+        xp: capInt(passIn.xp, 0, 250000),
+        claimed: Array.isArray(passIn.claimed) ? [...new Set(passIn.claimed.filter((n) => Number.isInteger(n) && n >= 1 && n <= PASS_LEVELS))] : [],
+        titulo: typeof passIn.titulo === 'string' ? passIn.titulo.slice(0, 40) : '',
+        emote: PASS_EMOTES.includes(passIn.emote) ? passIn.emote : 'aceno',
+        paraquedas: capInt(passIn.paraquedas, 0, 0xffffff, 0xff7b1c),
+        placa: capInt(passIn.placa, 0, 0xffffff, 0xff7b1c),
+      },
+      progress: {
+        daily, weekly,
+        stats: {
+          partidas: capInt(statsIn.partidas, 0, 100000), vitorias: capInt(statsIn.vitorias, 0, 100000),
+          top10: capInt(statsIn.top10, 0, 100000), abates: capInt(statsIn.abates, 0, 1000000),
+          mortes: capInt(statsIn.mortes, 0, 100000), dano: capInt(statsIn.dano, 0, 100000000),
+          tiros: capInt(statsIn.tiros, 0, 10000000), acertos: capInt(statsIn.acertos, 0, 10000000),
+          tempoSeg: capInt(statsIn.tempoSeg, 0, 100000000),
+          melhorPosicao: capInt(statsIn.melhorPosicao, 1, 100, 100),
+          historico: Array.isArray(statsIn.historico) ? statsIn.historico.slice(0, 10).map((h) => ({
+            pos: capInt(h?.pos, 1, 100, 100), kills: capInt(h?.kills, 0, 99),
+            won: !!h?.won, seg: capInt(h?.seg, 0, 3600),
+            data: typeof h?.data === 'string' ? h.data.slice(0, 10) : '',
+          })) : [],
+        },
+      },
+      natal: {
+        presentes: capInt(natalIn.presentes, 0, 100000),
+        skinResgatada: !!natalIn.skinResgatada,
+        totalColetados: capInt(natalIn.totalColetados, 0, 100000),
+      },
+    };
+  }
+  function ensureSave(player) {
+    if (player.guest) return null;
+    if (!player.save) { player.save = defaultSave(); saveData(); }
+    return player.save;
+  }
+  function sendSave(conn, player, extra = {}) {
+    if (player.guest) return;
+    send(conn, { t: 'saveSync', save: ensureSave(player), ...extra });
+  }
+  // Data do cliente (missões resetam na data local dele): aceita ±1 dia do UTC.
+  function validDateKey(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const t = Date.parse(value + 'T12:00:00Z');
+    if (!Number.isFinite(t) || Math.abs(t - Date.now()) > 36 * 3600 * 1000) return null;
+    return value;
+  }
+  function rollSavePeriods(save, dateKey, weekKey) {
+    if (dateKey && save.progress.daily.date !== dateKey) save.progress.daily = { date: dateKey, prog: {}, claimed: [] };
+    if (weekKey && save.progress.weekly.week !== weekKey) save.progress.weekly = { week: weekKey, prog: {}, claimed: [] };
+  }
+  // Aplica resultado de partida ao save (recompensa calculada aqui).
+  function applyResultToSave(player, r) {
+    const save = ensureSave(player);
+    if (!save) return null;
+    rollSavePeriods(save, r.dateKey, r.weekKey);
+    const rewardCoins = matchRewardOf(r);
+    const rewardXp = matchXpOf(r);
+    save.moedas = Math.min(3000000, save.moedas + rewardCoins);
+    save.pass.xp = Math.min(250000, save.pass.xp + rewardXp);
+    const st = save.progress.stats;
+    st.partidas++; if (r.won) st.vitorias++; else st.mortes++;
+    if (r.position <= 10) st.top10++;
+    st.abates += r.kills; st.dano += r.dano; st.tiros += r.tiros; st.acertos += r.acertos;
+    st.tempoSeg += r.seconds;
+    st.melhorPosicao = Math.min(st.melhorPosicao, r.position);
+    st.historico.unshift({ pos: r.position, kills: r.kills, won: r.won, seg: r.seconds, data: r.dateKey || '' });
+    st.historico = st.historico.slice(0, 10);
+    const feed = {
+      kills: r.kills, top10: r.position <= 10 ? 1 : 0, dano: r.dano,
+      lootRaro: r.lootRaro, lootCidade: r.lootCidade, dirigirSeg: r.dirigirSeg,
+      boss: r.boss, sobreviverSeg: r.seconds, vitoria: r.won ? 1 : 0, partidas: 1,
+    };
+    const applyBucket = (defs, bucketObj) => {
+      for (const def of defs) bucketObj.prog[def.id] = (bucketObj.prog[def.id] || 0) + Math.max(0, feed[def.tipo] || 0);
+    };
+    if (save.progress.daily.date) applyBucket(dailyMissionsFor(save.progress.daily.date), save.progress.daily);
+    applyBucket(WEEKLY_MISSIONS, save.progress.weekly);
+    if (r.presentes > 0) {
+      save.natal.presentes += r.presentes;
+      save.natal.totalColetados += r.presentes;
+    }
+    saveData();
+    return { rewardCoins, rewardXp };
+  }
+  function cleanResult(msg, maxSeconds) {
+    const position = capInt(msg.position, 1, TOTAL_PLAYERS, TOTAL_PLAYERS);
+    return {
+      position,
+      kills: capInt(msg.kills, 0, 99),
+      won: position === 1,
+      seconds: capInt(msg.seconds, 0, maxSeconds),
+      dano: capInt(msg.dano, 0, 20000), tiros: capInt(msg.tiros, 0, 5000),
+      acertos: capInt(msg.acertos, 0, 5000),
+      lootRaro: capInt(msg.lootRaro, 0, 200), lootCidade: capInt(msg.lootCidade, 0, 300),
+      dirigirSeg: capInt(msg.dirigirSeg, 0, 1800), boss: capInt(msg.boss, 0, 10),
+      presentes: capInt(msg.presentes, 0, 70),
+      dateKey: validDateKey(msg.dateKey), weekKey: validDateKey(msg.weekKey),
+    };
   }
 
   loadData();
@@ -333,9 +588,15 @@ function createGameServer(options = {}) {
       id: member.id,
       name: member.name,
       skin: member.skin ?? null,
+      x: member.wait?.x ?? 0, z: member.wait?.z ?? 0, yaw: member.wait?.yaw ?? 0,
     }));
     for (let i = 0; i < room.botCount; i++) {
-      slots.push({ kind: 'bot', id: i, name: BOT_NAMES[i % BOT_NAMES.length], skin: null });
+      const pos = waitSpawnPos(i + 7);
+      slots.push({
+        kind: 'bot', id: i, name: BOT_NAMES[i % BOT_NAMES.length],
+        skin: BOT_WAIT_SKINS[(i + (room.seed % 10)) % BOT_WAIT_SKINS.length],
+        x: pos.x, z: pos.z, yaw: pos.yaw,
+      });
     }
     return {
       t: 'room',
@@ -460,6 +721,8 @@ function createGameServer(options = {}) {
       id: player.id,
       name: player.name,
       skin: skin ?? null,
+      wait: waitSpawnPos(room.joinSeq),
+      lastState: null,
       conn,
       disconnectedAt: null,
       graceTimer: null,
@@ -624,6 +887,11 @@ function createGameServer(options = {}) {
       profile: publicProfile(player),
       token: conn.token,
       friends: friendsList(player),
+      // 5.0: save da conta vem do servidor; needSave = conta antiga sem
+      // save ainda (cliente manda o save local 1x pra migrar, com tetos).
+      save: player.guest ? null : (player.save || null),
+      needSave: !player.guest && !player.save,
+      party: partyPayload(player.id),
     });
   }
 
@@ -664,6 +932,8 @@ function createGameServer(options = {}) {
     sendAuthOk(conn, player);
     restoreRoom(conn, player);
     notifyFriends(player.id);
+    const party = parties.get(playerParty.get(player.id));
+    if (party) broadcastParty(party);
   }
 
   // Socket caiu ou trocou de conta: mantém a vaga por graceMs.
@@ -681,6 +951,8 @@ function createGameServer(options = {}) {
     conn.playerId = null;
     conn.token = null;
     notifyFriends(playerId);
+    const party = parties.get(playerParty.get(playerId));
+    if (party) broadcastParty(party);
   }
 
   function authRateOk(conn) {
@@ -715,6 +987,7 @@ function createGameServer(options = {}) {
       friends: [],
       stats: emptyStats(),
       guest: false,
+      save: null, // 5.0: criado na migração do cliente ou default no 1º uso
       createdAt: Date.now(),
     };
     if (hasPin) {
@@ -823,11 +1096,204 @@ function createGameServer(options = {}) {
     if (targetConn) send(targetConn, { t: 'friends', list: friendsList(target) });
   }
 
+
+  // ----- 5.0 party (grupo de amigos no lobby) -----
+  function partyPayload(playerId) {
+    const party = parties.get(playerParty.get(playerId));
+    if (!party) return null;
+    return {
+      id: party.id, leaderId: party.leaderId,
+      members: [...party.members].map((id) => {
+        const m = getPlayer(id);
+        return m ? { id: m.id, name: m.name, code: m.code, online: online.has(id), leader: id === party.leaderId } : null;
+      }).filter(Boolean),
+    };
+  }
+  function broadcastParty(party) {
+    for (const id of party.members) {
+      const conn = online.get(id);
+      if (conn) send(conn, { t: 'party', party: partyPayload(id) });
+    }
+  }
+  function leaveParty(playerId, notify = true) {
+    const party = parties.get(playerParty.get(playerId));
+    if (!party) return;
+    party.members.delete(playerId);
+    playerParty.delete(playerId);
+    if (party.members.size === 0) { parties.delete(party.id); return; }
+    if (party.leaderId === playerId) party.leaderId = [...party.members][0];
+    if (notify) broadcastParty(party);
+  }
+  function handlePartyInvite(conn, msg) {
+    const player = getPlayer(conn.playerId);
+    if (typeof msg.friendId !== 'string' || !friendsIds(player).includes(msg.friendId)) {
+      return sendError(conn, 'Esse jogador não é seu amigo.');
+    }
+    const friendConn = online.get(msg.friendId);
+    if (!friendConn) return sendError(conn, 'Amigo offline no momento.');
+    const myParty = parties.get(playerParty.get(player.id));
+    if (myParty && myParty.members.size >= 4) return sendError(conn, 'Grupo cheio (máx. 4).');
+    send(friendConn, { t: 'partyInvited', fromId: player.id, fromName: player.name });
+    send(conn, { t: 'partyInviteSent', friendId: msg.friendId });
+  }
+  function handlePartyAccept(conn, msg) {
+    const player = getPlayer(conn.playerId);
+    const leader = typeof msg.fromId === 'string' ? getPlayer(msg.fromId) : null;
+    if (!leader || !friendsIds(player).includes(leader.id)) return sendError(conn, 'Convite inválido.');
+    leaveParty(player.id);
+    let party = parties.get(playerParty.get(leader.id));
+    if (!party) {
+      party = { id: crypto.randomUUID(), leaderId: leader.id, members: new Set([leader.id]) };
+      parties.set(party.id, party);
+      playerParty.set(leader.id, party.id);
+    }
+    if (party.members.size >= 4) return sendError(conn, 'Grupo cheio (máx. 4).');
+    party.members.add(player.id);
+    playerParty.set(player.id, party.id);
+    broadcastParty(party);
+  }
+  function handlePartyLeave(conn) {
+    leaveParty(conn.playerId);
+    send(conn, { t: 'party', party: null });
+  }
+
+  // ----- 5.0 economia validada no servidor -----
+  function economyGuard(conn) {
+    const player = getPlayer(conn.playerId);
+    if (player.guest) { sendError(conn, 'Crie uma conta pra salvar moedas/skins no servidor. Convidado salva só no aparelho.'); return null; }
+    return { player, save: ensureSave(player) };
+  }
+  function handleSaveMigrate(conn, msg) {
+    const player = getPlayer(conn.playerId);
+    if (player.guest) return;
+    if (player.save) { sendSave(conn, player); return; } // servidor já tem: cliente não sobrescreve
+    player.save = sanitizeSave(msg.save);
+    saveData();
+    sendSave(conn, player, { msg: '☁️ Save sincronizado no servidor!' });
+  }
+  function handleBuySkin(conn, msg) {
+    const g = economyGuard(conn); if (!g) return;
+    const { player, save } = g;
+    const id = typeof msg.id === 'string' ? msg.id : '';
+    if (save.owned.includes(id)) { save.equipada = id; saveData(); return sendSave(conn, player, { msg: 'Skin equipada!' }); }
+    if (SKIN_PASS.has(id)) return sendError(conn, 'Skin exclusiva do passe de batalha!');
+    if (SKIN_EVENT.has(id)) return sendError(conn, 'Skin do evento de Natal: resgate no painel 🎄.');
+    if (!(id in SKIN_PRICES)) return sendError(conn, 'Skin não encontrada.');
+    const price = SKIN_PRICES[id];
+    if (save.moedas < price) { sendSave(conn, player); return sendError(conn, `Faltam ${price - save.moedas} moedas (saldo do servidor).`); }
+    save.moedas -= price;
+    save.owned.push(id);
+    save.equipada = id;
+    saveData();
+    sendSave(conn, player, { msg: '🎉 Skin comprada e equipada (validado no servidor)!' });
+  }
+  function handleEquipSkin(conn, msg) {
+    const g = economyGuard(conn); if (!g) return;
+    if (!g.save.owned.includes(msg.id)) return sendError(conn, 'Você não tem essa skin na conta.');
+    g.save.equipada = msg.id;
+    saveData();
+    sendSave(conn, g.player);
+  }
+  function handleBuyPass(conn) {
+    const g = economyGuard(conn); if (!g) return;
+    const { player, save } = g;
+    if (save.pass.owned) return sendError(conn, 'Você já tem o passe!');
+    if (save.moedas < PASS_PRICE) { sendSave(conn, player); return sendError(conn, `Faltam ${PASS_PRICE - save.moedas} moedas pro passe (saldo do servidor).`); }
+    save.moedas -= PASS_PRICE;
+    save.pass.owned = true;
+    saveData();
+    sendSave(conn, player, { msg: '🎉 Passe ativado no servidor!' });
+  }
+  function handleClaimPass(conn, msg) {
+    const g = economyGuard(conn); if (!g) return;
+    const { player, save } = g;
+    const level = msg.level;
+    if (!Number.isInteger(level) || level < 1 || level > PASS_LEVELS) return sendError(conn, 'Nível inválido.');
+    if (!save.pass.owned) return sendError(conn, 'Compre o passe pra resgatar.');
+    if (level > passLevelOf(save.pass.xp)) return sendError(conn, `Alcance o nível ${level} jogando.`);
+    if (save.pass.claimed.includes(level)) return sendError(conn, 'Recompensa já resgatada.');
+    const r = passRewardOf(level);
+    save.pass.claimed.push(level);
+    if (r.tipo === 'moedas') save.moedas = Math.min(3000000, save.moedas + r.moedas);
+    else if (r.tipo === 'skin' && !save.owned.includes(r.id)) save.owned.push(r.id);
+    else if (r.tipo === 'titulo') save.pass.titulo = r.id;
+    else if (r.tipo === 'emote') save.pass.emote = r.id;
+    else if (r.tipo === 'paraquedas') save.pass.paraquedas = r.cor;
+    else if (r.tipo === 'placa') save.pass.placa = r.cor;
+    saveData();
+    sendSave(conn, player, { msg: `🎁 Nível ${level} resgatado no servidor!` });
+  }
+  function handleClaimMission(conn, msg) {
+    const g = economyGuard(conn); if (!g) return;
+    const { player, save } = g;
+    rollSavePeriods(save, validDateKey(msg.dateKey), validDateKey(msg.weekKey));
+    const daily = save.progress.daily.date ? dailyMissionsFor(save.progress.daily.date).find((d) => d.id === msg.id) : null;
+    const weekly = WEEKLY_MISSIONS.find((d) => d.id === msg.id);
+    const def = daily || weekly;
+    if (!def) return sendError(conn, 'Missão não encontrada (pode ter virado o dia).');
+    const bucketObj = daily ? save.progress.daily : save.progress.weekly;
+    if (bucketObj.claimed.includes(def.id)) return sendError(conn, 'Recompensa já resgatada.');
+    if ((bucketObj.prog[def.id] || 0) < def.meta) { sendSave(conn, player); return sendError(conn, 'Missão ainda não completa no servidor.'); }
+    bucketObj.claimed.push(def.id);
+    save.moedas = Math.min(3000000, save.moedas + def.moedas);
+    save.pass.xp = Math.min(250000, save.pass.xp + def.xp);
+    saveData();
+    sendSave(conn, player, { msg: `🎯 Missão resgatada: +${def.moedas} moedas e +${def.xp} XP!` });
+  }
+  function handleClaimNatal(conn, msg) {
+    const g = economyGuard(conn); if (!g) return;
+    const { player, save } = g;
+    if (save.natal.skinResgatada) return sendError(conn, 'Skin de Natal já resgatada!');
+    if (save.natal.presentes < 100) return sendError(conn, `Faltam ${100 - save.natal.presentes} presentes no servidor.`);
+    const now = new Date();
+    const santaDay = !!msg.force || (now.getMonth() === 11 && now.getDate() >= 20);
+    if (!santaDay) return sendError(conn, 'A skin libera dia 20/12.');
+    save.natal.skinResgatada = true;
+    if (!save.owned.includes('noel_lendario')) save.owned.push('noel_lendario');
+    saveData();
+    sendSave(conn, player, { msg: '🎅✨ Skin Papai Noel Lendário liberada no servidor!' });
+  }
+  function handleSoloResult(conn, msg) {
+    const player = getPlayer(conn.playerId);
+    if (player.guest) return; // convidado: save local, nada no servidor
+    const now = Date.now();
+    // Anti-farm: no máximo 1 resultado solo a cada 45s por conta.
+    if (player.lastSoloResultAt && now - player.lastSoloResultAt < 45_000) {
+      return sendError(conn, 'Resultado solo muito rápido — aguarde um pouco.');
+    }
+    player.lastSoloResultAt = now;
+    const r = cleanResult(msg, 1500);
+    const out = applyResultToSave(player, r);
+    if (out) sendSave(conn, player, { reward: out });
+  }
+
   // ----- matchmaking / salas (controle) -----
 
   function handleQueue(conn, msg) {
     const player = getPlayer(conn.playerId);
     const skin = sanitizeSkin(msg.skin);
+    // 5.0 party: só o líder procura; o grupo inteiro cai na mesma sala.
+    const party = parties.get(playerParty.get(player.id));
+    if (party && party.members.size > 1) {
+      if (party.leaderId !== player.id) {
+        return sendError(conn, 'Você está num grupo: o líder 👑 procura a partida pra todo mundo.');
+      }
+      const members = [...party.members].map((id) => getPlayer(id)).filter((m) => m && online.has(m.id));
+      let room = [...rooms.values()]
+        .filter((rm) => rm.state === 'waiting' && rm.humans.size + members.length <= TOTAL_PLAYERS)
+        .sort((a, b) => (b.humans.size + b.botCount) - (a.humans.size + a.botCount) || a.createdAt - b.createdAt)[0];
+      if (!room) room = createRoom(player, skin, conn);
+      for (const m of members) {
+        const mConn = online.get(m.id);
+        const current = getPlayerRoom(m.id);
+        if (current && current !== room) leaveCurrentRoom(mConn, false);
+        if (!room.humans.has(m.id)) addHuman(room, m, m.id === player.id ? skin : (msg.skins?.[m.id] ? sanitizeSkin(msg.skins[m.id]) : null), mConn);
+        else { const mem = room.humans.get(m.id); mem.conn = mConn; if (m.id === player.id) mem.skin = skin; }
+      }
+      scheduleBotFill(room);
+      broadcastRoom(room);
+      return;
+    }
     const current = getPlayerRoom(player.id);
     if (current && (current.state === 'waiting' || current.state === 'countdown')) {
       const member = current.humans.get(player.id);
@@ -938,17 +1404,47 @@ function createGameServer(options = {}) {
     }
     if (!room.resultRecorded.has(player.id)) {
       room.resultRecorded.add(player.id); // 1x por partida por jogador
-      const position = clamp(Math.round(finiteNumber(msg.position) ?? TOTAL_PLAYERS), 1, TOTAL_PLAYERS);
-      const kills = clamp(Math.round(finiteNumber(msg.kills) ?? 0), 0, 99);
-      const won = !!msg.won;
+      const elapsed = room.startedAt ? (Date.now() - room.startedAt) / 1000 + 60 : 1800;
+      const r = cleanResult(msg, Math.min(1800, Math.max(60, elapsed)));
       player.stats.matches += 1;
-      if (won) player.stats.wins += 1;
-      player.stats.kills += kills;
-      if (player.stats.best === 0 || position < player.stats.best) player.stats.best = position;
-      if (won && room.state === 'playing') room.state = 'ended';
-      if (!player.guest) saveData();
+      if (r.won) player.stats.wins += 1;
+      player.stats.kills += r.kills;
+      if (player.stats.best === 0 || r.position < player.stats.best) player.stats.best = r.position;
+      if (r.won && room.state === 'playing') room.state = 'ended';
+      if (!player.guest) {
+        // 5.0: recompensa/XP/missões/presentes calculados e salvos aqui.
+        const out = applyResultToSave(player, r);
+        saveData();
+        if (out) sendSave(conn, player, { reward: out });
+      }
     }
     sendAuthOk(conn, player);
+  }
+
+  // 5.0 ilha de espera: posição do jogador esperando (sem dano, sem arma).
+  function handleWaitState(conn, msg) {
+    const room = getPlayerRoom(conn.playerId);
+    if (!room || (room.state !== 'waiting' && room.state !== 'countdown')) return;
+    const member = room.humans.get(conn.playerId);
+    if (!member) return;
+    let x = finiteNumber(msg.x), z = finiteNumber(msg.z);
+    const yaw = finiteNumber(msg.yaw);
+    if (x === null || z === null) return;
+    const radius = Math.hypot(x, z);
+    if (radius > 24) { x = (x / radius) * 24; z = (z / radius) * 24; }
+    // Anti-teleporte na espera: no máximo ~14 m/s desde a última posição.
+    const now = Date.now();
+    const prev = member.wait || { x: 0, z: 0 };
+    const dt = Math.max(0.05, (now - (member.waitAt || now)) / 1000);
+    const dist = Math.hypot(x - prev.x, z - prev.z);
+    const maxDist = 14 * dt + 1.5;
+    if (dist > maxDist) {
+      x = prev.x + ((x - prev.x) / dist) * maxDist;
+      z = prev.z + ((z - prev.z) / dist) * maxDist;
+    }
+    member.wait = { x: round3(x), z: round3(z), yaw: yaw === null ? prev.yaw || 0 : round3(yaw) };
+    member.waitAt = now;
+    broadcastToRoom(room, { t: 'waitState', id: conn.playerId, ...member.wait }, conn.playerId);
   }
 
   function handleGameplay(conn, msg) {
@@ -960,10 +1456,40 @@ function createGameServer(options = {}) {
     switch (msg.t) {
       case 'state': {
         const s = cleanState(msg.s);
-        if (s) broadcastToRoom(room, { t: 'state', id: player.id, s }, player.id);
+        if (!s) break;
+        // 5.0 anti-teleporte/velocidade: no chão, no máximo ~18 m/s
+        // (corrida+energético+slide); de veículo ~50 m/s. Queda/avião
+        // não limita (velocidade vertical/horizontal do salto é alta).
+        const member = room.humans.get(player.id);
+        const now = Date.now();
+        if (member) {
+          const prev = member.lastState;
+          if (prev && prev.drop === 'landed' && s.drop === 'landed') {
+            const dt = Math.max(0.05, (now - prev.at) / 1000);
+            const maxSpeed = (s.veh !== null && s.veh !== -1 && s.veh !== false) ? 50 : 18;
+            const dist = Math.hypot(s.x - prev.x, s.z - prev.z);
+            const maxDist = maxSpeed * dt + 2;
+            if (dist > maxDist) {
+              s.x = round3(prev.x + ((s.x - prev.x) / dist) * maxDist);
+              s.z = round3(prev.z + ((s.z - prev.z) / dist) * maxDist);
+              member.speedStrikes = (member.speedStrikes || 0) + 1;
+            }
+          }
+          member.lastState = { x: s.x, z: s.z, drop: s.drop, at: now };
+        }
+        broadcastToRoom(room, { t: 'state', id: player.id, s }, player.id);
         break;
       }
       case 'shot': {
+        // 5.0 cadência: tiro mais rápido que a arma permite é descartado
+        // (tiro de bot do host não passa por aqui como jogador).
+        if (!Number.isInteger(msg.bot)) {
+          const prevStats = WEAPON_STATS[conn.lastShotWeapon];
+          const now = Date.now();
+          if (prevStats && conn.lastShotAt && now - conn.lastShotAt < prevStats[1] * 650) break;
+          conn.lastShotAt = now;
+          conn.lastShotWeapon = msg.weapon;
+        }
         if (!Array.isArray(msg.to) || msg.to.length !== 3) break;
         const point = cleanPoint(msg.to[0], msg.to[1], msg.to[2]);
         if (point) {
@@ -982,8 +1508,11 @@ function createGameServer(options = {}) {
         break;
       }
       case 'hit': {
-        const dmg = clampDamage(msg.dmg);
+        let dmg = clampDamage(msg.dmg);
         if (dmg === null || typeof msg.targetId !== 'string') break;
+        // 5.0 teto de dano por arma (raridade +12% e headshot x1.45 inclusos).
+        const wstats = WEAPON_STATS[msg.weapon];
+        if (wstats) dmg = Math.min(dmg, Math.ceil(wstats[0] * 1.45 * 1.12) + 2);
         if (msg.targetId === player.id || !room.humans.has(msg.targetId)) break;
         sendToMember(room, msg.targetId, {
           t: 'hit',
@@ -995,8 +1524,10 @@ function createGameServer(options = {}) {
         break;
       }
       case 'botHit': {
-        const dmg = clampDamage(msg.dmg);
+        let dmg = clampDamage(msg.dmg);
         if (dmg === null || !validBotIndex(room, msg.bot)) break;
+        const bwstats = WEAPON_STATS[msg.weapon];
+        if (bwstats) dmg = Math.min(dmg, Math.ceil(bwstats[0] * 1.45 * 1.12) + 2);
         sendToMember(room, room.hostId, {
           t: 'botHit',
           fromId: player.id,
@@ -1136,7 +1667,7 @@ function createGameServer(options = {}) {
 
   // ----- despacho de mensagens -----
 
-  const RATE_LIMITS = { state: 20, hit: 15, shot: 20, botState: 8, ping: 5, chat: 3 }; // por segundo
+  const RATE_LIMITS = { state: 20, hit: 24, shot: 24, botState: 8, ping: 5, chat: 3, waitState: 12 }; // por segundo
   const GAMEPLAY_TYPES = new Set([
     'state', 'shot', 'hit', 'botHit', 'botState', 'dmg', 'death',
     'botDeath', 'loot', 'barrier', 'smoke', 'grenade', 'result', 'ping', 'chat',
@@ -1205,6 +1736,30 @@ function createGameServer(options = {}) {
         return handleStartNow(conn);
       case 'invite':
         return handleInvite(conn, msg);
+      case 'waitState':
+        return handleWaitState(conn, msg);
+      case 'partyInvite':
+        return handlePartyInvite(conn, msg);
+      case 'partyAccept':
+        return handlePartyAccept(conn, msg);
+      case 'partyLeave':
+        return handlePartyLeave(conn);
+      case 'saveMigrate':
+        return handleSaveMigrate(conn, msg);
+      case 'buySkin':
+        return handleBuySkin(conn, msg);
+      case 'equipSkin':
+        return handleEquipSkin(conn, msg);
+      case 'buyPass':
+        return handleBuyPass(conn);
+      case 'claimPass':
+        return handleClaimPass(conn, msg);
+      case 'claimMission':
+        return handleClaimMission(conn, msg);
+      case 'claimNatal':
+        return handleClaimNatal(conn, msg);
+      case 'soloResult':
+        return handleSoloResult(conn, msg);
       default:
         if (GAMEPLAY_TYPES.has(msg.t)) return handleGameplay(conn, msg);
         return sendError(conn, 'Mensagem desconhecida.');
@@ -1226,6 +1781,7 @@ function createGameServer(options = {}) {
       res.end(JSON.stringify({
         ok: true,
         game: 'ilha-laranja',
+        version: '5.0',
         rooms: rooms.size,
         players: online.size,
       }));
@@ -1271,7 +1827,7 @@ function createGameServer(options = {}) {
       conn.isAlive = false;
       ws.ping();
     }
-  }, 30_000);
+  }, 10_000); // 5.0 heartbeat curto: queda detectada em ~10-20s no servidor
   if (heartbeat.unref) heartbeat.unref();
 
   function listen(port, host = '0.0.0.0') {
@@ -1282,7 +1838,7 @@ function createGameServer(options = {}) {
         const address = httpServer.address();
         const actualPort = address && typeof address === 'object' ? address.port : port;
         if (options.log !== false) {
-          console.log('🏝️  Ilha Laranja 3.0 — servidor no ar!');
+          console.log('🏝️  Ilha Laranja 5.0 — servidor no ar (save/party/espera 3D)!');
           console.log(`   Neste aparelho:  ws://localhost:${actualPort}`);
           for (const ip of localIps()) {
             console.log(`   Na mesma Wi-Fi:  ws://${ip}:${actualPort}`);

@@ -158,6 +158,30 @@ async function main() {
     const anaLogin = await ana.waitFor((m) => m.t === 'authOk', 'authOk do login da Ana');
     check(anaLogin.profile.id === anaId, 'login com nome+PIN voltou na mesma conta');
 
+    console.log('5.0 save no servidor: migração com tetos + economia validada:');
+    check(anaLogin.needSave === true && anaLogin.save === null, 'conta antiga sem save pede migração (needSave)');
+    ana.send({ t: 'saveMigrate', save: {
+      moedas: 999999999, owned: ['laranja', 'fenix', 'hack_inventado'], equipada: 'fenix',
+      pass: { owned: true, xp: 999999, claimed: [10] },
+      natal: { presentes: 150, skinResgatada: false, totalColetados: 150 },
+    } });
+    const anaSave = await ana.waitFor((m) => m.t === 'saveSync', 'saveSync da migração');
+    check(anaSave.save.moedas === 3000000, 'moedas migradas com teto anti-hack (3.000.000)');
+    check(!anaSave.save.owned.includes('hack_inventado') && anaSave.save.owned.includes('fenix'), 'skin inventada filtrada na migração');
+    check(anaSave.save.pass.xp === 250000, 'XP do passe com teto na migração');
+    ana.send({ t: 'saveMigrate', save: { moedas: 1, owned: ['laranja'], equipada: 'laranja' } });
+    const anaSave2 = await ana.waitFor((m) => m.t === 'saveSync' && m.save.moedas === 3000000, 'segunda migração ignorada');
+    check(!!anaSave2, 'cliente NÃO sobrescreve save que já existe no servidor');
+    ana.send({ t: 'buySkin', id: 'mech' });
+    const anaBuy = await ana.waitFor((m) => m.t === 'saveSync' && m.save.owned.includes('mech'), 'compra da Mech');
+    check(anaBuy.save.moedas === 3000000 - 340000 && anaBuy.save.equipada === 'mech', 'compra validada no servidor (preço da tabela, saldo debitado)');
+    ana.send({ t: 'claimPass', level: 25 });
+    const anaPass = await ana.waitFor((m) => m.t === 'saveSync' && m.save.owned.includes('passe_elfo'), 'resgate passe Nv.25');
+    check(anaPass.save.pass.claimed.includes(25), 'recompensa do passe resgatada no servidor');
+    ana.send({ t: 'claimNatal', force: true });
+    const anaNatal = await ana.waitFor((m) => m.t === 'saveSync' && m.save.owned.includes('noel_lendario'), 'resgate Natal');
+    check(anaNatal.save.natal.skinResgatada === true, 'skin de Natal resgatada com presentes do servidor');
+
     const caio = await connect('Caio');
     caio.send({ t: 'guest', name: 'CaioTeste' });
     const caioAuth = await caio.waitFor((m) => m.t === 'authOk', 'authOk do convidado');
@@ -176,6 +200,22 @@ async function main() {
       'lista de amigos do Beto com a Ana',
     );
     check(betoFriends.list.some((f) => f.id === anaId), 'amizade é mútua (Beto também vê a Ana)');
+
+    console.log('5.0 party: convidar amigo pro grupo do lobby:');
+    ana.send({ t: 'partyInvite', friendId: betoId });
+    const partyInv = await beto.waitFor((m) => m.t === 'partyInvited', 'convite de party');
+    check(partyInv.fromId === anaId, 'amigo recebeu convite de party');
+    beto.send({ t: 'partyAccept', fromId: anaId });
+    const partyMsg = await ana.waitFor((m) => m.t === 'party' && m.party && m.party.members.length === 2, 'party com 2');
+    check(partyMsg.party.leaderId === anaId, 'Ana é a líder do grupo');
+    beto.send({ t: 'queue', skin: 'praia' });
+    const leaderErr = await beto.waitFor((m) => m.t === 'error' && /líder/.test(m.msg), 'não-líder não procura sozinho');
+    check(!!leaderErr, 'não-líder não procura partida sozinho (grupo junto)');
+    beto.send({ t: 'partyLeave' });
+    await ana.waitFor((m) => m.t === 'party' && m.party && m.party.members.length === 1, 'party após sair');
+    ana.send({ t: 'partyLeave' });
+    await sleep(200);
+    check(true, 'sair do grupo funciona');
 
     console.log('Matchmaking: queue dos dois na mesma sala, terceiro pelo código:');
     ana.send({ t: 'queue', skin: 'noel' });
@@ -209,7 +249,7 @@ async function main() {
     check(botSlot && typeof botSlot.name === 'string' && botSlot.name.length > 0, `bot tem nome pt-BR (${botSlot && botSlot.name})`);
 
     beto.send({ t: 'startNow' });
-    const notHost = await beto.waitFor((m) => m.t === 'error', 'erro de startNow de não-host');
+    const notHost = await beto.waitFor((m) => m.t === 'error' && /host/i.test(m.msg), 'erro de startNow de não-host');
     check(/host/i.test(notHost.msg), 'só o host pode dar startNow');
 
     console.log('Host dá startNow: countdown 3s e matchStart igual pra todos:');
@@ -255,9 +295,21 @@ async function main() {
     const humanShot = await ana.waitFor((m) => m.t === 'shot' && m.id === betoId, 'tiro humano do Beto');
     check(humanShot.bot === undefined, 'shot humano não ganha campo bot');
 
+    console.log('5.0 anti-hack: teleporte e cadência:');
+    beto.send({ t: 'state', s: { x: 100, y: 1, z: 0, yaw: 0, hp: 90, shield: 0, weapon: 'pistola', drop: 'landed', alive: true, veh: -1 } });
+    await sleep(120);
+    beto.send({ t: 'state', s: { x: 100, y: 1, z: 0, yaw: 0, hp: 77, shield: 0, weapon: 'pistola', drop: 'landed', alive: true, veh: -1 } });
+    const clampedState = await ana.waitFor((m) => m.t === 'state' && m.id === betoId && m.s.hp === 77, 'state clampado');
+    check(clampedState.s.x > 700, `teleporte negado: posição relayada clampada (x=${clampedState.s.x}, tentou ir pra 100)`);
+    beto.send({ t: 'shot', to: [0, 1, 0], weapon: 'sniper' });
+    await sleep(60);
+    beto.send({ t: 'shot', to: [0, 1, 0], weapon: 'sniper' });
+    await sleep(350);
+    check(ana.count((m) => m.t === 'shot' && m.id === betoId && m.weapon === 'sniper') === 1, 'cadência: 2º tiro de sniper rápido demais foi descartado');
+
     ana.send({ t: 'hit', targetId: betoId, dmg: 999, head: true, weapon: 'sniper' });
     const hit = await beto.waitFor((m) => m.t === 'hit', 'hit na vítima');
-    check(hit.fromId === anaId && hit.dmg === 120 && hit.head === true, 'hit entre humanos chega só na vítima, dano clampado em 120');
+    check(hit.fromId === anaId && hit.dmg === 87 && hit.head === true, 'hit chega só na vítima, dano com teto da arma (sniper 52 x1.45 x1.12 +2 = 87)');
     await sleep(300);
     check(caio.count((m) => m.t === 'hit') === 0, 'terceiro não recebe o hit');
 
@@ -344,12 +396,50 @@ async function main() {
     );
     check(anaResult.profile.stats.matches === 1 && anaResult.profile.stats.best === 1, 'vitória registrada nas stats da Ana');
 
+    console.log('5.0 recompensa calculada no servidor + compra sem saldo + solo:');
+    const betoSave = betoBack.messages.filter((m) => m.t === 'saveSync').at(-1);
+    check(betoSave && betoSave.save.moedas === 9250, `recompensa online no servidor: 3000 + 6250 = ${betoSave && betoSave.save.moedas}`);
+    betoBack.send({ t: 'buySkin', id: 'praia' });
+    const noCoins = await betoBack.waitFor((m) => m.t === 'error' && /Faltam/.test(m.msg), 'compra sem saldo');
+    check(!!noCoins, 'compra sem saldo recusada pelo servidor');
+    betoBack.send({ t: 'soloResult', position: 1, kills: 0, seconds: 600, dano: 0, tiros: 0, acertos: 0 });
+    const betoSolo = await betoBack.waitFor((m) => m.t === 'saveSync' && m.reward && m.reward.rewardCoins === 10200, 'recompensa solo');
+    check(betoSolo.save.moedas === 19450, 'resultado solo creditado pelo servidor (fórmula dele)');
+    betoBack.send({ t: 'soloResult', position: 1, kills: 99, seconds: 600 });
+    const farmErr = await betoBack.waitFor((m) => m.t === 'error' && /muito rápido/.test(m.msg), 'anti-farm solo');
+    check(!!farmErr, 'anti-farm: resultado solo repetido rápido é recusado');
+    betoBack.send({ t: 'buySkin', id: 'praia' });
+    const betoBuy = await betoBack.waitFor((m) => m.t === 'saveSync' && m.save.owned.includes('praia'), 'compra Praia');
+    check(betoBuy.save.moedas === 19450 - 12000, 'compra com saldo do servidor debitou certo');
+    betoBack.send({ t: 'claimMission', id: 'd_abates' });
+    const missionErr = await betoBack.waitFor((m) => m.t === 'error' && /Missão/.test(m.msg), 'missão incompleta');
+    check(!!missionErr, 'resgate de missão incompleta recusado pelo servidor');
+
     const duda = await connect('Duda');
     duda.send({ t: 'guest', name: 'DudaTeste' });
     await duda.waitFor((m) => m.t === 'authOk', 'authOk da Duda');
     duda.send({ t: 'joinRoom', code: roomCode });
     const endedError = await duda.waitFor((m) => m.t === 'error', 'erro ao entrar em sala encerrada');
     check(/terminou/.test(endedError.msg), `sala encerrada recusa entrada ("${endedError.msg}")`);
+
+    console.log('5.0 party procura junto + ilha de espera (waitState):');
+    duda.send({ t: 'friendAdd', code: caioAuth.profile.code });
+    await duda.waitFor((m) => m.t === 'friends' && m.list.some((f) => f.id === caioId), 'Duda amiga do Caio');
+    duda.send({ t: 'partyInvite', friendId: caioId });
+    await caio.waitFor((m) => m.t === 'partyInvited', 'Caio convidado pra party');
+    caio.send({ t: 'partyAccept', fromId: duda.messages.find((m) => m.t === 'authOk').profile.id });
+    await duda.waitFor((m) => m.t === 'party' && m.party && m.party.members.length === 2, 'party Duda+Caio');
+    duda.send({ t: 'queue', skin: 'laranja' });
+    const dudaRoom = await duda.waitFor((m) => m.t === 'room' && m.room.humans === 2, 'sala da party');
+    const caioRoom2 = await caio.waitFor((m) => m.t === 'room' && m.room.code === dudaRoom.room.code, 'Caio na mesma sala da party');
+    check(caioRoom2.room.humans === 2, 'líder procurou e o grupo caiu JUNTO na ilha de espera');
+    check(dudaRoom.room.slots.every((sl) => typeof sl.x === 'number' && typeof sl.z === 'number'), 'slots da espera trazem posição 3D (humanos e bots)');
+    duda.send({ t: 'waitState', x: 24, z: 0, yaw: 1 });
+    const waitRelay = await caio.waitFor((m) => m.t === 'waitState', 'waitState relayado');
+    check(Math.hypot(waitRelay.x, waitRelay.z) < 10, `waitState com anti-teleporte (relayado x=${waitRelay.x})`);
+    duda.send({ t: 'leaveRoom' });
+    caio.send({ t: 'leaveRoom' });
+    await sleep(300);
 
     console.log('Persistência segura no data.json:');
     const rawData = fs.readFileSync(dataFile, 'utf8');

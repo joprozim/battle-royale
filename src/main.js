@@ -1,23 +1,24 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=4.2.2';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=4.2.2';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=4.2.2';
-import { OnlineClient } from './online.js?v=4.2.2';
-import { getTexture } from './textures.js?v=4.2.2';
-import { buildWorld } from './world.js?v=4.2.2';
-import { makeCharacter , setCharacterAdsFade } from './character.js?v=4.2.2';
-import { createVehicles, syncVehicle } from './vehicles.js?v=4.2.2';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=4.2.2';
-import { Input } from './input.js?v=4.2.2';
-import { Hud } from './hud.js?v=4.2.2';
-import { unlockAudio, sfx } from './audio.js?v=4.2.2';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=4.2.2';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=4.2.2';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=4.2.2';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=4.2.2';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=4.2.2';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=4.2.2';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.0';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.0';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=5.0';
+import { OnlineClient } from './online.js?v=5.0';
+import { WaitIsland } from './waitisland.js?v=5.0';
+import { getTexture } from './textures.js?v=5.0';
+import { buildWorld } from './world.js?v=5.0';
+import { makeCharacter , setCharacterAdsFade } from './character.js?v=5.0';
+import { createVehicles, syncVehicle } from './vehicles.js?v=5.0';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.0';
+import { Input } from './input.js?v=5.0';
+import { Hud } from './hud.js?v=5.0';
+import { unlockAudio, sfx } from './audio.js?v=5.0';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.0';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.0';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.0';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.0';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.0';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.0';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -228,7 +229,12 @@ function spawnTracer(from, to, color = 0xffe28a) {
 }
 
 // ---------- Estado da partida ----------
-let gameState = 'menu'; // menu | playing | ended
+let gameState = 'menu'; // menu | wait (ilha de espera 5.0) | playing | ended
+let waitIsland = null; // 5.0 ilha de espera 3D (criada sob demanda)
+let waitCamYaw = 0;
+let waitSendAcc = 0;
+let netFrozen = false; // 5.0 conexão caiu: congela espera/partida online
+let natalStartPresentes = 0; // presentes no início da partida (delta = coletados)
 let player = null;
 let bots = [];
 let lootItems = [];
@@ -1429,6 +1435,7 @@ function resetMatch() {
   endTimer = -1;
   matchAwarded = false;
   matchTrack = { lootRaro: 0, lootCidade: 0, dirigirSeg: 0, boss: 0 }; // 3.4
+  natalStartPresentes = natalState.presentes; // 5.0 delta p/ servidor
   launchPads.length = 0;
   for (const t of tracers) { t.life = 0; t.line.material.opacity = 0; }
   for (const fx of explosions) { fx.life = 0; fx.mesh.visible = false; }
@@ -1550,35 +1557,62 @@ function endMatch(won, position) {
       ? `Eliminado por ${lastKiller.name} (${lastKiller.weapon}) · #${position} de 100`
       : `Você caiu na ilha · #${position} de 100 — a próxima é sua.`;
   let reward = 0, xpGain = 0, passLvl = passLevel(passState);
+  const serverSave = !!(online && online.serverSaveActive);
   if (!matchAwarded) {
     matchAwarded = true;
-    reward = awardMatch(shopState, { kills: player.kills, position, won, seconds: matchTime });
-    const rec = recordMatch(passState, { kills: player.kills, position, won, seconds: matchTime });
-    xpGain = rec.xp; passLvl = rec.level;
-    // 3.4: estatísticas + progresso das missões (diárias/semanais)
-    const completed = recordMatchProgress(progressState, {
-      kills: player.kills, position, won, seconds: matchTime,
-      dano: player.damageDealt, tiros: player.shotsFired, acertos: player.shotsHit,
-      lootRaro: matchTrack.lootRaro, lootCidade: matchTrack.lootCidade,
-      dirigirSeg: matchTrack.dirigirSeg, boss: matchTrack.boss,
-    });
-    saveShop(shopState);
-    savePass(passState);
-    saveProgress(progressState);
-    updateShopUI();
-    updatePassUI();
-    updateProgressUI();
-    if (completed.length) {
-      setTimeout(() => {
-        hud.toast(`🎯 Missão completa: ${completed[0].icone} ${completed[0].nome} — resgate no lobby!`);
-        sfx.missionDone();
-      }, 900);
+    if (serverSave) {
+      // 5.0 conta logada: recompensa/XP/missões/presentes são calculados
+      // e salvos NO SERVIDOR (anti-hack). Aqui só manda o resultado.
+      const now = new Date();
+      const dk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+      const wk = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+      const resultData = {
+        position, kills: player.kills, won, seconds: Math.round(matchTime),
+        dano: Math.round(player.damageDealt), tiros: player.shotsFired, acertos: player.shotsHit,
+        lootRaro: matchTrack.lootRaro, lootCidade: matchTrack.lootCidade,
+        dirigirSeg: Math.round(matchTrack.dirigirSeg), boss: matchTrack.boss,
+        presentes: Math.max(0, natalState.presentes - natalStartPresentes),
+        dateKey: dk, weekKey: wk,
+      };
+      if (net.active) {
+        net.resultSent = true;
+        online.send({ t: 'result', ...resultData });
+      } else if (!online.send({ t: 'soloResult', ...resultData })) {
+        // Solo logado mas sem conexão: guarda pra enviar quando reconectar.
+        try { localStorage.setItem('ilha-pending-result', JSON.stringify(resultData)); } catch { /* ignora */ }
+      }
+    } else {
+      reward = awardMatch(shopState, { kills: player.kills, position, won, seconds: matchTime });
+      const rec = recordMatch(passState, { kills: player.kills, position, won, seconds: matchTime });
+      xpGain = rec.xp; passLvl = rec.level;
+      const completed = recordMatchProgress(progressState, {
+        kills: player.kills, position, won, seconds: matchTime,
+        dano: player.damageDealt, tiros: player.shotsFired, acertos: player.shotsHit,
+        lootRaro: matchTrack.lootRaro, lootCidade: matchTrack.lootCidade,
+        dirigirSeg: matchTrack.dirigirSeg, boss: matchTrack.boss,
+      });
+      saveShop(shopState);
+      savePass(passState);
+      saveProgress(progressState);
+      saveNatal(natalState);
+      updateShopUI();
+      updatePassUI();
+      updateProgressUI();
+      updateNatalUI();
+      if (completed.length) {
+        setTimeout(() => {
+          hud.toast(`🎯 Missão completa: ${completed[0].icone} ${completed[0].nome} — resgate no lobby!`);
+          sfx.missionDone();
+        }, 900);
+      }
     }
   }
   const acc = player.shotsFired ? Math.round((player.shotsHit / player.shotsFired) * 100) : 0;
   document.getElementById('end-stats').textContent =
-    `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Dano recebido: ${Math.round(player.damageTaken || 0)} · Precisão: ${acc}% · Tempo: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')} · 🪙 +${reward.toLocaleString('pt-BR')} moedas · ⭐ +${xpGain} XP do passe (Nv. ${passLvl})`;
-  if (net.active && online && !net.resultSent) {
+    `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Dano recebido: ${Math.round(player.damageTaken || 0)} · Precisão: ${acc}% · Tempo: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')}` +
+    (serverSave ? ' · ☁️ recompensa sincronizando com o servidor…' : ` · 🪙 +${reward.toLocaleString('pt-BR')} moedas · ⭐ +${xpGain} XP do passe (Nv. ${passLvl})`);
+  if (net.active && online && !net.resultSent && !serverSave) {
     net.resultSent = true;
     online.send({ t: 'result', position, kills: player.kills, won });
   }
@@ -1592,6 +1626,9 @@ function endMatch(won, position) {
 // Volta para o lobby (loja, skins) sem recarregar a página.
 function returnToLobby() {
   if (net.active) { online?.leaveRoom(); net.active = false; net.roster = []; }
+  exitWaitUI();
+  netFrozen = false;
+  document.getElementById('conn-lost')?.classList.add('hidden');
   gameState = 'menu';
   input.active = false;
   input.firing = false; input.mouseFiring = false;
@@ -3781,7 +3818,55 @@ function updatePlayer(dt) {
 // ---------- Loop principal ----------
 
 // ---------- 3.0 ONLINE: partida em rede ----------
+
+// ---------- 5.0 ilha de espera 3D ----------
+function enterWaitUI() {
+  if (!waitIsland) waitIsland = new WaitIsland();
+  gameState = 'wait';
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('end-screen').classList.add('hidden');
+  lobby.setVisible(false);
+  document.body.classList.add('waiting');
+  hud.show();
+  document.getElementById('wait-hud')?.classList.remove('hidden');
+  input.active = true;
+  waitCamYaw = Math.PI;
+  const title = document.getElementById('wait-hud-title');
+  if (title) title.textContent = '🏝️ Ilha de espera — procurando partida…';
+  const count = document.getElementById('wait-hud-count');
+  if (count) count.textContent = 'Conectando… ninguém se mata aqui, é só esperar o avião ✈️';
+}
+function exitWaitUI() {
+  document.body.classList.remove('waiting');
+  document.getElementById('wait-hud')?.classList.add('hidden');
+  if (waitIsland) waitIsland.reset();
+}
+function updateWaitHud(room) {
+  if (!room) return;
+  const title = document.getElementById('wait-hud-title');
+  const count = document.getElementById('wait-hud-count');
+  const total = room.humans + room.bots;
+  if (title) title.textContent = room.state === 'countdown'
+    ? `✈️ Avião saindo em ${room.countdown ?? ''}…`
+    : '🏝️ Ilha de espera';
+  if (count) count.textContent = `Sala ${room.code} · 👥 ${room.humans} jogadores · 🤖 ${room.bots} bots · ${total}/${room.total} — anda aí, ninguém toma dano aqui!`;
+  const startBtn = document.getElementById('wait-hud-start');
+  if (startBtn) {
+    const isHost = online?.profile && room.hostId === online.profile.id;
+    startBtn.style.display = isHost && room.state === 'waiting' ? '' : 'none';
+  }
+}
+
 function startOnlineMatch(data) {
+  if (data.restored && gameState === 'playing' && net.active) {
+    // Reconectou na mesma partida: descongela sem resetar nada.
+    netFrozen = false;
+    document.getElementById('conn-lost')?.classList.add('hidden');
+    input.active = true;
+    hud.centerMessage('🟢 Reconectado! De volta à partida.', 2.2);
+    return;
+  }
+  exitWaitUI();
   net.active = true;
   net.seed = (data.seed >>> 0) || 1;
   net.myId = data.myId || online?.profile?.id || null;
@@ -4109,6 +4194,12 @@ function applyQuality() {
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (netFrozen) {
+    // 5.0 sem internet na espera/partida online: congela tudo (não joga
+    // offline), só mostra a cena parada atrás do aviso de reconexão.
+    renderer.render(gameState === 'wait' && waitIsland ? waitIsland.scene : scene, camera);
+    return;
+  }
 
   // Qualidade adaptativa: FPS baixo reduz pixel ratio e sombra;
   // FPS alto por um tempo restaura. No PC bom nada muda.
@@ -4155,7 +4246,16 @@ function animate() {
     world.waterFx.foam.scale.set(fs, fs, 1);
     world.waterFx.shallow.material.opacity = 0.44 + Math.sin(wt * 1.2 + 1) * 0.1;
   }
-  if (gameState === 'menu') {
+  if (gameState === 'wait' && waitIsland) {
+    const look = input.consumeLook();
+    waitCamYaw -= look.dx * 0.005;
+    const pos = waitIsland.update(dt, input.moveVector(), waitCamYaw, camera, input.running);
+    waitSendAcc += dt;
+    if (pos && online && waitSendAcc >= 0.1) {
+      waitSendAcc = 0;
+      online.sendWaitState(pos.x, pos.z, pos.yaw);
+    }
+  } else if (gameState === 'menu') {
     menuAngle += dt;
     world.sun.position.set(LOBBY_POS.x + 60, 90, LOBBY_POS.z + 45);
     world.sun.target.position.set(LOBBY_POS.x, 0, LOBBY_POS.z);
@@ -4360,7 +4460,7 @@ function animate() {
 
   updateJuice(dt);
   if (world.clouds) world.clouds.position.x = Math.sin(performance.now() * 0.00002) * 20;
-  renderer.render(scene, camera);
+  renderer.render(gameState === 'wait' && waitIsland ? waitIsland.scene : scene, camera);
 }
 
 function onResize() {
@@ -4434,6 +4534,12 @@ document.getElementById('shop-grid')?.addEventListener('click', (e) => {
   const card = e.target.closest('[data-skin]');
   if (!card) return;
   unlockAudio();
+  if (online && online.serverSaveActive) {
+    // 5.0: compra/equipar validado no servidor (saldo de lá).
+    online.economy('buySkin', { id: card.dataset.skin });
+    updateShopUI('☁️ Validando no servidor…');
+    return;
+  }
   const result = buyOrEquip(shopState, card.dataset.skin);
   if (result.ok) {
     saveShop(shopState);
@@ -4483,6 +4589,11 @@ function updatePassUI(msg = '') {
 }
 document.getElementById('btn-buy-pass')?.addEventListener('click', () => {
   unlockAudio();
+  if (online && online.serverSaveActive) {
+    online.economy('buyPass');
+    updatePassUI('☁️ Validando no servidor…');
+    return;
+  }
   const result = buyPass(passState, shopState);
   if (result.ok) { savePass(passState); saveShop(shopState); sfx.buy(); }
   updateShopUI();
@@ -4492,6 +4603,11 @@ document.getElementById('pass-grid')?.addEventListener('click', (e) => {
   const card = e.target.closest('[data-pass-level]');
   if (!card) return;
   unlockAudio();
+  if (online && online.serverSaveActive) {
+    online.economy('claimPass', { level: parseInt(card.dataset.passLevel, 10) });
+    updatePassUI('☁️ Validando no servidor…');
+    return;
+  }
   const result = claimReward(passState, shopState, parseInt(card.dataset.passLevel, 10));
   if (result.ok) {
     savePass(passState); saveShop(shopState); sfx.coin();
@@ -4550,6 +4666,15 @@ document.getElementById('panel-missoes')?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-claim]');
   if (!btn) return;
   unlockAudio();
+  if (online && online.serverSaveActive) {
+    const now = new Date();
+    const dk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const wk = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+    online.economy('claimMission', { id: btn.dataset.claim, dateKey: dk, weekKey: wk });
+    updateProgressUI('☁️ Validando no servidor…');
+    return;
+  }
   const result = claimMission(progressState, btn.dataset.claim);
   if (result.ok) {
     shopState.moedas += result.moedas;
@@ -4590,6 +4715,11 @@ function updateNatalUI(msg = '') {
 }
 document.getElementById('btn-claim-natal')?.addEventListener('click', () => {
   unlockAudio();
+  if (online && online.serverSaveActive) {
+    online.economy('claimNatal', { force: natalForce });
+    updateNatalUI('☁️ Validando no servidor…');
+    return;
+  }
   const result = claimEventSkin(natalState, shopState, new Date(), natalForce);
   if (result.ok) {
     saveNatal(natalState); saveShop(shopState);
@@ -4599,15 +4729,101 @@ document.getElementById('btn-claim-natal')?.addEventListener('click', () => {
   updateNatalUI(result.msg);
 });
 updateNatalUI();
-// 3.0: cliente online (conta/amigos/matchmaking/ilha de espera).
+// 5.0: aplica o save que veio do servidor (fonte da verdade da conta).
+function applyServerSave(save, extra = {}) {
+  if (!save) return;
+  shopState.moedas = save.moedas;
+  shopState.owned = [...save.owned];
+  shopState.equipada = save.equipada;
+  Object.assign(passState, {
+    owned: save.pass.owned, xp: save.pass.xp, claimed: [...save.pass.claimed],
+    titulo: save.pass.titulo, emote: save.pass.emote,
+    paraquedas: save.pass.paraquedas, placa: save.pass.placa,
+  });
+  progressState.daily = save.progress.daily;
+  progressState.weekly = save.progress.weekly;
+  progressState.stats = save.progress.stats;
+  Object.assign(natalState, save.natal);
+  saveShop(shopState); savePass(passState); saveProgress(progressState); saveNatal(natalState);
+  lobby.setSkin(getSkin(shopState.equipada));
+  lobby.setEmote(passState.emote);
+  updateShopUI(extra.msg || '');
+  updatePassUI(extra.msg || '');
+  updateProgressUI(extra.msg || '');
+  updateNatalUI(extra.msg || '');
+  if (extra.reward && gameState === 'ended') {
+    const el = document.getElementById('end-stats');
+    if (el) el.textContent = el.textContent.replace('☁️ recompensa sincronizando com o servidor…',
+      `🪙 +${extra.reward.rewardCoins.toLocaleString('pt-BR')} moedas · ⭐ +${extra.reward.rewardXp} XP (salvo no servidor ☁️)`);
+  }
+  // Resultado solo pendente (logado sem conexão na hora): envia agora.
+  try {
+    const pending = localStorage.getItem('ilha-pending-result');
+    if (pending && online && online.connected) {
+      localStorage.removeItem('ilha-pending-result');
+      online.send({ t: 'soloResult', ...JSON.parse(pending) });
+    }
+  } catch { /* ignora */ }
+}
+
+// 5.0: cliente online (conta+save no servidor, party, espera 3D, desconexão real).
 online = new OnlineClient({
   getSkinId: () => shopState.equipada,
+  getLocalSave: () => ({
+    moedas: shopState.moedas, owned: [...shopState.owned], equipada: shopState.equipada,
+    pass: {
+      owned: passState.owned, xp: passState.xp, claimed: [...passState.claimed],
+      titulo: passState.titulo, emote: passState.emote,
+      paraquedas: passState.paraquedas, placa: passState.placa,
+    },
+    progress: progressState,
+    natal: natalState,
+  }),
+  onSave: (save, extra) => applyServerSave(save, extra),
   onMatchStart: (data) => startOnlineMatch(data),
   onEvent: (msg) => onNetEvent(msg),
   onProfile: (profile) => {
     const el = document.getElementById('profile-name');
     if (el && profile?.name) el.textContent = profile.name;
   },
+  onEnterWait: () => enterWaitUI(),
+  onRoom: (room) => {
+    // Party: líder procurou e este cliente foi puxado pra espera junto.
+    if (gameState === 'menu' || gameState === 'ended') enterWaitUI();
+    if (gameState === 'wait' && waitIsland) {
+      waitIsland.syncRoom(room, online.profile?.id, shopState.equipada, online.profile?.name);
+      updateWaitHud(room);
+    }
+  },
+  onWaitState: (msg) => { if (waitIsland) waitIsland.remoteState(msg); },
+  onLeftRoom: () => { if (gameState === 'wait') returnToLobby(); },
+  onConnectionLost: () => {
+    netFrozen = true;
+    input.active = false;
+    document.getElementById('conn-lost')?.classList.remove('hidden');
+  },
+  onReconnected: () => {
+    netFrozen = false;
+    document.getElementById('conn-lost')?.classList.add('hidden');
+    if (gameState === 'playing' || gameState === 'wait') input.active = true;
+  },
+  onConnectionDead: () => {
+    netFrozen = false;
+    document.getElementById('conn-lost')?.classList.add('hidden');
+    net.active = false; net.roster = [];
+    returnToLobby();
+    hud.toast('📡 Sem conexão: você saiu da partida online.');
+  },
+});
+document.getElementById('wait-hud-leave')?.addEventListener('click', () => {
+  online?.leaveRoom();
+  returnToLobby();
+});
+document.getElementById('wait-hud-start')?.addEventListener('click', () => online?.send({ t: 'startNow' }));
+document.getElementById('wait-hud-copy')?.addEventListener('click', async () => {
+  const link = online?.inviteLink() || '';
+  try { await navigator.clipboard.writeText(link); hud.toast('🔗 Link de convite copiado!'); }
+  catch { hud.toast(link || 'Sem sala ainda.'); }
 });
 const btnDrop = document.getElementById('btn-drop');
 btnDrop.addEventListener('pointerdown', (e) => {
@@ -4680,6 +4896,9 @@ window.ILHA = {
   get plane() { return plane; },
   jump: () => { if (player) jumpFromPlane(player); },
   get online() { return online; },
+  get waitIsland() { return waitIsland; },
+  get netFrozen() { return netFrozen; },
+  forceDisconnect: () => { try { online?.ws?.close(); } catch { /* ignora */ } },
   get renderer() { return renderer; },
   get scene() { return scene; },
   get net() { return net; },

@@ -710,3 +710,23 @@ body:has(#btn-drop:not(.hidden)) #btn-fire-left { visibility: hidden; }
 
 /* 4.2: no avião o aviso é o drop-box; toast não briga com ele */
 body:has(#btn-drop:not(.hidden)) #toast { visibility:hidden; }
+
+/* ===== 5.0 ilha de espera 3D + conexão perdida ===== */
+#wait-hud { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:22; width:min(640px,94vw); pointer-events:none; }
+#wait-hud-card { pointer-events:auto; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; justify-content:center; text-align:center; background:rgba(7,32,47,.88); border:2px solid rgba(127,227,255,.65); border-radius:18px; padding:10px 14px; color:#e8f4fb; box-shadow:0 14px 40px rgba(0,0,0,.5); }
+#wait-hud-title { font-size:17px; color:#bfeaff; }
+#wait-hud-count { font-size:13.5px; font-weight:700; }
+#wait-hud-btns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+#wait-hud-btns button { pointer-events:auto; }
+#conn-lost { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,18,28,.62); }
+#conn-lost-card { width:min(420px,94vw); text-align:center; background:rgba(7,32,47,.97); border:2px solid #ffb300; border-radius:22px; padding:22px; color:#fff3d6; box-shadow:0 24px 60px rgba(0,0,0,.65); }
+#conn-lost-emoji { font-size:44px; animation:connPulse 1s ease-in-out infinite alternate; }
+#conn-lost-card b { font-size:21px; display:block; margin:6px 0; }
+#conn-lost-card p { line-height:1.5; }
+@keyframes connPulse { from { opacity:.45; transform:scale(.94); } to { opacity:1; transform:scale(1.06); } }
+/* Na ilha de espera só o joystick aparece da HUD (sem arma/botões de tiro) */
+body.waiting #hud > *:not(#touch-ui) { display:none !important; }
+body.waiting #touch-cluster, body.waiting #btn-fire-left { display:none !important; }
+#online-party { margin:8px 0; }
+
+#online-invite-banner { position:fixed; top:calc(12px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:35; background:rgba(7,32,47,.95); border:2px solid #ffd23f; color:#fff3d6; border-radius:16px; padding:12px 16px; font-weight:800; box-shadow:0 18px 44px rgba(0,0,0,.55); max-width:94vw; text-align:center; }
