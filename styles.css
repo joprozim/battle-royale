@@ -802,3 +802,42 @@ body:has(#menu:not(.hidden)) #admin-btn {
 @media (orientation: portrait) {
   body:has(#menu:not(.hidden)) #admin-btn { top: calc(106px + env(safe-area-inset-top)); }
 }
+
+/* 5.3: 👑 e 🚪 na borda ESQUERDA no meio da tela durante a partida/espera
+   (na direita ficavam atrás do cluster touch/minimapa e o dono não via).
+   No lobby o 👑 continua no topo-centro (regra do menu acima). */
+body:has(#hud:not(.hidden)) #admin-btn {
+  left: calc(8px + env(safe-area-inset-left)); right: auto;
+  top: calc(50% - 46px); transform: none;
+}
+#btn-leave-match { display:none; position:fixed; z-index:30;
+  left:calc(8px + env(safe-area-inset-left)); top:calc(50% + 2px);
+  width:38px; height:38px; padding:0; font-size:18px; line-height:1;
+  border-radius:11px; border:2px solid rgba(255,255,255,.55);
+  background:rgba(7,32,47,.82); color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.5); cursor:pointer; }
+body:has(#hud:not(.hidden)):not(.waiting):not(.spectating) #btn-leave-match { display:block; }
+body:has(#big-map:not(.hidden)) #btn-leave-match,
+body:has(#inventory-panel:not(.hidden)) #btn-leave-match,
+body:has(#conn-lost:not(.hidden)) #btn-leave-match,
+body.admin-open #btn-leave-match { display:none !important; }
+#btn-leave-match.confirm { width:auto; padding:0 12px; font-size:14px; font-weight:900;
+  background:rgba(190,30,30,.92); border-color:#ffb3ab; }
+@media (max-height:430px) {
+  #btn-leave-match { width:34px; height:34px; font-size:16px; }
+  body:has(#hud:not(.hidden)) #admin-btn { top: calc(50% - 42px); }
+}
+/* 5.3 mapa grande: tocar no minimapa abre; ✕ ou tocar fora fecha. */
+#minimap { pointer-events:auto; cursor:pointer; }
+#big-map { position:fixed; inset:0; z-index:44; display:flex; align-items:center; justify-content:center;
+  padding:10px; background:rgba(4,18,28,.72); }
+#big-map.hidden { display:none; }
+#big-map-card { width:min(94vmin, 620px); max-height:calc(100dvh - 20px); overflow-y:auto;
+  background:linear-gradient(160deg, rgba(7,42,60,.98), rgba(7,26,40,.98));
+  border:2px solid rgba(255,179,0,.8); border-radius:18px; padding:12px;
+  color:#fff3d6; box-shadow:0 24px 60px rgba(0,0,0,.7); }
+#big-map-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+#big-map-head b { font-size:17px; }
+#big-map-close { flex:none; width:36px; height:36px; border-radius:50%; border:none; cursor:pointer;
+  font-size:16px; font-weight:900; color:#fff; background:rgba(255,255,255,.16); }
+#big-map-canvas { display:block; width:100%; height:auto; border-radius:14px; background:#1d5f7a; }
+#big-map-legend { font-size:12.5px; text-align:center; margin-top:8px; color:#ffe9bd; }

@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.2';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.2';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=5.2';
-import { OnlineClient } from './online.js?v=5.2';
-import { AdminPanel } from './admin.js?v=5.2';
-import { WaitIsland } from './waitisland.js?v=5.2';
-import { getTexture } from './textures.js?v=5.2';
-import { buildWorld } from './world.js?v=5.2';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.2';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.2';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.2';
-import { Input } from './input.js?v=5.2';
-import { Hud } from './hud.js?v=5.2';
-import { unlockAudio, sfx } from './audio.js?v=5.2';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.2';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.2';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.2';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.2';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.2';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.2';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.3';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.3';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.3';
+import { OnlineClient } from './online.js?v=5.3';
+import { AdminPanel } from './admin.js?v=5.3';
+import { WaitIsland } from './waitisland.js?v=5.3';
+import { getTexture } from './textures.js?v=5.3';
+import { buildWorld } from './world.js?v=5.3';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.3';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.3';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.3';
+import { Input } from './input.js?v=5.3';
+import { Hud } from './hud.js?v=5.3';
+import { unlockAudio, sfx } from './audio.js?v=5.3';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.3';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.3';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.3';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.3';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.3';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.3';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -449,7 +449,7 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     dropTarget: null, jumpAt: 0, chute: null, shadowOn: true,
     // IA (3.0: habilidade/estado estratégico por bot)
     target: null, enemy: null, thinkT: rand(0, 0.3), strafeDir: 1, strafeT: 0,
-    burstPause: 0, walkPhase: rand(0, 6), stuckT: 0, lastPos: null,
+    burstPause: 0, walkPhase: rand(0, 6), stuckT: 0, lastPos: null, detour: null, detourSide: Math.random() < 0.5 ? -1 : 1, progT: 0, progDist: null, progTarget: null,
     skill: skillFromRoll(Math.random()), state: 'loot', reactT: 0, enemySince: 0,
     burstLeft: 0, barrierCd: 0, smokeCd: 0, peekT: rand(0, 1), coverPoint: null,
     lastSeen: null, lastSeenT: -99, lootPicked: 0, weaponUpgrades: 0, itemsUsed: 0,
@@ -639,7 +639,22 @@ function setupDrop() {
 
   player.dropState = 'plane';
   player.pos.set(startX, PLANE_ALT, startZ);
-  if (net.active && net.elapsed > 0) {
+  // 5.3: reabriu o jogo no meio da partida online — volta onde estava
+  // (posição/HP/queda do último estado guardado no servidor), visível.
+  const you = net.active ? net.restoreYou : null;
+  if (you && you.alive !== false && you.drop && you.drop !== 'plane') {
+    player.dropState = you.drop;
+    player.pos.set(you.x, Math.max(you.y || 0, 0), you.z);
+    if (Number.isFinite(you.hp)) player.hp = clamp(you.hp, 1, PLAYER_HP);
+    if (Number.isFinite(you.shield)) player.shield = clamp(you.shield, 0, 100);
+    player.yaw = you.yaw || 0;
+    player.fallVel = you.drop === 'landed' ? 0 : -9;
+    if (you.drop === 'landed') player.pos.y = groundHeight(player.pos, 30, collidersNear(player.pos.x, player.pos.z, 3));
+    player.parts.group.visible = true;
+    player.parts.group.position.copy(player.pos);
+    player.parts.group.rotation.set(you.drop === 'falling' ? -0.95 : you.drop === 'chute' ? -0.12 : 0, player.yaw, 0);
+    if (you.drop === 'landed') { camera.near = 0.1; camera.far = 1280; camera.updateProjectionMatrix(); }
+  } else if (net.active && net.elapsed > 0) {
     // Entrou no meio (convite): avião já está voando há net.elapsed segundos.
     plane.t = net.elapsed;
     plane.x = startX + dirX * PLANE_SPEED * plane.t;
@@ -650,15 +665,17 @@ function setupDrop() {
       player.dropState = 'falling';
       player.pos.set(Math.cos(a) * rr, 260, Math.sin(a) * rr);
       player.fallVel = -9;
-      player.parts.group.visible = true;
     }
   }
-  player.parts.group.visible = false;
+  // 5.3 BUG do personagem invisível: aqui tinha visible=false sem
+  // condição, apagando quem entrou caindo no meio da partida.
+  player.parts.group.visible = player.dropState !== 'plane';
+  if (player.dropState !== 'plane') player.parts.group.position.copy(player.pos);
   camYaw = Math.atan2(-dirX, -dirZ);
   camPitch = 0.42;
   planeCamYaw = Math.atan2(-dirX, -dirZ); // câmera ATRÁS do avião (2.5: sinal corrigido; arrastar orbita)
   planeCamPitch = 0.35;
-  player.yaw = camYaw;
+  if (player.dropState === 'plane') player.yaw = camYaw; else camYaw = player.yaw;
 
   // Ordem de salto embaralhada para os bots caírem espalhados.
   const order = bots.map((_, i) => i);
@@ -1659,6 +1676,7 @@ function endMatch(won, position) {
 
 // Volta para o lobby (loja, skins) sem recarregar a página.
 function returnToLobby() {
+  closeBigMap();
   spectateTarget = null;
   document.body.classList.remove('spectating');
   document.getElementById('spectate-bar')?.classList.add('hidden');
@@ -3575,7 +3593,9 @@ function updateBot(bot, dt) {
   bot.thinkT -= dt;
   if (bot.thinkT <= 0) {
     bot.thinkT = rand(0.18, 0.34);
+    const detourTarget = bot.detour ? bot.target : null;
     botThink(bot);
+    if (detourTarget) bot.target = detourTarget; // 5.3 desvio anti-preso manda até contornar
   }
 
   let dirX = 0, dirZ = 0, speed = 4.6;
@@ -3655,21 +3675,81 @@ function updateBot(bot, dt) {
       break;
     }
   }
+  // 5.3 separação: bot não anda colado em outro bot/jogador (aglomerado
+  // empurrando parede era metade do problema). Só vizinhos bem perto.
+  if (dirX || dirZ) {
+    const near = [];
+    for (const o of bots) {
+      if (o === bot || !o.alive || o.dropState !== 'landed') continue;
+      const dx = o.pos.x - bot.pos.x, dz = o.pos.z - bot.pos.z;
+      if (dx * dx + dz * dz < 7.3) near.push(o.pos);
+    }
+    if (player.alive && player.dropState === 'landed') {
+      const dx = player.pos.x - bot.pos.x, dz = player.pos.z - bot.pos.z;
+      if (dx * dx + dz * dz < 7.3) near.push(player.pos);
+    }
+    if (near.length) {
+      const sep = separationVector(bot.pos, near, 2.4);
+      dirX += sep.x * 1.6; dirZ += sep.z * 1.6;
+      const l = Math.hypot(dirX, dirZ);
+      if (l > 0.01) { dirX /= l; dirZ /= l; }
+    }
+  }
   const beforeX = bot.pos.x, beforeZ = bot.pos.z;
   moveCombatant(bot, dirX, dirZ, speed, dt);
-  // Se ficou preso numa parede, pula e muda de destino
-  if ((dirX || dirZ) && Math.hypot(bot.pos.x - beforeX, bot.pos.z - beforeZ) < speed * dt * 0.25) {
+  // 5.3 anti-preso de verdade: além de "não andou", mede o PROGRESSO
+  // rumo ao alvo numa janela (deslizar ao longo da parede andava, mas
+  // não chegava — e o bot ficava lá pra sempre). Preso = desvio lateral
+  // persistente (lado fixo do bot, sem oscilar) guardando o destino
+  // final pra retomar depois de contornar.
+  const wantMove = !!(dirX || dirZ) && speed > 2;
+  const moved = Math.hypot(bot.pos.x - beforeX, bot.pos.z - beforeZ);
+  let stuckNow = false;
+  if (wantMove && moved < speed * dt * 0.25) {
     bot.stuckT += dt;
-    if (bot.stuckT > 0.45) {
-      tryJump(bot, dirX, dirZ); // 3.2: cerca/caixa baixa vira vault
-      // Desvia pela lateral e tenta de novo (porta/parede), sem desistir do loot.
-      const side = Math.random() < 0.5 ? -1 : 1;
-      bot.target = { x: bot.pos.x - dirZ * side * 9 + dirX * 4, z: bot.pos.z + dirX * side * 9 + dirZ * 4 };
-      bot.afterDoor = null;
-      bot.stuckT = 0;
+    stuckNow = bot.stuckT > 0.45;
+  } else bot.stuckT = 0;
+  const goal = bot.detour?.final || bot.target;
+  if (wantMove && goal && !enemy) {
+    const dNow = Math.hypot(goal.x - bot.pos.x, goal.z - bot.pos.z);
+    if (bot.progTarget !== goal || bot.progDist === null) {
+      bot.progTarget = goal; bot.progDist = dNow; bot.progT = 0;
+    } else {
+      bot.progT += dt;
+      if (bot.progT >= 1.2) {
+        if (dNow > 5 && isStuckProgress(bot.progDist, dNow, bot.progT, speed)) stuckNow = true;
+        bot.progDist = dNow; bot.progT = 0;
+      }
     }
-  } else {
-    bot.stuckT = 0;
+  } else { bot.progDist = null; bot.progTarget = null; bot.progT = 0; }
+  if (stuckNow && wantMove) {
+    tryJump(bot, dirX, dirZ); // cerca/caixa baixa vira vault
+    if (!bot.detour) {
+      const final = bot.afterDoor || bot.target;
+      // Parede comprida: cada novo desvio vai mais longe lateralmente.
+      bot.detourCount = (bot.detourCount || 0) + 1;
+      const lateral = Math.min(40, 13 + (bot.detourCount - 1) * 11);
+      const wp = detourPoint(bot.pos, dirX, dirZ, bot.detourSide, lateral, 6);
+      bot.detour = { x: wp.x, z: wp.z, final, afterDoor: bot.afterDoor, until: matchTime + 6 };
+      bot.target = { x: wp.x, z: wp.z };
+      bot.afterDoor = null;
+    } else {
+      // Desvio também travou: troca de lado e tenta mais longe.
+      bot.detourSide *= -1;
+      const wp = detourPoint(bot.pos, dirX, dirZ, bot.detourSide, 22, 4);
+      bot.detour.x = wp.x; bot.detour.z = wp.z; bot.detour.until = matchTime + 6;
+      bot.target = { x: wp.x, z: wp.z };
+    }
+    bot.stuckT = 0; bot.progDist = null; bot.progTarget = null; bot.progT = 0;
+  }
+  if (bot.detour && (matchTime > bot.detour.until ||
+      Math.hypot(bot.pos.x - bot.detour.x, bot.pos.z - bot.detour.z) < 3)) {
+    // Contornou: retoma o destino original (loot/porta/zona).
+    if (bot.detour.final) bot.target = bot.detour.final;
+    if (!bot.detour.final || Math.hypot(bot.pos.x - bot.detour.final.x, bot.pos.z - bot.detour.final.z) < 8) bot.detourCount = 0;
+    bot.afterDoor = bot.detour.afterDoor || null;
+    bot.detour = null;
+    bot.progDist = null; bot.progTarget = null; bot.progT = 0;
   }
 }
 
@@ -3997,8 +4077,17 @@ function startOnlineMatch(data) {
     hud.centerMessage('🟢 Reconectado! De volta à partida.', 2.2);
     return;
   }
+  if (data.youDead && gameState !== 'playing' && gameState !== 'spectate') {
+    // 5.3: reabriu depois de já ter morrido naquela partida — lobby
+    // limpo, nada de fantasma caindo invisível.
+    online?.leaveRoom();
+    returnToLobby();
+    hud.toast('💀 Você já tinha caído naquela partida. Bora pra próxima!');
+    return;
+  }
   exitWaitUI();
   net.active = true;
+  net.restoreYou = data.you || null; // 5.3 posição guardada no servidor
   net.seed = (data.seed >>> 0) || 1;
   net.myId = data.myId || online?.profile?.id || null;
   net.host = data.hostId === net.myId;
@@ -4589,6 +4678,7 @@ function animate() {
         x: plane.x, z: plane.z, active: player.dropState === 'plane',
       } : null,
       vehicles.filter((v) => Math.hypot(v.x - player.pos.x, v.z - player.pos.z) < 240).slice(0, 14), bosses, pings, santaNpc); // 4.2 só veículos perto // 3.5 🎅 no minimapa
+      if (bigMapOpen) drawBigMap();
       }
     }
   }
@@ -4637,6 +4727,116 @@ document.getElementById('btn-again').addEventListener('click', () => {
 document.getElementById('btn-lobby')?.addEventListener('click', returnToLobby);
 document.getElementById('btn-spectate')?.addEventListener('click', () => { unlockAudio(); startSpectate(); });
 document.getElementById('btn-spectate-leave')?.addEventListener('click', returnToLobby);
+
+// 5.3 sair da partida durante o jogo (solo e online): toque 1 pede
+// confirmação no próprio botão, toque 2 sai pro lobby.
+let leaveConfirmUntil = 0;
+const btnLeaveMatch = document.getElementById('btn-leave-match');
+btnLeaveMatch?.addEventListener('click', () => {
+  if (Date.now() < leaveConfirmUntil) {
+    leaveConfirmUntil = 0;
+    btnLeaveMatch.classList.remove('confirm');
+    btnLeaveMatch.textContent = '🚪';
+    closeBigMap();
+    returnToLobby(); // online: leaveRoom dentro do returnToLobby
+    hud.toast('🚪 Você saiu da partida.');
+  } else {
+    leaveConfirmUntil = Date.now() + 5000;
+    btnLeaveMatch.classList.add('confirm');
+    btnLeaveMatch.textContent = 'Sair?';
+    setTimeout(() => {
+      if (Date.now() >= leaveConfirmUntil) {
+        btnLeaveMatch.classList.remove('confirm');
+        btnLeaveMatch.textContent = '🚪';
+      }
+    }, 5100);
+  }
+});
+
+// 5.3 mapa grande: tocar/clicar no minimapa abre; ✕, tocar fora, M ou
+// Esc fecham. Desenha jogador, zona/próxima, cidade, pings, boss, drop.
+let bigMapOpen = false;
+function drawBigMap() {
+  const c = document.getElementById('big-map-canvas');
+  if (!c || !player || !zone) return;
+  const ctx = c.getContext('2d');
+  const S = c.width;
+  const scale = S / (MAP_RADIUS * 2.15);
+  const toMap = (x, z) => [S / 2 + x * scale, S / 2 + z * scale];
+  ctx.clearRect(0, 0, S, S);
+  ctx.fillStyle = '#1d5f7a'; ctx.fillRect(0, 0, S, S); // mar
+  ctx.fillStyle = '#67b34d';
+  ctx.beginPath(); ctx.arc(S / 2, S / 2, MAP_RADIUS * scale, 0, Math.PI * 2); ctx.fill();
+  const [cx0, cy0] = toMap(CITY.minX, CITY.minZ);
+  const [cx1, cy1] = toMap(CITY.maxX, CITY.maxZ);
+  ctx.fillStyle = 'rgba(120,130,140,.9)'; ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+  ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('🏙️ NOVA LARANJA', (cx0 + cx1) / 2, (cy0 + cy1) / 2 + 7);
+  ctx.font = '900 20px system-ui, sans-serif';
+  ctx.fillText('🎄 Praça', ...toMap(0, 120));
+  const [zx, zy] = toMap(zone.x, zone.z);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(zx, zy, zone.r * scale, 0, Math.PI * 2); ctx.stroke();
+  if (zone.mode === 'encolhendo' && zone.toR) {
+    const [nx, ny] = toMap(zone.toX, zone.toZ);
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(nx, ny, zone.toR * scale, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (plane && !plane.gone) {
+    const [x1, y1] = toMap(plane.startX, plane.startZ);
+    const [x2, y2] = toMap(plane.endX, plane.endZ);
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4; ctx.setLineDash([14, 11]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const drop = airdrops.find((d) => !d.taken);
+  if (drop) {
+    const [ax, ay] = toMap(drop.x, drop.z);
+    ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#7a4d00'; ctx.lineWidth = 3;
+    ctx.fillRect(ax - 13, ay - 13, 26, 26); ctx.strokeRect(ax - 13, ay - 13, 26, 26);
+  }
+  ctx.font = '34px system-ui, sans-serif';
+  for (const b of bosses) {
+    if (!b.alive) continue;
+    const [bx, by] = toMap(b.pos.x, b.pos.z);
+    ctx.fillText(b.minimapIcon || '👑', bx, by + 12);
+  }
+  if (santaNpc && santaNpc.alive) {
+    const [sx, sy] = toMap(santaNpc.pos.x, santaNpc.pos.z);
+    ctx.fillText('🎅', sx, sy + 12);
+  }
+  const icons = { inimigo: '⚔️', perigo: '⚠️', loot: '📦', ir: '📍' };
+  for (const pg of pings) {
+    const [mx, my] = toMap(pg.x, pg.z);
+    ctx.fillText(icons[pg.kind] || '📍', mx, my + 12);
+  }
+  const [px, py] = toMap(player.pos.x, player.pos.z);
+  ctx.save(); ctx.translate(px, py); ctx.rotate(-camYaw);
+  ctx.fillStyle = '#ff7b1c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(16, 17); ctx.lineTo(-16, 17); ctx.closePath();
+  ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function openBigMap() {
+  if (gameState !== 'playing' && gameState !== 'spectate') return;
+  bigMapOpen = true;
+  document.getElementById('big-map')?.classList.remove('hidden');
+  drawBigMap();
+}
+function closeBigMap() {
+  bigMapOpen = false;
+  document.getElementById('big-map')?.classList.add('hidden');
+}
+document.getElementById('minimap')?.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  if (bigMapOpen) closeBigMap(); else openBigMap();
+});
+document.getElementById('big-map-close')?.addEventListener('click', closeBigMap);
+document.getElementById('big-map')?.addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'big-map') closeBigMap(); // tocar fora fecha
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM') { if (bigMapOpen) closeBigMap(); else openBigMap(); }
+  if (e.code === 'Escape' && bigMapOpen) closeBigMap();
+});
 
 // ---------- Loja de skins (1.4) ----------
 const fmtCoins = (n) => n.toLocaleString('pt-BR');
@@ -5295,6 +5495,7 @@ window.ILHA = {
   get waitIsland() { return waitIsland; },
   get netFrozen() { return netFrozen; },
   get spectateTarget() { return spectateTarget; },
+  get bigMapOpen() { return bigMapOpen; }, openBigMap, closeBigMap, drawBigMap, returnToLobby, startOnlineMatch,
   startSpectate, damagePlayer: (amt, atk) => damage(player, amt, atk),
   forceDisconnect: () => { try { online?.ws?.close(); } catch { /* ignora */ } },
   get renderer() { return renderer; },

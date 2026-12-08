@@ -167,3 +167,41 @@ export function firePlan({ distToPlayer = Infinity, enemyIsPlayer = false, isBos
   }
   return { burst: [5, 9], pause: [0.9 * calm, 2.0 * calm], audible: true, tracer: true, soundGain: 0.8 };
 }
+
+// 5.3 anti-preso/anti-aglomerado (feedback: bots juntos andando contra
+// parede). Funções puras usadas pelo updateBot e pela simulação.
+// Separação: empurrão pra longe de quem está perto demais (< radius),
+// mais forte quanto mais colado. Retorna vetor (não normalizado).
+export function separationVector(pos, others, radius = 2.4) {
+  let x = 0, z = 0;
+  for (const o of others) {
+    const dx = pos.x - o.x, dz = pos.z - o.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > radius * radius) continue;
+    if (d2 < 0.0001) { x += 1; continue; } // colado exato: empurra p/ +x
+    const d = Math.sqrt(d2);
+    const w = (radius - d) / radius; // 1 colado -> 0 na borda
+    x += (dx / d) * w * w;
+    z += (dz / d) * w * w;
+  }
+  return { x, z };
+}
+
+// Desvio anti-preso: ponto lateral (perpendicular à direção desejada,
+// lado fixo por bot p/ não oscilar) + um pouco pra frente, pra contornar
+// a parede/casa em vez de ficar empurrando. side = -1 ou 1.
+export function detourPoint(pos, dirX, dirZ, side = 1, lateral = 13, forward = 6) {
+  const len = Math.hypot(dirX, dirZ) || 1;
+  const ux = dirX / len, uz = dirZ / len;
+  return {
+    x: pos.x + (-uz * side) * lateral + ux * forward,
+    z: pos.z + (ux * side) * lateral + uz * forward,
+  };
+}
+
+// Progresso real rumo ao alvo numa janela: se a distância ao alvo quase
+// não diminuiu (deslizando na parede conta como preso), está preso.
+export function isStuckProgress(distBefore, distNow, windowSec, speed) {
+  if (!(windowSec > 0) || !(speed > 0)) return false;
+  return (distBefore - distNow) < speed * windowSec * 0.22;
+}

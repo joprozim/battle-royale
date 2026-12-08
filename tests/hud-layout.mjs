@@ -52,8 +52,10 @@ const CHECK = () => {
   // só os elementos dele contam (o resto está atrás do modal).
   const modal = !document.getElementById('admin-panel')?.classList.contains('hidden')
     ? document.getElementById('admin-panel')
-    : !document.getElementById('inventory-panel')?.classList.contains('hidden')
-      ? document.getElementById('inventory-panel') : null;
+    : !document.getElementById('big-map')?.classList.contains('hidden')
+      ? document.getElementById('big-map')
+      : !document.getElementById('inventory-panel')?.classList.contains('hidden')
+        ? document.getElementById('inventory-panel') : null;
   const els = [...document.querySelectorAll(SEL)].filter(el => {
     if (modal && !modal.contains(el)) return false;
     if (el.closest('.hidden')) return false;
@@ -152,6 +154,24 @@ for (const [w, h] of VIEWPORTS) {
   await report('hud-avisos');
   await page.evaluate(() => clearInterval(window.__avisos));
   if (SHOTS) await page.screenshot({ path: `${SHOT_DIR}/layout351-hud-${tag}.png`, timeout: 60000 });
+  // 5.3: 👑 admin + 🚪 sair visíveis NA PARTIDA (borda esquerda)
+  const inMatchBtns = await page.evaluate(() => {
+    const vis = (id) => { const el = document.getElementById(id); if (!el) return false;
+      const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+      return cs.display !== 'none' && r.width >= 8 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; };
+    return { admin: vis('admin-btn'), leave: vis('btn-leave-match') };
+  });
+  if (!inMatchBtns.admin || !inMatchBtns.leave) {
+    totalProblems++;
+    console.log(`${tag} hud-botoes: PROBLEMA admin=${inMatchBtns.admin} sair=${inMatchBtns.leave}`);
+  } else console.log(`${tag} hud-botoes: 0 problema(s)`);
+  // 5.3: mapa grande abre tocando no minimapa, fecha no ✕
+  await page.evaluate(() => document.getElementById('minimap')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await page.waitForTimeout(350);
+  await report('mapa-grande');
+  if (SHOTS) await page.screenshot({ path: `${SHOT_DIR}/layout53-mapa-${tag}.png`, timeout: 60000 });
+  await page.evaluate(() => document.getElementById('big-map-close')?.click());
+  await page.waitForTimeout(200);
   // inventário na partida
   await page.evaluate(() => document.getElementById('btn-inventory')?.click());
   await page.waitForTimeout(350);

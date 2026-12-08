@@ -666,7 +666,7 @@ function createGameServer(options = {}) {
     };
   }
 
-  function matchStartPayload(room) {
+  function matchStartPayload(room, forId = null) {
     const elapsed = room.startedAt
       ? Math.max(0, Math.round(((Date.now() - room.startedAt) / 1000) * 10) / 10)
       : 0;
@@ -687,6 +687,11 @@ function createGameServer(options = {}) {
       takenLoot: [...room.takenLoot],
       deadHumans: [...room.deadHumans],
       deadBots: [...room.deadBots],
+      // 5.3: quem reabre o jogo no meio da partida volta onde estava
+      // (posição/HP/estado de queda guardados do último 'state'), em vez
+      // de renascer caindo invisível. you=null em partida nova.
+      you: forId ? (room.humans.get(forId)?.lastState || null) : null,
+      youDead: forId ? room.deadHumans.has(forId) : false,
     };
   }
 
@@ -965,7 +970,7 @@ function createGameServer(options = {}) {
     if (room.state === 'waiting' || room.state === 'countdown') {
       broadcastRoom(room);
     } else if (room.state === 'playing') {
-      send(conn, matchStartPayload(room)); // volta pra partida com o tempo decorrido
+      send(conn, matchStartPayload(room, player.id)); // volta pra partida onde estava (5.3)
     } else {
       removeHuman(room, player.id); // partida encerrada: libera pro lobby
       send(conn, { t: 'leftRoom' });
@@ -1405,7 +1410,7 @@ function createGameServer(options = {}) {
         member.skin = skin;
         member.conn = conn;
       }
-      if (room.state === 'playing') send(conn, matchStartPayload(room));
+      if (room.state === 'playing') send(conn, matchStartPayload(room, player.id));
       else if (room.state === 'ended') sendError(conn, 'Essa partida já terminou.');
       else broadcastRoom(room);
       return;
@@ -1418,7 +1423,7 @@ function createGameServer(options = {}) {
     addHuman(room, player, skin, conn);
     if (room.state === 'playing') {
       // Entrou no meio substituindo um bot: recebe o estado da partida.
-      send(conn, matchStartPayload(room));
+      send(conn, matchStartPayload(room, player.id));
     } else {
       scheduleBotFill(room);
       broadcastRoom(room);
@@ -1545,7 +1550,7 @@ function createGameServer(options = {}) {
               member.speedStrikes = (member.speedStrikes || 0) + 1;
             }
           }
-          member.lastState = { x: s.x, z: s.z, drop: s.drop, at: now };
+          member.lastState = { x: s.x, y: s.y, z: s.z, yaw: s.yaw, hp: s.hp, shield: s.shield, drop: s.drop, alive: s.alive, weapon: s.weapon, at: now }; // 5.3 restauração
         }
         broadcastToRoom(room, { t: 'state', id: player.id, s }, player.id);
         break;
@@ -2041,7 +2046,7 @@ function createGameServer(options = {}) {
       res.end(JSON.stringify({
         ok: true,
         game: 'ilha-laranja',
-        version: '5.2',
+        version: '5.3',
         rooms: rooms.size,
         players: online.size,
       }));

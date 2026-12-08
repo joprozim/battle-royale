@@ -374,6 +374,8 @@ async function main() {
     check(betoReStart.deadBots.includes(1), 'reconexão sabe dos bots mortos (deadBots)');
     check(betoReStart.takenLoot.includes('loot-1'), 'reconexão sabe do loot pego (takenLoot)');
     check(betoReStart.botNames.length === 97 && betoReStart.botNames[0] === anaStart.botNames[0], 'reconexão recebe os mesmos botNames');
+    check(betoReStart.you && betoReStart.you.hp === 77 && betoReStart.you.drop === 'landed' && betoReStart.you.x > 700, '5.3 reconexão traz posição/HP guardados (you) pra voltar onde estava');
+    check(betoReStart.youDead === false, '5.3 reconexão sabe que você não morreu (youDead=false)');
 
     betoBack.send({
       t: 'state',
