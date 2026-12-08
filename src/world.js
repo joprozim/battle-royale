@@ -1,10 +1,12 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=4.0.1';
-import { MAP_SIZE, CITY, inCity } from './config.js?v=4.0.1';
+import { seededRng } from './utils.js?v=4.1';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=4.1';
 
 // 4.0: Standard (rugosidade alta) = luz quente com brilho suave do sol.
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.03, ...opts });
+// 4.1 anti-z-fighting: camadas do chão ganham polygonOffset por ordem
+const groundMat = (color, layer, opts = {}) => mat(color, { polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer * 2, ...opts });
 
 // 2.1: texturas procedurais desenhadas em canvas (nenhuma imagem externa).
 // Pequenas (128px) e repetidas: visual novo sem custo de download/FPS.
@@ -16,7 +18,7 @@ function makeTexture(draw, repeat = 1) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4; // 3.2: chão/parede em ângulo rasante sem borrão
+  tex.anisotropy = 8; // 3.2: chão/parede em ângulo rasante sem borrão
   return tex;
 }
 const speckle = (ctx, size, colors, n, rMin, rMax, seed = 7) => {
@@ -308,7 +310,7 @@ export function buildWorld(scene, seed = 20261206) {
     const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 782;
     patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 5 + rng() * 13 });
   }
-  const patchMesh = instanced(new THREE.CircleGeometry(1, 10), mat(0xffffff),
+  const patchMesh = instanced(new THREE.CircleGeometry(1, 10), groundMat(0xffffff, 1),
     patches, patches.map((_, i) => [0x4da838, 0x68bd46, 0x8fc94e, 0x3f9e34][i % 4]));
   patchMesh.castShadow = false;
   scene.add(patchMesh);
@@ -319,10 +321,10 @@ export function buildWorld(scene, seed = 20261206) {
   const avenueT = [], dirtT = [];
   [[1480, 12, 0, 0], [12, 1480, 0, 0], [1165, 10, -126, 367], [10, 1165, 391, -104], [1030, 10, 104, -444], [10, 1030, -444, 79], [885, 9, -394, -394], [9, 885, 473, 379], [850, 9, -522, 522], [9, 850, 570, -364], [760, 8, -610, 120], [8, 760, 610, -120]]
     .forEach(([w, d, x, z], i) => (i < 2 ? avenueT : dirtT).push({ x, y: 0.035, z, sx: w, sy: 0.07, sz: d }));
-  const avenueMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.asphalt }), avenueT);
+  const avenueMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: TEX.asphalt }), avenueT);
   avenueMesh.castShadow = false;
   scene.add(avenueMesh);
-  const dirtMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.road }), dirtT);
+  const dirtMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: TEX.road }), dirtT);
   dirtMesh.castShadow = false;
   scene.add(dirtMesh);
 
@@ -333,7 +335,7 @@ export function buildWorld(scene, seed = 20261206) {
     sidewalks.push({ x: 0, y: 0.075, z: side * 7.4, sx: 1480, sy: 0.05, sz: 2.6 });
     sidewalks.push({ x: side * 7.4, y: 0.075, z: 0, sx: 2.6, sy: 0.05, sz: 1480 });
   }
-  const sidewalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.concrete }), sidewalks);
+  const sidewalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 3, { map: TEX.concrete }), sidewalks);
   sidewalkMesh.castShadow = false;
   scene.add(sidewalkMesh);
   const crosswalks = [];
@@ -343,7 +345,7 @@ export function buildWorld(scene, seed = 20261206) {
   for (const cz of [-18, 18, 58]) {
     for (let i = -4; i <= 4; i++) crosswalks.push({ x: i * 1.25, y: 0.095, z: cz, sx: 0.62, sy: 0.035, sz: 3.2 });
   }
-  const crosswalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xf8f4e8), crosswalks);
+  const crosswalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xf8f4e8, 4), crosswalks);
   crosswalkMesh.castShadow = false;
   scene.add(crosswalkMesh);
 
@@ -355,7 +357,7 @@ export function buildWorld(scene, seed = 20261206) {
       dashes.push({ x: 0, y: 0.085, z: t, sx: 0.45, sy: 0.03, sz: 3.4 });
     }
   }
-  const dashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffd23f, { emissive: 0x664d00, emissiveIntensity: 0.35 }), dashes);
+  const dashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffd23f, 4, { emissive: 0x664d00, emissiveIntensity: 0.35 }), dashes);
   dashMesh.castShadow = false;
   scene.add(dashMesh);
 
@@ -717,7 +719,7 @@ export function buildWorld(scene, seed = 20261206) {
     }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   };
   const citySignTexture = (text, bg, fg = '#ffffff') => {
@@ -958,13 +960,13 @@ export function buildWorld(scene, seed = 20261206) {
     scene.add(sign);
   });
   // Meshes instanciadas da cidade (poucos draw calls p/ um bairro inteiro)
-  const cityAsphaltMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.asphalt }), cityAsphalt);
+  const cityAsphaltMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: TEX.asphalt }), cityAsphalt);
   cityAsphaltMesh.castShadow = false;
   scene.add(cityAsphaltMesh);
-  const citySideMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xd9d2c2, { map: TEX.concrete }), citySidewalk);
+  const citySideMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xd9d2c2, 3, { map: TEX.concrete }), citySidewalk);
   citySideMesh.castShadow = false;
   scene.add(citySideMesh);
-  const cityDashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffd23f), [...cityDashes, ...cityCross]);
+  const cityDashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffd23f, 4), [...cityDashes, ...cityCross]);
   cityDashMesh.castShadow = false;
   scene.add(cityDashMesh);
   for (const [cls, rows] of [['baixa', 6], ['media', 10], ['alta', 16]]) {
@@ -1461,7 +1463,7 @@ export function buildWorld(scene, seed = 20261206) {
     snowAt(58, 16, 26, 46); snowAt(215, -165, 44, 120);
     for (const v of villages) snowAt(v.x, v.z, 7, 52);
     const snowMesh = instanced(new THREE.CircleGeometry(1, 12),
-      new THREE.MeshStandardMaterial({ color: 0xf4f9ff, roughness: 0.6, transparent: true, opacity: 0.92 }), snowT);
+      new THREE.MeshStandardMaterial({ color: 0xf4f9ff, roughness: 0.6, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), snowT);
     snowMesh.castShadow = false; snowMesh.receiveShadow = true;
     scene.add(snowMesh);
     // Trenó decorativo na Praça (perto da árvore; Papai Noel fica aqui)

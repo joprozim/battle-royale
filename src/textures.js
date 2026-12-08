@@ -209,7 +209,7 @@ export function getTexture(name) {
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4; // 3.0: menos borrão em ângulo rasante, custo baixo
+  tex.anisotropy = 8; // 3.0: menos borrão em ângulo rasante, custo baixo
   cache.set(name, tex);
   return tex;
 }

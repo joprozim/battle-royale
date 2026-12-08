@@ -5,7 +5,7 @@
 // window — não no botão — então segurar o botão de atirar e arrastar o dedo
 // para fora dele continua atirando e girando a mira, ao mesmo tempo em que
 // outro dedo usa o joystick e um terceiro ajusta a mira arrastando a tela.
-import { clamp } from './utils.js?v=4.0.1';
+import { clamp } from './utils.js?v=4.1';
 
 const LOOK_FACTOR = 2.4;  // multiplicador do arrasto de olhar no celular
 const FIRE_FACTOR = 2.3;  // idem arrastando com o dedo no botão de atirar

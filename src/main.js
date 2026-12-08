@@ -1,23 +1,23 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=4.0.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=4.0.1';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=4.0.1';
-import { OnlineClient } from './online.js?v=4.0.1';
-import { getTexture } from './textures.js?v=4.0.1';
-import { buildWorld } from './world.js?v=4.0.1';
-import { makeCharacter } from './character.js?v=4.0.1';
-import { createVehicles, syncVehicle } from './vehicles.js?v=4.0.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=4.0.1';
-import { Input } from './input.js?v=4.0.1';
-import { Hud } from './hud.js?v=4.0.1';
-import { unlockAudio, sfx } from './audio.js?v=4.0.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=4.0.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=4.0.1';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=4.0.1';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=4.0.1';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=4.0.1';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=4.0.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=4.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=4.1';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=4.1';
+import { OnlineClient } from './online.js?v=4.1';
+import { getTexture } from './textures.js?v=4.1';
+import { buildWorld } from './world.js?v=4.1';
+import { makeCharacter } from './character.js?v=4.1';
+import { createVehicles, syncVehicle } from './vehicles.js?v=4.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=4.1';
+import { Input } from './input.js?v=4.1';
+import { Hud } from './hud.js?v=4.1';
+import { unlockAudio, sfx } from './audio.js?v=4.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=4.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=4.1';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=4.1';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=4.1';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=4.1';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=4.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -233,6 +233,7 @@ let player = null;
 let bots = [];
 let lootItems = [];
 let barriers = [];
+let explosiveBarrels = []; // 4.1 barris vermelhos atiráveis
 const launchPads = []; // 3.4 trampolins colocados no chão
 let allColliders = world.colliders.slice();
 let zone = null;
@@ -301,7 +302,7 @@ const input = new Input(canvas, onAction);
 const GRID_CELL = 24;
 let colliderGrid = new Map();
 function refreshColliders() {
-  allColliders = world.colliders.concat(barriers.map((b) => b.collider));
+  allColliders = world.colliders.concat(barriers.map((b) => b.collider), explosiveBarrels.map((b) => b.collider));
   colliderGrid = new Map();
   for (const c of allColliders) {
     const cx1 = Math.floor(c.minX / GRID_CELL), cx2 = Math.floor(c.maxX / GRID_CELL);
@@ -437,9 +438,9 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
 }
 
 // ---------- Avião e salto de paraquedas ----------
-const PLANE_ALT = 150;   // altura do avião
-const CHUTE_ALT = 52;    // paraquedas abre sozinho aqui (2.2: queda mais rápida)
-const PLANE_SPEED = 56;  // m/s cruzando a ilha
+const PLANE_ALT = 300;   // 4.1: avião bem alto estilo BR (era 150)
+const CHUTE_ALT = 68;    // 4.1: paraquedas abre aqui
+const PLANE_SPEED = 64;  // m/s cruzando a ilha
 
 function makePlaneMesh() {
   const g = new THREE.Group();
@@ -612,7 +613,7 @@ function setupDrop() {
     x: startX, z: startZ,
   };
   dropSoundT = 0;
-  camera.far = 2100;
+  camera.near = 1.2; camera.far = 2600; // 4.1: near alto no voo = depth preciso, sem piscar
   camera.updateProjectionMatrix();
 
   player.dropState = 'plane';
@@ -626,7 +627,7 @@ function setupDrop() {
       // Avião já foi: cai de paraquedas num ponto da ilha.
       const a = mrand(0, Math.PI * 2), rr = mrand(60, 420);
       player.dropState = 'falling';
-      player.pos.set(Math.cos(a) * rr, 130, Math.sin(a) * rr);
+      player.pos.set(Math.cos(a) * rr, 260, Math.sin(a) * rr);
       player.fallVel = -9;
       player.parts.group.visible = true;
     }
@@ -714,7 +715,7 @@ function landCombatant(c) {
     hud.setDrop('', false);
     hud.centerMessage('🪂 Você pousou! Pegue loot e sobreviva!', 2.4);
     sfx.land();
-    camera.far = 1280; // depois do pouso, desenha menos longe = mais FPS (mapa 1700)
+    camera.near = 0.1; camera.far = 1280; // pousado: near baixo p/ arma/parede perto
     camera.updateProjectionMatrix();
     prevFiring = input.firing;
   }
@@ -724,7 +725,7 @@ function landCombatant(c) {
 // desiredVX/VZ = velocidade horizontal que o controle/IA quer.
 function updateDropPhysics(c, dt, desiredVX, desiredVZ) {
   const inChute = c.dropState === 'chute';
-  const targetFall = inChute ? -9.5 : -52; // 2.2: queda livre bem mais rápida
+  const targetFall = inChute ? -10.5 : -64; // 4.1: de 300m sem ficar chato (~4s livre + ~6s paraquedas)
   const accel = inChute ? 30 : 72;
   c.fallVel += clamp(targetFall - c.fallVel, -accel * dt, accel * dt);
   const blend = Math.min(1, dt * (inChute ? 2.6 : 1.5));
@@ -804,7 +805,7 @@ function updatePlayerDrop(dt) {
     const sensP = input.isTouch ? 0.0052 : 0.0032;
     planeCamYaw -= look.dx * sensP;
     planeCamPitch = clamp(planeCamPitch + look.dy * sensP, -0.25, 1.15);
-    const distP = 40;
+    const distP = 46;
     const camGoal = new THREE.Vector3(
       plane.x + Math.sin(planeCamYaw) * Math.cos(planeCamPitch) * distP,
       PLANE_ALT + Math.sin(planeCamPitch) * distP + 4,
@@ -823,7 +824,7 @@ function updatePlayerDrop(dt) {
   player.yaw = camYaw;
   const mv = input.moveVector();
   const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
-  const maxSpeed = player.dropState === 'chute' ? 16 : 31; // 2.2: controla melhor a queda
+  const maxSpeed = player.dropState === 'chute' ? 18 : 38; // 4.1: glide maior de 300m
   const desiredVX = (-sin * mv.y + cos * mv.x) * maxSpeed;
   const desiredVZ = (-cos * mv.y - sin * mv.x) * maxSpeed;
   updateDropPhysics(player, dt, desiredVX, desiredVZ);
@@ -834,7 +835,14 @@ function updatePlayerDrop(dt) {
       : `🪂 Queda livre · ${Math.max(0, Math.round(player.pos.y))} m`,
     false,
   );
-  const back = player.dropState === 'chute' ? 8.5 : 10.5;
+  // 4.1 sensação de queda: FOV abre na queda livre + partículas de vento
+  const fovGoal = player.dropState === 'chute' ? 70 : 78;
+  camera.fov += (fovGoal - camera.fov) * Math.min(1, dt * 3);
+  camera.updateProjectionMatrix();
+  if (player.dropState === 'falling' && Math.random() < dt * 22) {
+    spawnParticles({ x: player.pos.x + rand(-2.5, 2.5), y: player.pos.y + rand(-1, 2), z: player.pos.z + rand(-2.5, 2.5) }, 0xffffff, 1, 0.4, 0.35, 6);
+  }
+  const back = player.dropState === 'chute' ? 9.5 : 11.5;
   const dropCamGoal = new THREE.Vector3(
     player.pos.x + Math.sin(camYaw) * back,
     player.pos.y + 4.2,
@@ -1383,7 +1391,7 @@ function spawnLoot() {
 }
 function resetMatch() {
   clearDynamicGroup(); // 2.5: libera GPU da partida anterior (sem vazamento)
-  bots = []; lootItems = []; barriers = []; bosses = []; targetList = []; santaNpc = null; santaGiftGiven = false;
+  bots = []; lootItems = []; barriers = []; explosiveBarrels = []; bosses = []; targetList = []; santaNpc = null; santaGiftGiven = false;
   lootVisible = [];
   refreshColliders();
   shotsOnMap = [];
@@ -1440,7 +1448,7 @@ function resetMatch() {
     const c = makeCombatant(r.name || 'Jogador', false, rSkin ? rSkin.camisa : 0x3498db, { x: 0, z: 0 }, rSkin);
     c.isRemote = true;
     c.netId = r.id;
-    c.netTarget = { x: 0, y: 150, z: 0, yaw: 0, hp: PLAYER_HP, shield: 0, drop: 'plane', crouch: false, weapon: 'pistola', alive: true, veh: -1 };
+    c.netTarget = { x: 0, y: 300, z: 0, yaw: 0, hp: PLAYER_HP, shield: 0, drop: 'plane', crouch: false, weapon: 'pistola', alive: true, veh: -1 };
     bots.push(c);
   }
   const botTotal = BOT_COUNT + 1 - 1 - remotes.length; // 99 - remotos
@@ -1466,6 +1474,7 @@ function resetMatch() {
   if (drivingCar) { sfx.engineStop(); drivingCar = null; }
   nearCar = null;
   vehicles = createVehicles(dynamicGroup); // buggies nas estradas
+  spawnFixedProps(); // 4.1 pads fixos + barris explosivos
   setupDrop(); // todo mundo começa no avião e pula de paraquedas
 
   zone = {
@@ -1779,7 +1788,7 @@ function updateLaunchPads(dt) {
       if (!c.alive || c.dropState !== 'landed' || (c.launchCd || 0) > 0) continue;
       if (Math.abs(c.pos.y - pad.y) > 1.2) continue;
       if (Math.hypot(c.pos.x - pad.x, c.pos.z - pad.z) > 2.1) continue;
-      c.velY = 17.5; // voa ~6,7 m: sobe em telhado baixo/foge da zona
+      c.velY = pad.fixed ? 21 : 17.5; // pad fixo voa mais alto
       c.launchCd = 1.6;
       spawnParticles({ x: pad.x, y: pad.y + 0.4, z: pad.z }, 0x00e5ff, 12, 2.2, 1.6, 0.7);
       if (c.isPlayer) sfx.launchPad();
@@ -1798,6 +1807,46 @@ function useShieldCell(c) {
   return true;
 }
 
+// 4.1: pads fixos nos POIs + barris explosivos (determinísticos, sem relay)
+const FIXED_PADS = [[58, 24], [215, -140], [44, -44], [-180, 180], [320, 240], [-340, -260]];
+const BARREL_SPOTS = [[64, 10], [228, -118], [36, -70], [-160, 160], [300, 220], [-320, -240], [120, 320], [-420, 60]];
+function spawnFixedProps() {
+  for (const [x, z] of FIXED_PADS) {
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 0.36, 16),
+      new THREE.MeshLambertMaterial({ color: 0x263238, map: getTexture('metal') }));
+    base.position.y = 0.18; group.add(base);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.2, 8, 22),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.42; group.add(ring);
+    group.position.set(x, 0, z);
+    dynamicGroup.add(group);
+    launchPads.push({ x, z, y: 0, mesh: group, ring, life: Infinity, phase: rand(0, 6), fixed: true });
+  }
+  for (const [x, z] of BARREL_SPOTS) {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.7, 12),
+      new THREE.MeshStandardMaterial({ color: 0xd62828, map: getTexture('metal'), roughness: 0.45, emissive: 0x550000, emissiveIntensity: 0.35 }));
+    mesh.position.set(x, 0.85, z); mesh.castShadow = true;
+    dynamicGroup.add(mesh);
+    const barrel = { isBarrel: true, x, z, hp: 30, mesh,
+      collider: { minX: x - 0.72, maxX: x + 0.72, minZ: z - 0.72, maxZ: z + 0.72, minY: 0, maxY: 1.7 } };
+    barrel.collider.barrel = barrel;
+    explosiveBarrels.push(barrel);
+  }
+  refreshColliders();
+}
+function damageBarrel(barrel, amount, attacker = null) {
+  barrel.hp -= amount;
+  if (barrel.hp > 0) return;
+  explosiveBarrels = explosiveBarrels.filter((b) => b !== barrel);
+  dynamicGroup.remove(barrel.mesh); disposeObject(barrel.mesh);
+  refreshColliders();
+  explodeAt({ x: barrel.x, y: 0.9, z: barrel.z }, { dano: 55, explosivo: { raio: 7 } }, attacker);
+  // reação em cadeia
+  for (const b of [...explosiveBarrels]) {
+    if (Math.hypot(b.x - barrel.x, b.z - barrel.z) < 8) damageBarrel(b, 999, attacker);
+  }
+}
 function placeBarrier(c, yaw) {
   if (c.barrierCharges <= 0) {
     if (c.isPlayer) hud.toast('Sem placas de espuma! Pegue as laranjas.');
@@ -2407,7 +2456,7 @@ function playerShoot() {
     const rayEnd = origin.clone().addScaledVector(dir, def.alcance);
     for (const c of collidersAlongSegment(origin, rayEnd)) {
       const t = rayVsAABB(origin, dir, c, bestT);
-      if (t < bestT) { bestT = t; hitBot = null; hitBarrier = c.barrier || null; }
+      if (t < bestT) { bestT = t; hitBot = null; hitBarrier = c.barrier || c.barrel || null; }
     }
     if (dir.y < -0.001) {
       const tGround = -origin.y / dir.y;
@@ -2442,6 +2491,8 @@ function playerShoot() {
     } else if (hitBot) {
       const falloff = clamp(1 - Math.max(0, bestT - 35) / 140, 0.55, 1);
       damage(hitBot, def.dano * falloff * (hitHead ? HEADSHOT_MULT : 1), player, hitHead);
+    } else if (hitBarrier?.isBarrel) {
+      damageBarrel(hitBarrier, def.dano, player);
     } else if (hitBarrier) {
       damageBarrier(hitBarrier, def.dano, player);
     }
@@ -3345,7 +3396,7 @@ function updateBot(bot, dt) {
     const t = bot.dropTarget || { x: bot.pos.x, z: bot.pos.z };
     const dx = t.x - bot.pos.x, dz = t.z - bot.pos.z;
     const d = Math.hypot(dx, dz);
-    const maxSpeed = bot.dropState === 'chute' ? 13 : 26;
+    const maxSpeed = bot.dropState === 'chute' ? 16 : 34;
     const want = d > 3 ? Math.min(maxSpeed, d * 0.55) : 0;
     bot.yaw = Math.atan2(-dx, -dz);
     updateDropPhysics(bot, dt, d > 0.1 ? (dx / d) * want : 0, d > 0.1 ? (dz / d) * want : 0);
