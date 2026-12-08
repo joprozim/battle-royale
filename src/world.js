@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=4.1';
-import { MAP_SIZE, CITY, inCity } from './config.js?v=4.1';
+import { seededRng } from './utils.js?v=4.2';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=4.2';
 
 // 4.0: Standard (rugosidade alta) = luz quente com brilho suave do sol.
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.03, ...opts });
@@ -306,7 +306,7 @@ export function buildWorld(scene, seed = 20261206) {
 
   // Manchas de grama de outro tom (instanciadas, sem colisão)
   const patches = [];
-  for (let i = 0; i < 680; i++) {
+  for (let i = 0; i < 920; i++) { // 4.2 campo menos chapado
     const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 782;
     patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 5 + rng() * 13 });
   }
@@ -1256,7 +1256,7 @@ export function buildWorld(scene, seed = 20261206) {
 
   // Vegetação extra: arbustos e flores (sem colisão, só visual instanciado).
   const bushes = [], bushColors = [];
-  for (let i = 0; i < 530; i++) {
+  for (let i = 0; i < 780; i++) { // 4.2
     const a = rng() * Math.PI * 2, r = 16 + Math.sqrt(rng()) * 742;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 7 || Math.abs(z) < 7 || blocksHouseOrDoor(x, z, 0.4) || inCity(x, z, 1)) continue;
@@ -1268,7 +1268,7 @@ export function buildWorld(scene, seed = 20261206) {
   bushMesh.castShadow = false; // 3.2: sombra seletiva
   scene.add(bushMesh);
   const flowers = [], flowerColors = [];
-  for (let i = 0; i < 670; i++) {
+  for (let i = 0; i < 1020; i++) { // 4.2
     const a = rng() * Math.PI * 2, r = 12 + Math.sqrt(rng()) * 752;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 6 || Math.abs(z) < 6 || inCity(x, z, 1)) continue;
@@ -1277,7 +1277,7 @@ export function buildWorld(scene, seed = 20261206) {
   }
   // 2.3: tufos de grama instanciados (detalhe perto do chão = escala).
   const tufts = [], tuftColors = [];
-  for (let i = 0; i < 1400; i++) { // 4.0 grama mais densa (LOD esconde no leve)
+  for (let i = 0; i < 2150; i++) { // 4.2 grama mais densa (LOD esconde no leve)
     const a = rng() * Math.PI * 2, r = 10 + Math.sqrt(rng()) * 762;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 6 || Math.abs(z) < 6 || inCity(x, z, 1)) continue;
@@ -1492,6 +1492,6 @@ export function buildWorld(scene, seed = 20261206) {
 
   return { colliders, lootPoints, sun, clouds, waterFx: { foam, shallow, water }, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length,
     // 3.2 LOD: detalhe pequeno some em qualidade leve (main.applyQuality)
-    detailMeshes: [flowerMesh, tuftMesh, berryMesh, decalMesh, contactMesh, ...cityDetail],
+    detailMeshes: [flowerMesh, tuftMesh, bushMesh, patchMesh, berryMesh, decalMesh, contactMesh, ...cityDetail], // 4.2 LOD
     city: { ...CITY, buildings: cityBuildings, loot: cityLoot } };
 }

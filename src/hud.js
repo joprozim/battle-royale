@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS, CITY } from './config.js?v=4.1';
+import { MAP_RADIUS, CITY } from './config.js?v=4.2';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -156,6 +156,7 @@ export class Hud {
     e.zoneBox.classList.toggle('warn', state.zoneWarn);
     e.crosshair.classList.toggle('firing', !!state.firing);
     e.crosshair.classList.toggle('ads', !!state.ads);
+    e.crosshair.classList.toggle('target', !!state.target); // 4.2 vermelho sobre inimigo
     if (e.scope) e.scope.classList.toggle('hidden', !state.scope);
     if (e.smokes) e.smokes.textContent = state.smokes ?? 0;
     if (e.bigHeals) e.bigHeals.textContent = state.bigHeals ?? 0;
@@ -342,8 +343,8 @@ export class Hud {
     for (const s of shots) {
       const [sx, sy] = toMap(s.x, s.z);
       ctx.beginPath();
-      ctx.arc(sx, sy, 3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(sx, sy, 2.3, 0, Math.PI * 2);
+      ctx.fill(); ctx.strokeStyle='rgba(0,0,0,.7)'; ctx.lineWidth=1; ctx.stroke(); // 4.2
     }
     // Airdrop
     if (airdrop) {
@@ -378,13 +379,13 @@ export class Hud {
         const [vx, vy] = toMap(v.x, v.z);
         // buggy amarelo, moto rosa, picape azul
         ctx.fillStyle = { moto: '#ff2bd6', picape: '#21e6ff', esportivo: '#ff1744', caminhao: '#ff7b1c', quadriciclo: '#76ff03' }[v.tipo] || '#ffd23f'; // 3.4
-        ctx.fillRect(vx - 3.5, vy - 3.5, 7, 7);
-        ctx.strokeRect(vx - 3.5, vy - 3.5, 7, 7);
+        ctx.fillRect(vx - 2.5, vy - 2.5, 5, 5);
+        ctx.strokeRect(vx - 2.5, vy - 2.5, 5, 5); // 4.2 menor
       }
     }
     // Bosses vivos (👑 no minimapa — 2.2)
     if (bosses) {
-      ctx.font = '16px system-ui, sans-serif';
+      ctx.font = '13px system-ui, sans-serif'; // 4.2
       ctx.textAlign = 'center';
       for (const b of bosses) {
         if (!b.alive) continue;
@@ -395,13 +396,13 @@ export class Hud {
     // 3.5: Papai Noel bonzinho 🎅 (a partir de 20/12)
     if (santa && santa.alive) {
       const [sx, sy] = toMap(santa.pos.x, santa.pos.z);
-      ctx.font = '16px system-ui, sans-serif';
+      ctx.font = '13px system-ui, sans-serif'; // 4.2
       ctx.textAlign = 'center';
       ctx.fillText('🎅', sx, sy + 6);
     }
     // 3.3: pings contextuais
     if (pings) {
-      ctx.font = '14px system-ui, sans-serif';
+      ctx.font = '12px system-ui, sans-serif'; // 4.2
       ctx.textAlign = 'center';
       const icons = { inimigo: '⚔️', perigo: '⚠️', loot: '📦', ir: '📍' };
       for (const p of pings) {

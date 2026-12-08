@@ -10,7 +10,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=4.1';
+import { getTexture } from './textures.js?v=4.2';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.68, 0.78, 0.38); // 4.0 ombros heroicos
@@ -224,11 +224,11 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const santaBlack = new THREE.MeshStandardMaterial({ color: 0x171717 });
   const santaGold = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.45 });
   const noelGroup = new THREE.Group();
-  add(noelGroup, new THREE.CylinderGeometry(0.27, 0.29, 0.16, 12), santaWhite, 0, 1.93, 0, true);
-  const santaHat = add(noelGroup, new THREE.ConeGeometry(0.3, 0.62, 12), santaRed, 0.1, 2.22, 0.03, true);
+  add(noelGroup, new THREE.CylinderGeometry(0.24, 0.26, 0.13, 12), santaWhite, 0, 1.92, 0, true);
+  const santaHat = add(noelGroup, new THREE.ConeGeometry(0.23, 0.44, 12), santaRed, 0.08, 2.14, 0.03, true);
   santaHat.rotation.z = -0.42;
-  add(noelGroup, new THREE.SphereGeometry(0.13, 10, 8), santaWhite, 0.34, 2.42, 0.03);
-  const beard = add(noelGroup, new THREE.ConeGeometry(0.3, 0.72, 10), santaWhite, 0, 1.28, -0.2, true);
+  add(noelGroup, new THREE.SphereGeometry(0.09, 10, 8), santaWhite, 0.26, 2.3, 0.03);
+  const beard = add(noelGroup, new THREE.ConeGeometry(0.24, 0.52, 10), santaWhite, 0, 1.38, -0.19, true);
   beard.rotation.x = Math.PI;
   beard.scale.set(1, 1, 0.62);
   add(noelGroup, new THREE.BoxGeometry(0.34, 0.09, 0.08), santaWhite, 0, 1.58, -0.23);
@@ -376,10 +376,10 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const glowRed = new THREE.MeshBasicMaterial({ color: 0xff2038 });
   // 🧝 Elfo: gorro pontudo verde com sino, orelhas pontudas, gola de sinos
   const elfoGroup = new THREE.Group();
-  const elfoHat = add(elfoGroup, new THREE.ConeGeometry(0.3, 0.72, 10), greenMat, 0.08, 2.24, 0, true);
+  const elfoHat = add(elfoGroup, new THREE.ConeGeometry(0.23, 0.52, 10), greenMat, 0.07, 2.17, 0, true);
   elfoHat.rotation.z = -0.35;
   add(elfoGroup, new THREE.CylinderGeometry(0.28, 0.3, 0.13, 12), redMat, 0, 1.94, 0, true);
-  add(elfoGroup, new THREE.SphereGeometry(0.08, 8, 6), santaGold, 0.32, 2.5, 0);
+  add(elfoGroup, new THREE.SphereGeometry(0.07, 8, 6), santaGold, 0.26, 2.38, 0);
   for (const side of [-1, 1]) {
     const ear = add(elfoGroup, new THREE.ConeGeometry(0.09, 0.42, 7), mats.pele, 0.34 * side, 1.82, 0, true);
     ear.rotation.z = -1.15 * side;
@@ -427,11 +427,11 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(renaParts, new THREE.BoxGeometry(0.56, 0.4, 0.12), redMat, 0, 1.16, 0.44, true); // manta do trenó
   // 👹 Papai Noel do Mal: gorro rasgado escuro, barba cinza, olhos vermelhos, chifres
   const malGroup = new THREE.Group();
-  add(malGroup, new THREE.CylinderGeometry(0.28, 0.3, 0.15, 12), greyBeardMat, 0, 1.94, 0, true);
-  const malHat = add(malGroup, new THREE.ConeGeometry(0.31, 0.7, 10), darkRedMat, 0.12, 2.26, 0.03, true);
+  add(malGroup, new THREE.CylinderGeometry(0.25, 0.27, 0.13, 12), greyBeardMat, 0, 1.93, 0, true);
+  const malHat = add(malGroup, new THREE.ConeGeometry(0.24, 0.5, 10), darkRedMat, 0.1, 2.17, 0.03, true);
   malHat.rotation.z = -0.55;
   add(malGroup, new THREE.SphereGeometry(0.1, 8, 6), glowRed, 0.42, 2.46, 0.03);
-  const malBeard = add(malGroup, new THREE.ConeGeometry(0.32, 0.85, 10), greyBeardMat, 0, 1.22, -0.2, true);
+  const malBeard = add(malGroup, new THREE.ConeGeometry(0.26, 0.62, 10), greyBeardMat, 0, 1.33, -0.19, true);
   malBeard.rotation.x = Math.PI; malBeard.scale.set(1, 1, 0.62);
   for (const side of [-1, 1]) {
     add(malGroup, new THREE.BoxGeometry(0.1, 0.07, 0.04), glowRed, 0.12 * side, 1.78, -0.24);
@@ -448,12 +448,12 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   }
   // 🎅✨ Noel Lendário (evento): gorro com estrela, barba longa, saco dourado
   const ouroGroup = new THREE.Group();
-  add(ouroGroup, new THREE.CylinderGeometry(0.28, 0.3, 0.17, 12), santaWhite, 0, 1.94, 0, true);
-  const ouroHat = add(ouroGroup, new THREE.ConeGeometry(0.31, 0.66, 12), santaRed, 0.1, 2.26, 0.03, true);
+  add(ouroGroup, new THREE.CylinderGeometry(0.25, 0.27, 0.14, 12), santaWhite, 0, 1.93, 0, true);
+  const ouroHat = add(ouroGroup, new THREE.ConeGeometry(0.24, 0.48, 12), santaRed, 0.09, 2.16, 0.03, true);
   ouroHat.rotation.z = -0.42;
   add(ouroGroup, new THREE.OctahedronGeometry(0.17, 0),
     new THREE.MeshBasicMaterial({ color: 0xffd23f }), 0.38, 2.48, 0.03);
-  const ouroBeard = add(ouroGroup, new THREE.ConeGeometry(0.32, 0.92, 10), santaWhite, 0, 1.18, -0.2, true);
+  const ouroBeard = add(ouroGroup, new THREE.ConeGeometry(0.26, 0.66, 10), santaWhite, 0, 1.31, -0.19, true);
   ouroBeard.rotation.x = Math.PI; ouroBeard.scale.set(1, 1, 0.62);
   add(ouroGroup, new THREE.BoxGeometry(0.36, 0.1, 0.08), santaWhite, 0, 1.6, -0.24);
   estilos.noelouro = ouroGroup;
@@ -601,5 +601,30 @@ export function applySkinToCharacter(parts, skin) {
   }
   if (parts.glasses) {
     parts.glasses.visible = !isSanta && !['cavaleiro', 'mech', 'ninja', 'boneco', 'rena'].includes(skin.estilo);
+  }
+}
+
+// 4.2: no ADS a cabeça/acessórios grandes (gorro, barba, capacete, asas)
+// ficam translúcidos pra nunca tampar o centro/mira. Materiais clonados
+// só no jogador, na primeira chamada; bots nunca chamam isto.
+export function setCharacterAdsFade(parts, adsT) {
+  if (!parts) return;
+  if (!parts._adsFade) {
+    const meshes = [];
+    const collect = (root) => root && root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    collect(parts.head);
+    for (const g of Object.values(parts.estilos || {})) collect(g);
+    for (const arr of Object.values(parts.charParts || {})) for (const g of arr) collect(g);
+    if (parts.glasses) collect(parts.glasses);
+    parts._adsFade = meshes.map((o) => {
+      o.material = o.material.clone();
+      o.material.transparent = true;
+      return o;
+    });
+  }
+  const op = 1 - 0.88 * Math.max(0, Math.min(1, adsT));
+  for (const o of parts._adsFade) {
+    o.material.opacity = op;
+    o.material.depthWrite = op > 0.6;
   }
 }

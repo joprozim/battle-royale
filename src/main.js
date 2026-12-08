@@ -1,23 +1,23 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=4.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=4.1';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=4.1';
-import { OnlineClient } from './online.js?v=4.1';
-import { getTexture } from './textures.js?v=4.1';
-import { buildWorld } from './world.js?v=4.1';
-import { makeCharacter } from './character.js?v=4.1';
-import { createVehicles, syncVehicle } from './vehicles.js?v=4.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=4.1';
-import { Input } from './input.js?v=4.1';
-import { Hud } from './hud.js?v=4.1';
-import { unlockAudio, sfx } from './audio.js?v=4.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=4.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=4.1';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=4.1';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=4.1';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=4.1';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=4.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=4.2';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=4.2';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=4.2';
+import { OnlineClient } from './online.js?v=4.2';
+import { getTexture } from './textures.js?v=4.2';
+import { buildWorld } from './world.js?v=4.2';
+import { makeCharacter , setCharacterAdsFade } from './character.js?v=4.2';
+import { createVehicles, syncVehicle } from './vehicles.js?v=4.2';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=4.2';
+import { Input } from './input.js?v=4.2';
+import { Hud } from './hud.js?v=4.2';
+import { unlockAudio, sfx } from './audio.js?v=4.2';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=4.2';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=4.2';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=4.2';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=4.2';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=4.2';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=4.2';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -3696,6 +3696,7 @@ function updatePlayer(dt) {
   // Mira ADS: abre/fecha suave; sensibilidade cai mirando
   const wantAds = input.aiming && !drivingCar && player.alive ? 1 : 0;
   adsT += clamp(wantAds - adsT, -dt * 7, dt * 7);
+  if (player.parts) setCharacterAdsFade(player.parts, adsT); // 4.2 gorro/barba translúcidos no ADS
   const sens = (input.isTouch ? 0.0039 : 0.0023) * (1 - 0.45 * adsT);
   camYaw -= look.dx * sens;
   camPitch = clamp(camPitch + look.dy * sens, -0.85, 1.05);
@@ -3744,11 +3745,11 @@ function updatePlayer(dt) {
   leanT += clamp(wantLean - leanT, -dt * 7, dt * 7);
   player.leanT = leanT;
   recoilKick = Math.max(0, recoilKick - dt * 0.22);
-  const camBack = drivingCar ? drivingCar.stats.camDist : 3.25 - 1.65 * adsT; // 2.3: câmera bem mais perto do ombro (era 5,4)
+  const camBack = drivingCar ? drivingCar.stats.camDist : 3.25 - 1.05 * adsT; // 4.2 ADS menos perto (era 1,6: entrava no gorro)
   const desired = head.clone()
     .addScaledVector(back, camBack)
-    .addScaledVector(right, drivingCar ? 0 : 0.72 - 0.3 * adsT + leanT * 0.62)
-    .add(new THREE.Vector3(0, 0.34 - 0.16 * adsT, 0)); // 2.3: câmera mais baixa
+    .addScaledVector(right, drivingCar ? 0 : 0.72 + 0.42 * adsT + leanT * 0.62) // 4.2 ADS desloca pro ombro direito
+    .add(new THREE.Vector3(0, 0.34 + 0.3 * adsT, 0)); // 4.2 ADS um pouco acima da cabeça
   // Zoom da mira (luneta da sniper é a maior)
   const baseFov = camera.aspect < 0.8 ? 76 : 68; // 2.3: FOV menor = personagem maior na tela
   const zoom = effDef(player).mira || 1.5; // 3.3: mira red dot/2x/4x
@@ -4298,7 +4299,7 @@ function animate() {
         reloading: player.reloadT > 0,
         zoneText: zt.text, zoneWarn: zt.warn,
         firing: input.firing && player.alive && player.dropState === 'landed',
-        ads: adsT > 0.4, scope: adsT > 0.75 && (currentWeapon(player).id === 'sniper' || currentWeapon(player).att?.mira === 'mira4x'),
+        ads: adsT > 0.4, target: adsT > 0.35 && player.dropState === 'landed' && enemyUnderCrosshair(), // 4.2 mira vermelha no inimigo scope: adsT > 0.75 && (currentWeapon(player).id === 'sniper' || currentWeapon(player).att?.mira === 'mira4x'),
         smokes: player.smokes, bigHeals: player.bigHeals, energy: player.energy,
         grenades: player.grenades[player.grenadeType],
         grenadeTotal: player.grenades.frag + player.grenades.flash + player.grenades.fire,
@@ -4346,13 +4347,13 @@ function animate() {
         x: zone.x, z: zone.z, r: zone.r,
         nextX: zone.mode === 'encolhendo' ? zone.toX : null,
         nextZ: zone.toZ, nextR: zone.mode === 'encolhendo' ? zone.toR : null,
-      }, shotsOnMap.filter((s) => Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < 90),
+      }, shotsOnMap.filter((s) => Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < 90).slice(-10), // 4.2 minimapa limpo
       airdrops.find((d) => !d.taken) || null,
       plane && !plane.gone ? {
         x1: plane.startX, z1: plane.startZ, x2: plane.endX, z2: plane.endZ,
         x: plane.x, z: plane.z, active: player.dropState === 'plane',
       } : null,
-      vehicles.length ? vehicles : null, bosses, pings, santaNpc); // 3.5 🎅 no minimapa
+      vehicles.filter((v) => Math.hypot(v.x - player.pos.x, v.z - player.pos.z) < 240).slice(0, 14), bosses, pings, santaNpc); // 4.2 só veículos perto // 3.5 🎅 no minimapa
       }
     }
   }

@@ -686,3 +686,25 @@ body:has(#btn-drop:not(.hidden)) #btn-fire-left { visibility: hidden; }
 }
 .side-btn { background: linear-gradient(160deg, rgba(14,64,92,.92), rgba(7,34,54,.94)); border-color: rgba(120,220,255,.4); }
 .side-btn:hover, .side-btn.active { border-color: #ffd23f; box-shadow: 0 0 0 2px rgba(255,210,63,.35), 0 10px 26px rgba(0,0,0,.5); }
+
+/* ---------- 4.2: mira legível + avisos sem sobrepor ---------- */
+#crosshair { width:30px; height:30px; filter:drop-shadow(0 0 2px #000) drop-shadow(0 1px 1px rgba(0,0,0,.9));
+  background:radial-gradient(circle at 50% 50%, #fff 0 2px, rgba(0,0,0,.85) 2.5px 4px, transparent 4.5px); }
+#crosshair.firing { width:42px; height:42px; }
+#crosshair.ads { width:22px; height:22px; }
+#crosshair::before { width:3px; }
+#crosshair::after { height:3px; }
+#crosshair.target::before, #crosshair.target::after { background:#ff2038; }
+#crosshair.target { background:radial-gradient(circle at 50% 50%, #ff2038 0 2.5px, rgba(0,0,0,.85) 3px 4.5px, transparent 5px); }
+/* barra do boss abaixo da pilha vivos/zona/presentes, longe do minimapa */
+#boss-bar { top:calc(var(--hud-edge) + env(safe-area-inset-top) + 102px); width:min(340px,54vw); }
+/* toast acima do cluster de botões, nunca sobre eles */
+#toast { bottom:calc(var(--hud-edge) + env(safe-area-inset-bottom) + var(--btn-size) + var(--fire-size) + var(--hud-gap) + 10px);
+  max-width:min(62vw,520px); }
+@media (orientation: portrait) {
+  #toast { top:calc(var(--hud-edge) + env(safe-area-inset-top) + 192px); bottom:auto; max-width:86vw; }
+  #boss-bar { width:min(340px,72vw); }
+}
+
+/* 4.2: no avião o aviso é o drop-box; toast não briga com ele */
+body:has(#btn-drop:not(.hidden)) #toast { visibility:hidden; }

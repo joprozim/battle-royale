@@ -130,6 +130,20 @@ for (const [w, h] of VIEWPORTS) {
   await page.waitForFunction(() => window.ILHA.state === 'playing' && window.ILHA.alive === 100, null, { timeout: 90000 });
   await page.waitForTimeout(600);
   await report('hud');
+  // 4.2: toast + barra do boss visíveis (sobrepunham botões/presentes no vídeo)
+  await page.evaluate(() => {
+    window.__avisos = setInterval(() => {
+      const t = document.getElementById('toast');
+      t.textContent = '👑 TITÃ DA ILHA está perto! Derrote pra pegar a arma de OURO!';
+      t.classList.remove('hidden');
+      const b = document.getElementById('boss-bar');
+      document.getElementById('boss-name').textContent = '👑 TITÃ DA ILHA';
+      b.classList.remove('hidden');
+    }, 30);
+  });
+  await page.waitForTimeout(250);
+  await report('hud-avisos');
+  await page.evaluate(() => clearInterval(window.__avisos));
   if (SHOTS) await page.screenshot({ path: `${SHOT_DIR}/layout351-hud-${tag}.png`, timeout: 60000 });
   // inventário na partida
   await page.evaluate(() => document.getElementById('btn-inventory')?.click());
