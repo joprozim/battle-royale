@@ -2,10 +2,10 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter, applySkinToCharacter } from './character.js?v=3.5.1';
-import { makeBuggyMesh } from './vehicles.js?v=3.5.1';
+import { makeCharacter, applySkinToCharacter } from './character.js?v=4.0';
+import { makeBuggyMesh } from './vehicles.js?v=4.0';
 
-const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
+const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05, ...opts });
 export const LOBBY_POS = { x: 0, z: 742 }; // praia sul do mapa 1700 (2.5)
 
 export function buildLobby(scene, skin = null) {
@@ -19,14 +19,14 @@ export function buildLobby(scene, skin = null) {
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec3 vP;void main(){float h=clamp(normalize(vP).y*1.6+.18,0.,1.);vec3 c=mix(vec3(1.,.62,.34),vec3(.36,.55,.95),h);c=mix(c,vec3(.16,.28,.62),smoothstep(.5,1.,h));gl_FragColor=vec4(c,1.);}',
+      fragmentShader: 'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.55+.14,0.,1.);vec3 c=mix(vec3(1.,.55,.26),vec3(.98,.62,.55),smoothstep(0.,.22,h));c=mix(c,vec3(.30,.55,.95),smoothstep(.18,.55,h));c=mix(c,vec3(.10,.24,.62),smoothstep(.5,1.,h));float s=max(dot(d,normalize(vec3(.35,.16,-.92))),0.);c+=vec3(1.,.62,.28)*pow(s,10.)*.55;c+=vec3(1.,.85,.55)*pow(s,180.)*1.6;gl_FragColor=vec4(c,1.);}',
     }),
   );
   dome.position.set(0, 0, -120);
   g.add(dome);
 
   // Plataforma circular com anel laranja brilhante
-  const platform = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.5, 36), mat(0x24404f));
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.5, 36), mat(0x1d4a63, { roughness: 0.42, metalness: 0.25 }));
   platform.position.y = 0.25;
   platform.receiveShadow = true;
   g.add(platform);
@@ -37,7 +37,7 @@ export function buildLobby(scene, skin = null) {
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.52;
   g.add(ring);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(3.3, 36), mat(0x2e5468));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(3.3, 36), mat(0x2e6d8a, { roughness: 0.38, metalness: 0.2, emissive: 0x0d3a4d, emissiveIntensity: 0.5 }));
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = 0.51;
   disc.receiveShadow = true;
@@ -170,7 +170,7 @@ export function buildLobby(scene, skin = null) {
     g.add(pole);
     const flag = new THREE.Mesh(
       new THREE.PlaneGeometry(1.9, 1.05),
-      new THREE.MeshLambertMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
     );
     flag.position.set(x + (x < 0 ? 0.98 : -0.98), 5.7, -2.5);
     g.add(flag);
@@ -200,7 +200,7 @@ export function buildLobby(scene, skin = null) {
   // Paraquedas decorativo aberto atrás da plataforma
   const chute = new THREE.Mesh(
     new THREE.SphereGeometry(2.6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2.4),
-    new THREE.MeshLambertMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
   );
   chute.position.set(3.8, 6.4, -6.5);
   g.add(chute);
@@ -217,8 +217,36 @@ export function buildLobby(scene, skin = null) {
   plane.add(tail);
   g.add(plane);
 
+  // 4.0: fundo caprichado — silhuetas de cidade/montanhas + rim light
+  for (let i = 0; i < 14; i++) {
+    const bx = -78 + i * 12 + (i % 3) * 2.5;
+    const bh = 9 + ((i * 37) % 17);
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(7.5, bh, 7.5),
+      mat(i % 2 ? 0x4a6d94 : 0x5a7fa8, { roughness: 0.9 }));
+    tower.position.set(bx, bh / 2 - 0.5, -88 - (i % 4) * 10);
+    g.add(tower);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(5.6, bh * 0.72, 0.2),
+      new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.32 }));
+    win.position.set(bx, bh * 0.42, tower.position.z + 3.85);
+    g.add(win);
+  }
+  for (const [mx, mz, ms] of [[-95, -55, 34], [98, -60, 40], [-70, -95, 46], [75, -100, 52]]) {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), mat(0x3f7d8c, { roughness: 1 }));
+    hill.scale.set(ms, ms * 0.62, ms * 0.8);
+    hill.position.set(mx, ms * 0.26, mz);
+    g.add(hill);
+  }
+  const rim = new THREE.PointLight(0x53d8ff, 500, 45, 1.8); // contorno frio atrás
+  rim.position.set(-7, 6, -9);
+  g.add(rim);
+  const glowRing = new THREE.Mesh(new THREE.RingGeometry(5.3, 7.6, 48),
+    new THREE.MeshBasicMaterial({ color: 0xff8c2e, transparent: true, opacity: 0.16, depthWrite: false }));
+  glowRing.rotation.x = -Math.PI / 2;
+  glowRing.position.y = 0.04;
+  g.add(glowRing);
+
   // Luz quente do pôr do sol sobre a plataforma
-  const warm = new THREE.PointLight(0xffb36b, 900, 60, 1.8);
+  const warm = new THREE.PointLight(0xffb36b, 1300, 70, 1.8);
   warm.position.set(6, 9, 10);
   g.add(warm);
 

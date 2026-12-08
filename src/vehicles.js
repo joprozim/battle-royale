@@ -3,7 +3,7 @@
 // Só o jogador dirige; bots não dirigem.
 // Convenção de yaw igual à dos personagens: frente = (-sin(yaw), -cos(yaw)).
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=3.5.1';
+import { getTexture } from './textures.js?v=4.0';
 
 const CAR_COLORS = [0xff7b1c, 0x21e6ff, 0xff2bd6, 0xffd23f, 0x8dff9a, 0xff5252, 0x4ce4ff, 0xf4f6f8, 0x9b59b6, 0x2ecc71];
 
@@ -72,7 +72,7 @@ export const VEHICLE_SPOTS = [
   { x: 96, z: 520, yaw: 0.1, tipo: 'caminhao' },
 ];
 
-const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
+const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.22, ...opts }); // 4.0 pintura com brilho
 // Buggy 12% maior na 1.3: ~4,7 m de comprimento, proporcional ao personagem de 1,90 m.
 export const BUGGY_SCALE = 1.25; // 2.3: +12% proporcional ao personagem maior
 
@@ -234,8 +234,8 @@ function buildEsportivo(color) {
   const group = new THREE.Group();
   const wheels = [];
   const body = paintMat(color);
-  const dark = new THREE.MeshLambertMaterial({ color: 0x14181d, map: getTexture('metal') });
-  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ef, transparent: true, opacity: 0.72 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x14181d, map: getTexture('metal') });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ef, transparent: true, opacity: 0.72 });
   const neon = new THREE.MeshBasicMaterial({ color });
   addBox(group, body, 2.9, 0.5, 5.9, 0, 0.55, 0); // corpo baixo e largo
   const nose = addBox(group, body, 2.6, 0.34, 1.5, 0, 0.42, -3.1);
@@ -264,9 +264,9 @@ function buildCaminhao(color) {
   const group = new THREE.Group();
   const wheels = [];
   const body = paintMat(color);
-  const dark = new THREE.MeshLambertMaterial({ color: 0x263238, map: getTexture('metal') });
-  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ef, transparent: true, opacity: 0.78 });
-  const boxMat = new THREE.MeshLambertMaterial({ color: 0xf4f1ea, map: getTexture('wall') });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x263238, map: getTexture('metal') });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ef, transparent: true, opacity: 0.78 });
+  const boxMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, map: getTexture('wall') });
   addBox(group, dark, 3.4, 0.5, 9.2, 0, 0.75, 0); // chassi
   addBox(group, body, 3.6, 1.7, 2.2, 0, 1.85, -3.5); // cabine
   addBox(group, glass, 3.3, 1.0, 0.12, 0, 2.35, -4.62); // para-brisa
@@ -292,7 +292,7 @@ function buildQuadriciclo(color) {
   const group = new THREE.Group();
   const wheels = [];
   const body = paintMat(color);
-  const dark = new THREE.MeshLambertMaterial({ color: 0x1c2126, map: getTexture('metal') });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1c2126, map: getTexture('metal') });
   addBox(group, body, 1.5, 0.42, 2.9, 0, 0.72, 0); // corpo
   const front = addBox(group, body, 1.35, 0.4, 1.1, 0, 0.92, -1.35);
   front.rotation.x = 0.22; // frente inclinada

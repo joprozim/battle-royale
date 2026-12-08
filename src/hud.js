@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS, CITY } from './config.js?v=3.5.1';
+import { MAP_RADIUS, CITY } from './config.js?v=4.0';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));

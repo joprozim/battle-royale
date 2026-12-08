@@ -581,7 +581,7 @@ body.touch.hud-portrait #btn-vehicle { bottom: calc(var(--hud-edge) + env(safe-a
 .pass-card.marco { border-color:rgba(255,210,63,.95); background:linear-gradient(160deg, rgba(255,180,40,.28), rgba(255,43,214,.14)); opacity:1; }
 .pass-card.marco .pass-lvl { color:#ffd23f; }
 
-/* ---------- 3.5.1: layout pra tela pequena (medido em tests/hud-layout.mjs) ----------
+/* ---------- 4.0: layout pra tela pequena (medido em tests/hud-layout.mjs) ----------
    Antes: menu lateral de 9 botões em coluna única estourava a altura e
    ficava sobre perfil/versão; painel largo ficava sobre JOGAR/ONLINE;
    barra de vida centralizada ficava sobre os botões de item. Agora tudo
@@ -659,7 +659,7 @@ body:has(#btn-drop:not(.hidden)) #btn-fire-left { visibility: hidden; }
   #lobby-panel.open { transform: none; }
   #menu:has(#lobby-panel.open) #lobby-side { opacity: 0; pointer-events: none; }
 }
-/* 3.5.1 ajustes da 1ª rodada da matriz: título some em tela estreita
+/* 4.0 ajustes da 1ª rodada da matriz: título some em tela estreita
    (regra antiga era anulada pelo display:flex da 3.1), menu retrato sobe
    acima do card do modo e aviso do avião desce no retrato. */
 @media (max-width: 760px) { #lobby-title { display: none; } }
@@ -668,3 +668,21 @@ body:has(#btn-drop:not(.hidden)) #btn-fire-left { visibility: hidden; }
   #lobby-version { bottom: calc(288px + env(safe-area-inset-bottom)); }
   #drop-box { top: calc(var(--hud-edge) + env(safe-area-inset-top) + 186px); max-width: 72vw; }
 }
+
+/* 4.0 reformulação visual: só pintura (gradiente/brilho), sem layout */
+#profile-card, .currency, #mode-card, #lobby-panel {
+  background: linear-gradient(160deg, rgba(10,52,74,.92), rgba(6,28,44,.94));
+  border-color: rgba(255,170,80,.75);
+  backdrop-filter: blur(6px);
+}
+#btn-play {
+  background: linear-gradient(180deg, #ffe259 0%, #ffb02e 45%, #ff7b1c 100%);
+  box-shadow: 0 8px 0 #a85a00, 0 18px 42px rgba(255,123,28,.45), inset 0 2px 0 rgba(255,255,255,.7);
+}
+#lobby-title {
+  background: linear-gradient(180deg, #fff3c4 0%, #ffd23f 38%, #ff7b1c 72%, #e65100 100%);
+  -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 4px 0 rgba(120,45,0,.85)) drop-shadow(0 10px 22px rgba(0,0,0,.55));
+}
+.side-btn { background: linear-gradient(160deg, rgba(14,64,92,.92), rgba(7,34,54,.94)); border-color: rgba(120,220,255,.4); }
+.side-btn:hover, .side-btn.active { border-color: #ffd23f; box-shadow: 0 0 0 2px rgba(255,210,63,.35), 0 10px 26px rgba(0,0,0,.5); }

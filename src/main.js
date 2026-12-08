@@ -1,23 +1,23 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=3.5.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.5.1';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=3.5.1';
-import { OnlineClient } from './online.js?v=3.5.1';
-import { getTexture } from './textures.js?v=3.5.1';
-import { buildWorld } from './world.js?v=3.5.1';
-import { makeCharacter } from './character.js?v=3.5.1';
-import { createVehicles, syncVehicle } from './vehicles.js?v=3.5.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=3.5.1';
-import { Input } from './input.js?v=3.5.1';
-import { Hud } from './hud.js?v=3.5.1';
-import { unlockAudio, sfx } from './audio.js?v=3.5.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.5.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=3.5.1';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=3.5.1';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=3.5.1';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=3.5.1';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=3.5.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=4.0';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=4.0';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=4.0';
+import { OnlineClient } from './online.js?v=4.0';
+import { getTexture } from './textures.js?v=4.0';
+import { buildWorld } from './world.js?v=4.0';
+import { makeCharacter } from './character.js?v=4.0';
+import { createVehicles, syncVehicle } from './vehicles.js?v=4.0';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=4.0';
+import { Input } from './input.js?v=4.0';
+import { Hud } from './hud.js?v=4.0';
+import { unlockAudio, sfx } from './audio.js?v=4.0';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=4.0';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=4.0';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=4.0';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=4.0';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=4.0';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=4.0';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -28,7 +28,11 @@ let pixelRatioCap = maxPixelRatio;
 renderer.setPixelRatio(pixelRatioCap);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap; // 4.0 sombra suave
+// 4.0 reformulação visual: ACES + sRGB = cor de jogo mobile (quente/viva)
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1500);
@@ -56,10 +60,14 @@ const dynamicGroup = new THREE.Group();
 scene.add(dynamicGroup);
 
 // Zona visual (cilindro translúcido)
-const zoneMesh = new THREE.Mesh(
-  new THREE.CylinderGeometry(1, 1, 70, 48, 1, true),
-  new THREE.MeshBasicMaterial({ color: 0x7b2ff7, transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false }),
-);
+// 4.0: parede da zona com degradê + listras subindo (shader barato)
+const zoneMat = new THREE.ShaderMaterial({
+  transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: 'varying vec2 vUv;varying vec3 vP;void main(){vUv=uv;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform float uTime;varying vec2 vUv;void main(){float stripes=smoothstep(.75,1.,sin((vUv.y*22.-uTime*1.4)*6.2831)*.5+.5);float a=mix(.34,.05,vUv.y)+stripes*.16*(1.-vUv.y);vec3 c=mix(vec3(.62,.20,1.),vec3(.25,.75,1.),vUv.y);gl_FragColor=vec4(c,a);}',
+});
+const zoneMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 70, 48, 1, true), zoneMat);
 zoneMesh.position.y = 35;
 zoneMesh.visible = false;
 scene.add(zoneMesh);
@@ -68,7 +76,7 @@ scene.add(zoneMesh);
 const tracers = [];
 for (let i = 0; i < 52; i++) {
   const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0 }));
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   line.frustumCulled = false;
   scene.add(line);
   tracers.push({ line, life: 0 });
@@ -86,7 +94,7 @@ const particleGeo = new THREE.BufferGeometry();
 particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
 particleGeo.setAttribute('color', new THREE.BufferAttribute(particleCol, 3));
 const particlePoints = new THREE.Points(particleGeo, new THREE.PointsMaterial({
-  size: 0.16, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false,
+  size: 0.22, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending,
 }));
 particlePoints.frustumCulled = false;
 scene.add(particlePoints);
@@ -128,7 +136,16 @@ for (let i = 0; i < 4; i++) {
   muzzles.push({ mesh, life: 0 });
 }
 let muzzleIdx = 0;
+// 4.0: 2 luzes pontuais reutilizáveis p/ flash do cano iluminar o cenário
+const muzzleLights = [];
+for (let i = 0; i < 2; i++) {
+  const l = new THREE.PointLight(0xffc46b, 0, 13, 1.9);
+  scene.add(l); muzzleLights.push(l);
+}
+let muzzleLightIdx = 0;
 function spawnMuzzle(at, color = 0xffd23f) {
+  const ml = muzzleLights[muzzleLightIdx++ % muzzleLights.length];
+  ml.position.copy(at); ml.color.setHex(color); ml.intensity = 60;
   const m = muzzles[muzzleIdx++ % muzzles.length];
   m.mesh.position.copy(at);
   m.mesh.material.color.setHex(color);
@@ -158,6 +175,7 @@ function ejectShell(c) {
 }
 function updateJuice(dt) {
   updateParticles(dt);
+  for (const ml of muzzleLights) ml.intensity = Math.max(0, ml.intensity - dt * 1400);
   for (const m of muzzles) {
     if (m.life <= 0) continue;
     m.life -= dt;
@@ -422,9 +440,9 @@ const PLANE_SPEED = 56;  // m/s cruzando a ilha
 function makePlaneMesh() {
   const g = new THREE.Group();
   const fans = [], lights = [];
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0xf4f6f8, map: getTexture('metal') });
-  const orangeMat = new THREE.MeshLambertMaterial({ color: 0xff7b1c, map: getTexture('metal') });
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x33566b, map: getTexture('metal') });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, map: getTexture('metal'), roughness: 0.32, metalness: 0.25 });
+  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xff7b1c, map: getTexture('metal'), roughness: 0.38, metalness: 0.2 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1f6f8b, map: getTexture('metal'), roughness: 0.4, metalness: 0.25 });
   // Fuselagem apontando para -Z local (frente do avião)
   const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.7, 26, 14), bodyMat);
   fuselage.rotation.x = Math.PI / 2;
@@ -538,15 +556,24 @@ function makeParachute(color) {
   const g = new THREE.Group();
   const canopy = new THREE.Mesh(
     new THREE.ConeGeometry(2.7, 1.6, 12, 1, true),
-    new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.6 }),
   );
   canopy.position.y = 3.6;
   g.add(canopy);
   // 2.2: faixa laranja no paraquedas + mochila do paraquedas nas costas
   const band = new THREE.Mesh(
     new THREE.ConeGeometry(2.15, 0.7, 12, 1, true),
-    new THREE.MeshLambertMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: 0xff7b1c, side: THREE.DoubleSide, roughness: 0.6 }),
   );
+  // 4.0: gomos coloridos no paraquedas (branco/teal alternando)
+  for (let i = 0; i < 6; i++) {
+    const gore = new THREE.Mesh(
+      new THREE.ConeGeometry(2.72, 1.62, 2, 1, true, i * Math.PI / 3, Math.PI / 6),
+      new THREE.MeshStandardMaterial({ color: i % 2 ? 0xffffff : 0x0e9bb5, side: THREE.DoubleSide, roughness: 0.6 }),
+    );
+    gore.position.y = 3.6;
+    g.add(gore);
+  }
   band.position.y = 3.35;
   g.add(band);
   const cordMat = new THREE.LineBasicMaterial({ color: 0xffffff });
@@ -833,7 +860,7 @@ const BOSS_DEFS = [
 function makeBossMesh() {
   const g = new THREE.Group();
   g.scale.setScalar(1.12); // 2.3: boss ~3,9 m
-  const orange = new THREE.MeshLambertMaterial({ color: 0xff7b1c, map: getTexture('metal') });
+  const orange = new THREE.MeshStandardMaterial({ color: 0xff7b1c, map: getTexture('metal'), roughness: 0.38, metalness: 0.2 });
   const black = new THREE.MeshLambertMaterial({ color: 0x1c2129, map: getTexture('metal') });
   const gold = new THREE.MeshLambertMaterial({ color: 0xffd23f, map: getTexture('gold'), emissive: 0xaa7700, emissiveIntensity: 0.5 });
   const add = (geo, material, x, y, z, parent = g) => {
@@ -1216,7 +1243,7 @@ const LOOT_STYLE = {
 };
 const lootMats = {};
 for (const [k, v] of Object.entries(LOOT_STYLE)) {
-  lootMats[k] = new THREE.MeshLambertMaterial({ color: v.color, emissive: v.color, emissiveIntensity: 0.55 });
+  lootMats[k] = new THREE.MeshStandardMaterial({ color: v.color, emissive: v.color, emissiveIntensity: 0.55, roughness: 0.45 });
 }
 // 3.3: material por raridade (cache compartilhado, sem alocar por item).
 const rarityMats = {};
@@ -1226,14 +1253,26 @@ function lootMaterial(type, rarity) {
   if (!rarityMats[key]) {
     const rc = RARITIES[rarity].cor;
     const tinted = ['arma', 'acessorio', 'mochila'].includes(type);
-    rarityMats[key] = new THREE.MeshLambertMaterial({
+    rarityMats[key] = new THREE.MeshStandardMaterial({
       color: tinted ? rc : LOOT_STYLE[type].color,
-      emissive: rc, emissiveIntensity: rarity === 'lendario' ? 0.95 : 0.7,
+      emissive: rc, emissiveIntensity: rarity === 'lendario' ? 0.95 : 0.7, roughness: 0.4,
     });
   }
   return rarityMats[key];
 }
 const BEAM_GEO = new THREE.CylinderGeometry(0.34, 0.5, 8, 10, 1, true);
+const LOOT_RING_GEO = new THREE.RingGeometry(0.52, 0.74, 20);
+const lootRingMats = {};
+function lootRingMat(type, rarity) {
+  const key = type + ':' + rarity;
+  if (!lootRingMats[key]) {
+    const c = rarity && rarity !== 'comum' ? RARITIES[rarity].cor : LOOT_STYLE[type].color;
+    lootRingMats[key] = new THREE.MeshBasicMaterial({
+      color: c, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+  }
+  return lootRingMats[key];
+}
 const beamMats = {};
 function rarityBeam(rarity) {
   if (!beamMats[rarity]) {
@@ -1255,6 +1294,11 @@ function spawnLootItem(type, x, y, z, opts = {}) {
   mesh.rotation.y = opts.rotY ?? rand(0, Math.PI);
   mesh.visible = false; // updateLoot liga só o loot perto (FPS)
   if (RARITIES[rarity].feixe) mesh.add(rarityBeam(rarity)); // épico/lendário: feixe de luz
+  // 4.0: anel brilhante no chão sob todo loot (lê de longe, cor do item)
+  const ring = new THREE.Mesh(LOOT_RING_GEO, lootRingMat(type, rarity));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = -0.52;
+  mesh.add(ring);
   dynamicGroup.add(mesh);
   const item = {
     type, mesh, taken: false, rarity,
@@ -2793,16 +2837,21 @@ function spawnAirdropAt(x, z) {
   const group = new THREE.Group();
   const crate = new THREE.Mesh(
     new THREE.BoxGeometry(1.95, 1.6, 1.95),
-    new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.45, roughness: 0.45 }),
   );
   crate.castShadow = true;
   group.add(crate);
   const chute = new THREE.Mesh(
     new THREE.ConeGeometry(2.1, 1.1, 10, 1, true),
-    new THREE.MeshLambertMaterial({ color: 0xff7b1c, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: 0xff7b1c, side: THREE.DoubleSide, roughness: 0.6 }),
   );
   chute.position.y = 2.4;
   group.add(chute);
+  // 4.0: feixe de luz do airdrop (vê de longe onde vai cair)
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.6, 70, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xff8c2e, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.position.y = 34;
+  group.add(beam);
   group.position.set(x, 65, z);
   dynamicGroup.add(group);
   airdrops.push({ group, chute, x, z, y: 65, landed: false, taken: false, id: 'air' + airdrops.length });
@@ -2818,6 +2867,10 @@ function updateAirdrops(dt) {
   for (const drop of airdrops) {
     if (drop.taken) continue;
     if (!drop.landed) {
+      // 4.0: rastro de fumaça laranja enquanto cai
+      if (Math.random() < dt * 22) {
+        spawnParticles({ x: drop.x, y: drop.y + 1.6, z: drop.z }, 0xff8c2e, 2, 1.2, 0.9, 0.4);
+      }
       drop.y = Math.max(0.75, drop.y - dt * 7.5);
       drop.group.position.y = drop.y;
       drop.group.rotation.y += dt * 0.6;
@@ -3985,7 +4038,7 @@ if (showFps && fpsEl) fpsEl.classList.remove('hidden');
 function applyQuality() {
   pixelRatioCap = Math.max(1, maxPixelRatio - qualityLevel * 0.22);
   renderer.setPixelRatio(pixelRatioCap);
-  const shadowSize = qualityLevel >= 2 ? 512 : 1024;
+  const shadowSize = qualityLevel >= 2 ? 512 : qualityLevel === 1 ? 1024 : 2048; // 4.0
   if (world.sun.shadow.mapSize.x !== shadowSize) {
     world.sun.shadow.mapSize.set(shadowSize, shadowSize);
     if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
@@ -4038,8 +4091,18 @@ function animate() {
     }
   }
 
+  zoneMat.uniforms.uTime.value += dt;
+  if (world.waterFx) { // 4.0 espuma/água viva
+    const wt = performance.now() * 0.001;
+    world.waterFx.foam.material.opacity = 0.62 + Math.sin(wt * 1.7) * 0.2;
+    const fs = 1 + Math.sin(wt * 0.9) * 0.004;
+    world.waterFx.foam.scale.set(fs, fs, 1);
+    world.waterFx.shallow.material.opacity = 0.44 + Math.sin(wt * 1.2 + 1) * 0.1;
+  }
   if (gameState === 'menu') {
     menuAngle += dt;
+    world.sun.position.set(LOBBY_POS.x + 60, 90, LOBBY_POS.z + 45);
+    world.sun.target.position.set(LOBBY_POS.x, 0, LOBBY_POS.z);
     lobby.update(dt);
     const portrait = camera.aspect < 0.9;
     const dist = portrait ? 16.5 : 12;

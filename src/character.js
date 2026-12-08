@@ -10,17 +10,17 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=3.5.1';
+import { getTexture } from './textures.js?v=4.0';
 
 // Geometrias compartilhadas (não alocar por personagem).
-const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
-const vestGeo = new THREE.BoxGeometry(0.68, 0.54, 0.44);
+const torsoGeo = new THREE.BoxGeometry(0.68, 0.78, 0.38); // 4.0 ombros heroicos
+const vestGeo = new THREE.BoxGeometry(0.74, 0.54, 0.46);
 const beltGeo = new THREE.BoxGeometry(0.64, 0.14, 0.4);
 const backpackGeo = new THREE.BoxGeometry(0.46, 0.58, 0.26);
 const backpackFlapGeo = new THREE.BoxGeometry(0.48, 0.16, 0.28);
-const legGeo = new THREE.BoxGeometry(0.25, 0.74, 0.3);
+const legGeo = new THREE.BoxGeometry(0.27, 0.74, 0.32);
 const shoeGeo = new THREE.BoxGeometry(0.27, 0.13, 0.42);
-const headGeo = new THREE.BoxGeometry(0.4, 0.42, 0.4);
+const headGeo = new THREE.BoxGeometry(0.44, 0.46, 0.44); // 4.0 cabeça legível
 const eyeGeo = new THREE.BoxGeometry(0.07, 0.09, 0.03);
 const mouthGeo = new THREE.BoxGeometry(0.14, 0.04, 0.03);
 const capGeo = new THREE.BoxGeometry(0.46, 0.15, 0.46);
@@ -29,15 +29,15 @@ const hairTopGeo = new THREE.BoxGeometry(0.44, 0.16, 0.44);
 const hairBackGeo = new THREE.BoxGeometry(0.44, 0.34, 0.12);
 const mohawkGeo = new THREE.BoxGeometry(0.12, 0.3, 0.46);
 const bandanaGeo = new THREE.BoxGeometry(0.45, 0.14, 0.45);
-const armGeo = new THREE.BoxGeometry(0.18, 0.6, 0.18);
+const armGeo = new THREE.BoxGeometry(0.21, 0.6, 0.21);
 const handGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
 const gunBodyGeo = new THREE.BoxGeometry(0.1, 0.16, 0.78);
 const gunBarrelGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.34, 6);
 const gunMagGeo = new THREE.BoxGeometry(0.08, 0.26, 0.12);
 const gunSightGeo = new THREE.BoxGeometry(0.06, 0.1, 0.16);
 const gunStockGeo = new THREE.BoxGeometry(0.09, 0.18, 0.24);
-const blobGeo = new THREE.CircleGeometry(0.58, 20);
-const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+const blobGeo = new THREE.CircleGeometry(0.64, 20);
+const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
 // 3.0: peças de detalhe compartilhadas por todos os personagens.
 const eyeShineGeo = new THREE.BoxGeometry(0.022, 0.03, 0.012);
 const browGeo = new THREE.BoxGeometry(0.3, 0.032, 0.03);
@@ -114,17 +114,17 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
 
   // 2.2: roupas texturizadas (tecido na camisa/calça, camuflagem no
   // colete/mochila) — textura clara tingida pela cor da skin/bot.
-  const mats = {
-    camisa: new THREE.MeshLambertMaterial({ color: look.camisa, map: getTexture('fabric') }),
-    calca: new THREE.MeshLambertMaterial({ color: look.calca, map: getTexture('fabric') }),
-    pele: new THREE.MeshLambertMaterial({ color: look.pele ?? 0xf2c49b }),
-    bone: new THREE.MeshLambertMaterial({ color: look.bone }),
-    cabelo: new THREE.MeshLambertMaterial({ color: look.cabelo }),
-    mochila: new THREE.MeshLambertMaterial({ color: look.mochila, map: getTexture('camo') }),
-    colete: new THREE.MeshLambertMaterial({ color: look.colete, map: getTexture('camo') }),
-    tenis: new THREE.MeshLambertMaterial({ color: look.tenis }),
-    arma: new THREE.MeshLambertMaterial({ color: look.arma }),
-    escuro: new THREE.MeshLambertMaterial({ color: 0x1c1c20 }),
+  const mats = { // 4.0 Standard: cor viva + leve brilho
+    camisa: new THREE.MeshStandardMaterial({ color: look.camisa, map: getTexture('fabric'), roughness: 0.62 }),
+    calca: new THREE.MeshStandardMaterial({ color: look.calca, map: getTexture('fabric') }),
+    pele: new THREE.MeshStandardMaterial({ color: look.pele ?? 0xf2c49b }),
+    bone: new THREE.MeshStandardMaterial({ color: look.bone }),
+    cabelo: new THREE.MeshStandardMaterial({ color: look.cabelo }),
+    mochila: new THREE.MeshStandardMaterial({ color: look.mochila, map: getTexture('camo') }),
+    colete: new THREE.MeshStandardMaterial({ color: look.colete, map: getTexture('camo') }),
+    tenis: new THREE.MeshStandardMaterial({ color: look.tenis }),
+    arma: new THREE.MeshStandardMaterial({ color: look.arma, roughness: 0.32, metalness: 0.45 }),
+    escuro: new THREE.MeshStandardMaterial({ color: 0x1c1c20 }),
   };
 
   const add = (parent, geo, material, x, y, z, shadow = false) => {
@@ -161,17 +161,25 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(group, beltGeo, mats.escuro, 0, 0.78, 0);
   add(group, backpackGeo, mats.mochila, 0, 1.14, 0.33, true);
   add(group, backpackFlapGeo, mats.colete, 0, 1.38, 0.33);
+  // 4.0: ombreiras, logo laranja nas costas (o que o jogador vê) e listra
+  const logoMat = new THREE.MeshStandardMaterial({ color: 0xff7b1c, emissive: 0xa84800, emissiveIntensity: 0.7, roughness: 0.5 });
+  for (const side of [-1, 1]) {
+    const pad = add(group, new THREE.SphereGeometry(0.17, 9, 6), mats.bone, 0.42 * side, 1.48, 0); // sem sombra: LOD esconde longe
+    pad.scale.set(1, 0.72, 1);
+  }
+  add(group, new THREE.CylinderGeometry(0.13, 0.13, 0.04, 14), logoMat, 0, 1.2, 0.48).rotation.x = Math.PI / 2;
+  add(group, new THREE.BoxGeometry(0.48, 0.09, 0.03), logoMat, 0, 0.94, 0.47);
 
   // Cabeça com rosto
   const head = add(group, headGeo, mats.pele, 0, 1.7, 0, true);
-  add(group, eyeGeo, mats.escuro, -0.1, 1.74, -0.21);
-  add(group, eyeGeo, mats.escuro, 0.1, 1.74, -0.21);
+  add(group, eyeGeo, mats.escuro, -0.11, 1.75, -0.23);
+  add(group, eyeGeo, mats.escuro, 0.11, 1.75, -0.23);
   // 3.0: brilho nos olhos, sobrancelha e nariz
   add(group, eyeShineGeo, whiteMat, -0.115, 1.765, -0.232);
   add(group, eyeShineGeo, whiteMat, 0.085, 1.765, -0.232);
-  add(group, browGeo, mats.cabelo, 0, 1.825, -0.21);
-  add(group, noseGeo, mats.pele, 0, 1.66, -0.215);
-  add(group, mouthGeo, mats.escuro, 0, 1.58, -0.21);
+  add(group, browGeo, mats.cabelo, 0, 1.84, -0.23);
+  add(group, noseGeo, mats.pele, 0, 1.66, -0.235);
+  add(group, mouthGeo, mats.escuro, 0, 1.57, -0.23);
   // 2.2: óculos escuros (jogador sempre; ~40% dos bots, determinístico).
   // 2.5: guardado para sumir na skin Papai Noel (barba/gorro aparecem).
   let glasses = null;
@@ -211,10 +219,10 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   estilos.capacete = helmetGroup;
   // 2.5: Papai Noel — gorro vermelho caído com faixa/pompom brancos,
   // barba e bigode brancos. O restante da roupa fica em santaParts.
-  const santaWhite = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const santaRed = new THREE.MeshLambertMaterial({ color: 0xc62828 });
-  const santaBlack = new THREE.MeshLambertMaterial({ color: 0x171717 });
-  const santaGold = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.45 });
+  const santaWhite = new THREE.MeshStandardMaterial({ color: 0xffffff });
+  const santaRed = new THREE.MeshStandardMaterial({ color: 0xc62828 });
+  const santaBlack = new THREE.MeshStandardMaterial({ color: 0x171717 });
+  const santaGold = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.45 });
   const noelGroup = new THREE.Group();
   add(noelGroup, new THREE.CylinderGeometry(0.27, 0.29, 0.16, 12), santaWhite, 0, 1.93, 0, true);
   const santaHat = add(noelGroup, new THREE.ConeGeometry(0.3, 0.62, 12), santaRed, 0.1, 2.22, 0.03, true);
@@ -231,11 +239,11 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   // charParts[estilo] = peças fora da cabeça (escudo, asas, katana...),
   // ligadas/desligadas junto com o estilo em applySkinToCharacter.
   const charParts = {};
-  const steelMat = new THREE.MeshLambertMaterial({ color: 0xc7d2dc, map: getTexture('metal') });
-  const darkSteel = new THREE.MeshLambertMaterial({ color: 0x45525e, map: getTexture('metal') });
-  const orangeMat = new THREE.MeshLambertMaterial({ color: 0xff7b1c, emissive: 0x903c00, emissiveIntensity: 0.35 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xc7d2dc, map: getTexture('metal') });
+  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x45525e, map: getTexture('metal') });
+  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xff7b1c, emissive: 0x903c00, emissiveIntensity: 0.35 });
   const glowCyan = new THREE.MeshBasicMaterial({ color: 0x53f2ff });
-  const leatherMat = new THREE.MeshLambertMaterial({ color: 0x7a4a2b, map: getTexture('camo') });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x7a4a2b, map: getTexture('camo') });
   const mkParts = (key) => { const g = new THREE.Group(); g.visible = false; group.add(g); charParts[key] = [g]; return g; };
 
   // 🛡️ Cavaleiro: elmo fechado com pluma laranja, escudo e espada nas costas
@@ -289,31 +297,31 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   }
 
   // 🥷 Ninja: capuz, máscara, lenço longo e katana nas costas
-  const ninjaMat = new THREE.MeshLambertMaterial({ color: 0x23232e, map: getTexture('fabric') });
+  const ninjaMat = new THREE.MeshStandardMaterial({ color: 0x23232e, map: getTexture('fabric') });
   const ninjaGroup = new THREE.Group();
   const hood = add(ninjaGroup, new THREE.SphereGeometry(0.31, 12, 9), ninjaMat, 0, 1.78, 0.02, true);
   hood.scale.set(1, 1.02, 1.05);
   add(ninjaGroup, new THREE.BoxGeometry(0.34, 0.11, 0.05), mats.pele, 0, 1.78, -0.26); // faixa dos olhos
   add(ninjaGroup, new THREE.BoxGeometry(0.4, 0.26, 0.06), ninjaMat, 0, 1.56, -0.24); // máscara
   const scarf = add(ninjaGroup, new THREE.BoxGeometry(0.2, 0.85, 0.05),
-    new THREE.MeshLambertMaterial({ color: 0xc62828 }), 0.22, 1.28, 0.3, true);
+    new THREE.MeshStandardMaterial({ color: 0xc62828 }), 0.22, 1.28, 0.3, true);
   scarf.rotation.x = 0.3; scarf.rotation.z = -0.14;
   estilos.ninja = ninjaGroup;
   const ninjaParts = mkParts('ninja');
   const katana = add(ninjaParts, new THREE.CylinderGeometry(0.035, 0.035, 1.15, 7), mats.escuro, 0.05, 1.32, 0.47, true);
   katana.rotation.z = 0.62;
   const katanaHandle = add(ninjaParts, new THREE.CylinderGeometry(0.045, 0.045, 0.3, 7),
-    new THREE.MeshLambertMaterial({ color: 0xc62828 }), -0.28, 1.78, 0.47);
+    new THREE.MeshStandardMaterial({ color: 0xc62828 }), -0.28, 1.78, 0.47);
   katanaHandle.rotation.z = 0.62;
   add(ninjaParts, new THREE.BoxGeometry(0.68, 0.13, 0.44),
-    new THREE.MeshLambertMaterial({ color: 0xc62828 }), 0, 0.92, 0); // faixa na cintura
+    new THREE.MeshStandardMaterial({ color: 0xc62828 }), 0, 0.92, 0); // faixa na cintura
 
   // 🧭 Exploradora: chapéu de aba larga, mochila grande, binóculo
   const expGroup = new THREE.Group();
   add(expGroup, new THREE.CylinderGeometry(0.46, 0.48, 0.06, 16), leatherMat, 0, 1.94, 0, true); // aba
   add(expGroup, new THREE.CylinderGeometry(0.26, 0.3, 0.3, 12), leatherMat, 0, 2.08, 0, true); // copa
   add(expGroup, new THREE.CylinderGeometry(0.31, 0.32, 0.09, 12),
-    new THREE.MeshLambertMaterial({ color: 0x5d3a1a }), 0, 1.98, 0); // faixa do chapéu
+    new THREE.MeshStandardMaterial({ color: 0x5d3a1a }), 0, 1.98, 0); // faixa do chapéu
   add(expGroup, hairBackGeo, mats.cabelo, 0, 1.7, 0.2);
   add(expGroup, hairSideGeo, mats.cabelo, -0.215, 1.68, 0.02);
   add(expGroup, hairSideGeo, mats.cabelo, 0.215, 1.68, 0.02);
@@ -321,10 +329,10 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const expParts = mkParts('exploradora');
   add(expParts, new THREE.BoxGeometry(0.62, 0.82, 0.4), leatherMat, 0, 1.16, 0.46, true); // mochilão
   const roll = add(expParts, new THREE.CylinderGeometry(0.15, 0.15, 0.66, 10),
-    new THREE.MeshLambertMaterial({ color: 0x2e7d6b }), 0, 1.66, 0.46, true);
+    new THREE.MeshStandardMaterial({ color: 0x2e7d6b }), 0, 1.66, 0.46, true);
   roll.rotation.z = Math.PI / 2; // saco de dormir enrolado
   const mapRoll = add(expParts, new THREE.CylinderGeometry(0.07, 0.07, 0.8, 8),
-    new THREE.MeshLambertMaterial({ color: 0xf2e3c1 }), 0.38, 1.1, 0.42);
+    new THREE.MeshStandardMaterial({ color: 0xf2e3c1 }), 0.38, 1.1, 0.42);
   mapRoll.rotation.z = 0.25; // mapa enrolado
   for (const side of [-1, 1]) { // binóculo no peito
     const tube = add(expParts, new THREE.CylinderGeometry(0.07, 0.085, 0.22, 9), mats.escuro, 0.1 * side, 1.18, -0.3);
@@ -337,7 +345,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const crestColors = [0xffd23f, 0xff8f00, 0xff5722];
   crestColors.forEach((c, i) => {
     const crest = add(fenixGroup, new THREE.ConeGeometry(0.09, 0.44 - i * 0.06, 7),
-      new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.5 }),
       (i - 1) * 0.13, 2.12, 0.08, true);
     crest.rotation.x = 0.45;
   });
@@ -347,24 +355,24 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   for (const side of [-1, 1]) {
     crestColors.forEach((c, i) => {
       const wing = add(fenixParts, new THREE.BoxGeometry(0.95 - i * 0.16, 0.34 - i * 0.05, 0.06),
-        new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.55 }),
+        new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55 }),
         side * (0.55 + i * 0.1), 1.62 - i * 0.3, 0.42 + i * 0.05, true);
       wing.rotation.z = side * (0.72 - i * 0.3);
       wing.rotation.y = -side * 0.28;
     });
     const tail = add(fenixParts, new THREE.BoxGeometry(0.16, 0.8, 0.05),
-      new THREE.MeshLambertMaterial({ color: 0xff8f00, emissive: 0xff6d00, emissiveIntensity: 0.45 }),
+      new THREE.MeshStandardMaterial({ color: 0xff8f00, emissive: 0xff6d00, emissiveIntensity: 0.45 }),
       side * 0.16, 0.62, 0.34, true);
     tail.rotation.x = 0.4; tail.rotation.z = side * 0.18;
   }
 
   // ---- 3.5 estilos natalinos (silhueta própria, não recolor) ----
-  const greenMat = new THREE.MeshLambertMaterial({ color: 0x1e7d46 });
-  const redMat = new THREE.MeshLambertMaterial({ color: 0xc62828 });
-  const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f9ff });
-  const brownMat = new THREE.MeshLambertMaterial({ color: 0x8a5a2b, map: getTexture('camo') });
-  const darkRedMat = new THREE.MeshLambertMaterial({ color: 0x2a0a12 });
-  const greyBeardMat = new THREE.MeshLambertMaterial({ color: 0x3a3a42 });
+  const greenMat = new THREE.MeshStandardMaterial({ color: 0x1e7d46 });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xc62828 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f9ff });
+  const brownMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, map: getTexture('camo') });
+  const darkRedMat = new THREE.MeshStandardMaterial({ color: 0x2a0a12 });
+  const greyBeardMat = new THREE.MeshStandardMaterial({ color: 0x3a3a42 });
   const glowRed = new THREE.MeshBasicMaterial({ color: 0xff2038 });
   // 🧝 Elfo: gorro pontudo verde com sino, orelhas pontudas, gola de sinos
   const elfoGroup = new THREE.Group();
@@ -385,7 +393,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const bonecoGroup = new THREE.Group();
   add(bonecoGroup, new THREE.SphereGeometry(0.34, 14, 11), snowMat, 0, 1.76, 0, true);
   const carrot = add(bonecoGroup, new THREE.ConeGeometry(0.07, 0.42, 8),
-    new THREE.MeshLambertMaterial({ color: 0xff7b1c }), 0, 1.74, -0.48, true);
+    new THREE.MeshStandardMaterial({ color: 0xff7b1c }), 0, 1.74, -0.48, true);
   carrot.rotation.x = -Math.PI / 2;
   add(bonecoGroup, new THREE.CylinderGeometry(0.42, 0.42, 0.05, 14), mats.escuro, 0, 2.02, 0, true);
   add(bonecoGroup, new THREE.CylinderGeometry(0.26, 0.26, 0.34, 14), mats.escuro, 0, 2.2, 0, true);
@@ -471,6 +479,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     pivot.position.set(0.42 * side, 1.42, 0);
     add(pivot, armGeo, mats.camisa, 0, -0.3, 0, true);
     add(pivot, cuffGeo, mats.bone, 0, -0.5, 0); // 3.0: manga/punho
+    add(pivot, new THREE.BoxGeometry(0.23, 0.07, 0.23), mats.bone, 0, -0.18, 0); // 4.0 listra do braço
     add(pivot, handGeo, mats.pele, 0, -0.64, 0);
     group.add(pivot);
     return pivot;
@@ -491,6 +500,9 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   add(gun, new THREE.BoxGeometry(0.05, 0.05, 0.05),
     new THREE.MeshBasicMaterial({ color: 0xff3040 }), 0, 0.21, -0.12);
   add(gun, gunStockGeo, mats.arma, 0, -0.02, 0.48);
+  // 4.0: faixa luminosa na arma (skin/raridade chama atenção de longe)
+  add(gun, new THREE.BoxGeometry(0.115, 0.05, 0.6),
+    new THREE.MeshBasicMaterial({ color: 0xff8c2e }), 0, -0.045, -0.05);
   group.add(gun);
 
   // 2.5: detalhes da roupa do Papai Noel (faixa branca central, barra,
