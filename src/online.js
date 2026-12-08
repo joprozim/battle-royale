@@ -67,7 +67,7 @@ export class OnlineClient {
     this.render();
     // 5.4: já tem conta lembrada? Conecta e restaura o login sozinho ao
     // abrir (sem precisar abrir o painel Online nem criar conta de novo).
-    if (this.token || this.savedAccount?.name) {
+    if ((this.token || this.savedAccount?.name || this.savedName) && !localStorage.getItem('ilha-logged-out')) {
       setTimeout(() => { this.restoreSession(); }, 400);
     }
   }
@@ -320,6 +320,7 @@ export class OnlineClient {
         this.isOwner = !!msg.isOwner;
         if (msg.hasOwner !== undefined) this.hasOwner = !!msg.hasOwner;
         if (msg.profile && !msg.profile.guest) {
+          try { localStorage.removeItem('ilha-logged-out'); } catch { /* ignora */ }
           this.savedAccount = { name: msg.profile.name, code: msg.profile.code };
           try { localStorage.setItem('ilha-account', JSON.stringify(this.savedAccount)); } catch { /* ignora */ }
           if (this.isOwner) { try { localStorage.setItem('ilha-owner-code', msg.profile.code); } catch { /* ignora */ } }
@@ -335,9 +336,9 @@ export class OnlineClient {
           // 5.4 token morreu (Render resetou?): restaura pelo aparelho,
           // sem apagar a conta lembrada nem pedir criar conta de novo.
           this.token = ''; localStorage.removeItem('ilha-token');
-          if (!this.profile && this.savedAccount?.name && this.connected && !this._deviceTried) {
+          if (!this.profile && (this.savedAccount?.name || this.savedName) && this.connected && !this._deviceTried && !localStorage.getItem('ilha-logged-out')) {
             this._deviceTried = true;
-            this.send({ t: 'deviceLogin', name: this.savedAccount.name, restoreCode: this.savedAccount.code, deviceSecret: this.deviceSecret });
+            this.send({ t: 'deviceLogin', name: this.savedAccount?.name || this.savedName, restoreCode: this.savedAccount?.code, deviceSecret: this.deviceSecret });
             break;
           }
           this.profile = null; this.render();
@@ -445,14 +446,15 @@ export class OnlineClient {
   // 5.4 restaura a sessão salva (token; se morreu, segredo do aparelho).
   async restoreSession() {
     if (this.profile || this.restoringSession) return !!this.profile;
-    if (!this.token && !this.savedAccount?.name) return false;
+    if (!this.token && !this.savedAccount?.name && !this.savedName) return false;
+    if (localStorage.getItem('ilha-logged-out')) return false;
     this.restoringSession = true;
     try {
       if (!await this.connect()) return false;
       // connect() já mandou auth com token; espera o authOk.
       for (let i = 0; i < 40 && !this.profile; i++) await new Promise((r) => setTimeout(r, 100));
-      if (!this.profile && this.savedAccount?.name && this.connected) {
-        this.send({ t: 'deviceLogin', name: this.savedAccount.name, restoreCode: this.savedAccount.code, deviceSecret: this.deviceSecret });
+      if (!this.profile && (this.savedAccount?.name || this.savedName) && this.connected) {
+        this.send({ t: 'deviceLogin', name: this.savedAccount?.name || this.savedName, restoreCode: this.savedAccount?.code, deviceSecret: this.deviceSecret });
         for (let i = 0; i < 40 && !this.profile; i++) await new Promise((r) => setTimeout(r, 100));
       }
       return !!this.profile;
@@ -466,6 +468,7 @@ export class OnlineClient {
     localStorage.removeItem('ilha-token');
     localStorage.removeItem('ilha-account');
     localStorage.removeItem('ilha-owner-code');
+    try { localStorage.setItem('ilha-logged-out', '1'); } catch { /* ignora */ }
     this.setStatus('🚪 Você saiu da conta neste aparelho.');
     this.hooks.onProfile?.(null);
     this.render();
@@ -474,7 +477,7 @@ export class OnlineClient {
   async ensureAuth() {
     if (!await this.connect()) return false;
     if (this.profile) return true;
-    if (this.token || this.savedAccount?.name) {
+    if (this.token || this.savedAccount?.name || this.savedName) {
       // 5.4 sessão salva: restaura (token ou aparelho) antes de convidado.
       if (await this.restoreSession()) return true;
     }

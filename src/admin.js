@@ -154,6 +154,10 @@ export class AdminPanel {
     let ownerCode = '';
     try { ownerCode = localStorage.getItem('ilha-owner-code') || ''; } catch { /* ignora */ }
     const myCode = prof?.code || online?.savedAccount?.code || '';
+    // Servidor sem dono (1ª vez ou resetou): conta logada vê o 👑 pra
+    // definir o código — senão o próprio dono ficaria trancado fora.
+    // Depois que existe dono, só ele vê.
+    if (this.hasOwner === false && prof && !prof.guest) return true;
     if (!ownerCode || !myCode || ownerCode !== myCode) return false;
     // Já foi dono neste aparelho: vê enquanto o servidor não disser que
     // existe OUTRO dono (reset = hasOwner false/null -> pode redefinir).
