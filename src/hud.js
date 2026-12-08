@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS, CITY } from './config.js?v=3.5';
+import { MAP_RADIUS, CITY } from './config.js?v=3.5.1';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -22,19 +22,19 @@ export function classifyHudViewport(width, height, dpr = 1, coarsePointer = fals
   // 40% da altura útil mesmo com a barra do navegador (~330px).
   // Retrato é mais estreito: botões um pouco menores para o cluster
   // inteiro caber na metade direita da tela.
-  const button = Math.round(portrait ? clampHud(shortSide * 0.125, 44, 50) : clampHud(shortSide * 0.135, 48, 58));
-  const fireButton = Math.round(portrait ? clampHud(shortSide * 0.16, 58, 64) : clampHud(shortSide * 0.175, 64, 78));
-  const itemButton = Math.round(portrait ? clampHud(shortSide * 0.10, 36, 40) : clampHud(shortSide * 0.11, 40, 46));
-  const joystick = Math.round(clampHud(shortSide * 0.26, 92, 120));
+  const button = Math.round(portrait ? clampHud(shortSide * 0.125, 38, 50) : clampHud(shortSide * 0.135, 40, 58));
+  const fireButton = Math.round(portrait ? clampHud(shortSide * 0.16, 50, 64) : clampHud(shortSide * 0.175, 54, 78));
+  const itemButton = Math.round(portrait ? clampHud(shortSide * 0.10, 30, 40) : clampHud(shortSide * 0.11, 33, 46));
+  const joystick = Math.round(clampHud(shortSide * 0.26, 80, 120));
   const minimap = category === 'desktop'
     ? 150
-    : Math.round(clampHud(shortSide * (portrait ? 0.28 : 0.24), 88, 132));
+    : Math.round(clampHud(shortSide * (portrait ? 0.28 : 0.24), 76, 132));
   return {
     width: w, height: h, dpr: Math.max(1, dpr || 1), coarsePointer: !!coarsePointer,
     shortSide, longSide, portrait,
     orientation: portrait ? 'portrait' : 'landscape',
     category, button, fireButton, itemButton, joystick, minimap,
-    gap: Math.max(7, Math.round(button * 0.18)),
+    gap: Math.max(6, Math.round(button * 0.18)),
     scale: Number((button / 56).toFixed(3)),
   };
 }

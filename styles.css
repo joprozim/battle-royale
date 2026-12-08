@@ -580,3 +580,91 @@ body.touch.hud-portrait #btn-vehicle { bottom: calc(var(--hud-edge) + env(safe-a
 #btn-claim-natal:disabled { opacity:.55; box-shadow:none; }
 .pass-card.marco { border-color:rgba(255,210,63,.95); background:linear-gradient(160deg, rgba(255,180,40,.28), rgba(255,43,214,.14)); opacity:1; }
 .pass-card.marco .pass-lvl { color:#ffd23f; }
+
+/* ---------- 3.5.1: layout pra tela pequena (medido em tests/hud-layout.mjs) ----------
+   Antes: menu lateral de 9 botões em coluna única estourava a altura e
+   ficava sobre perfil/versão; painel largo ficava sobre JOGAR/ONLINE;
+   barra de vida centralizada ficava sobre os botões de item. Agora tudo
+   é dimensionado pela tela: menu em grade, painel entre menu e borda,
+   vida no espaço livre entre joystick e cluster. */
+:root { --cluster-w: calc(var(--item-size) * 4 + var(--btn-size) * 2 + var(--fire-size) + var(--hud-gap) * 6); }
+#lobby-bottom, #lobby-version, #lobby-side { transition: opacity .18s ease; }
+#menu:has(#lobby-panel.open) #lobby-bottom,
+#menu:has(#lobby-panel.open) #lobby-version { opacity: 0; pointer-events: none; }
+
+/* HUD: vida/inventário no vão entre joystick e cluster (nunca sobre botão) */
+body.touch.hud-landscape #bottom-left {
+  left: calc(var(--hud-edge) + env(safe-area-inset-left) + var(--joy-size) + 10px);
+  transform: none;
+  width: min(240px, calc(100vw - var(--cluster-w) - var(--joy-size) - 48px));
+  min-width: 84px;
+}
+/* Aviso do avião abaixo da pilha vivos/zona/presentes, sem encostar no minimapa */
+#drop-box { top: calc(var(--hud-edge) + env(safe-area-inset-top) + 96px); max-width: 46vw; }
+@media (orientation: portrait) { #drop-box { max-width: 58vw; } }
+/* No avião só o PULAR importa: cluster/joystick somem até pular */
+body:has(#btn-drop:not(.hidden)) #touch-cluster,
+body:has(#btn-drop:not(.hidden)) #joystick,
+body:has(#btn-drop:not(.hidden)) #btn-fire-left { visibility: hidden; }
+
+/* Lobby paisagem baixo: menu em grade 2 colunas entre perfil e versão */
+@media (orientation: landscape) and (max-height: 560px) {
+  #lobby-side { display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+    width: min(248px, 44vw);
+    top: calc(60px + env(safe-area-inset-top));
+    bottom: calc(36px + env(safe-area-inset-bottom));
+    transform: none; align-content: stretch; }
+  .side-btn { padding: 4px 8px; font-size: 12px; border-radius: 11px; min-height: 0;
+    white-space: nowrap; overflow: hidden; }
+  .side-btn span { width: 24px; height: 24px; flex: 0 0 24px; font-size: 14px; border-radius: 8px; }
+  #lobby-panel { left: calc(min(248px, 44vw) + 26px + env(safe-area-inset-left));
+    width: min(400px, calc(100vw - min(248px, 44vw) - 44px));
+    top: calc(60px + env(safe-area-inset-top));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    max-height: none; transform: none; padding: 14px 16px; }
+  #lobby-panel.open { transform: none; }
+  #lobby-bottom { bottom: calc(10px + env(safe-area-inset-bottom)); gap: 6px; }
+  #btn-play { padding: 11px 40px; font-size: 23px; }
+  #btn-online { padding: 9px 28px; font-size: 17px; }
+  #mode-card { padding: 6px 12px; }
+  #mode-name { font-size: 14px; }
+  #mode-detail { font-size: 10.5px; }
+}
+
+/* Lobby retrato: modo em cima, JOGAR/ONLINE lado a lado, menu 3x3 acima */
+@media (orientation: portrait) and (max-width: 640px) {
+  #lobby-bottom { left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+  #mode-card { flex: 1 1 100%; max-width: none; text-align: left; padding: 6px 12px; }
+  #mode-name { font-size: 15px; }
+  #mode-detail { font-size: 11px; }
+  #mode-badges { display: none; }
+  #btn-play { flex: 1.25; padding: 12px 8px; font-size: 24px; }
+  #btn-online { flex: 1; padding: 12px 8px; font-size: 19px; }
+  #lobby-side { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    width: auto; top: auto;
+    bottom: calc(134px + env(safe-area-inset-bottom)); transform: none; }
+  .side-btn { padding: 6px 6px; gap: 5px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+  .side-btn span { width: 22px; height: 22px; flex: 0 0 22px; font-size: 13px; border-radius: 7px; }
+  #lobby-version { bottom: calc(268px + env(safe-area-inset-bottom)); font-size: 11px; }
+  #lobby-panel { left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right)); width: auto;
+    top: calc(84px + env(safe-area-inset-top));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    max-height: none; transform: none; padding: 14px 16px; }
+  #lobby-panel.open { transform: none; }
+  #menu:has(#lobby-panel.open) #lobby-side { opacity: 0; pointer-events: none; }
+}
+/* 3.5.1 ajustes da 1ª rodada da matriz: título some em tela estreita
+   (regra antiga era anulada pelo display:flex da 3.1), menu retrato sobe
+   acima do card do modo e aviso do avião desce no retrato. */
+@media (max-width: 760px) { #lobby-title { display: none; } }
+@media (orientation: portrait) and (max-width: 640px) {
+  #lobby-side { bottom: calc(154px + env(safe-area-inset-bottom)); }
+  #lobby-version { bottom: calc(288px + env(safe-area-inset-bottom)); }
+  #drop-box { top: calc(var(--hud-edge) + env(safe-area-inset-top) + 186px); max-width: 72vw; }
+}
