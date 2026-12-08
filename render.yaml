@@ -1,0 +1,19 @@
+# Ilha Laranja — servidor online gratuito no Render.
+# No painel do Render: New > Blueprint > selecione o repositório battle-royale.
+services:
+  - type: web
+    name: ilha-laranja-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # O disco gratuito do Render é temporário. /tmp é gravável, mas as
+      # contas/amigos podem ser apagados quando o serviço reiniciar/atualizar.
+      - key: DATA_FILE
+        value: /tmp/ilha-laranja-data.json

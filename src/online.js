@@ -1,6 +1,6 @@
 // Ilha Laranja 3.0 — cliente ONLINE: conta/perfil, amigos, matchmaking,
 // ilha de espera, convite por link e relay de partida via WebSocket.
-// O servidor roda no celular do dono (Termux) — veja server/README-TERMUX.md.
+// Servidor no Render (server/README-RENDER.md) ou no Termux (server/README-TERMUX.md).
 // Solo continua funcionando sem servidor; aqui nada trava o lobby se o
 // servidor estiver offline: mensagem clara e volta.
 const $ = (id) => document.getElementById(id);
@@ -66,10 +66,11 @@ export class OnlineClient {
     if (this.connected && this.ws?.readyState === 1) return Promise.resolve(true);
     if (this.connecting) return this.connecting;
     const url = this.normalizeUrl(this.serverUrl);
-    if (!url) { this.setStatus('⚠️ Cole o endereço do servidor primeiro (ex.: wss://… do túnel ou ws://192.168.0.10:8080 na mesma Wi-Fi).', true); return Promise.resolve(false); }
+    if (!url) { this.setStatus('⚠️ Cole o endereço do servidor primeiro (ex.: wss://…onrender.com ou ws://192.168.0.10:8080 na mesma Wi-Fi).', true); return Promise.resolve(false); }
     this.serverUrl = url;
     localStorage.setItem('ilha-server', url);
-    this.setStatus('🔌 Conectando no servidor…');
+    const isRender = /\.onrender\.com(?::\d+)?(?:\/|$)/i.test(url);
+    this.setStatus(isRender ? '🔌 Conectando… se o Render estava dormindo, pode demorar ~1 min pra acordar.' : '🔌 Conectando no servidor…');
     this.connecting = new Promise((resolve) => {
       let settled = false;
       const done = (ok) => { if (!settled) { settled = true; this.connecting = null; resolve(ok); } };
@@ -79,10 +80,10 @@ export class OnlineClient {
       const timeout = setTimeout(() => {
         if (ws.readyState !== 1) {
           try { ws.close(); } catch { /* ignora */ }
-          this.setStatus('❌ Servidor não respondeu. Ele está ligado no Termux? O túnel está aberto? Você pode jogar SOLO enquanto isso.', true);
+          this.setStatus(isRender ? '❌ O Render ainda não acordou. Espere um pouco e tente conectar de novo. Você pode jogar SOLO enquanto isso.' : '❌ Servidor não respondeu. Ele está ligado no Termux? O túnel está aberto? Você pode jogar SOLO enquanto isso.', true);
           done(false);
         }
-      }, 8000);
+      }, isRender ? 75000 : 8000);
       ws.onopen = () => {
         clearTimeout(timeout);
         this.connected = true;

@@ -1169,7 +1169,9 @@ function createGameServer(options = {}) {
 
     switch (msg.t) {
       case 'ping':
-        return send(conn, { t: 'pong' });
+        // Sem kind = teste de conexão; com kind = ping contextual da partida.
+        if (!msg.kind) return send(conn, { t: 'pong' });
+        break;
       case 'register':
       case 'login':
       case 'guest':
