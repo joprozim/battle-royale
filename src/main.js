@@ -1,23 +1,23 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=4.0';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=4.0';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=4.0';
-import { OnlineClient } from './online.js?v=4.0';
-import { getTexture } from './textures.js?v=4.0';
-import { buildWorld } from './world.js?v=4.0';
-import { makeCharacter } from './character.js?v=4.0';
-import { createVehicles, syncVehicle } from './vehicles.js?v=4.0';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=4.0';
-import { Input } from './input.js?v=4.0';
-import { Hud } from './hud.js?v=4.0';
-import { unlockAudio, sfx } from './audio.js?v=4.0';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=4.0';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=4.0';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=4.0';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=4.0';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=4.0';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=4.0';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=4.0.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=4.0.1';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=4.0.1';
+import { OnlineClient } from './online.js?v=4.0.1';
+import { getTexture } from './textures.js?v=4.0.1';
+import { buildWorld } from './world.js?v=4.0.1';
+import { makeCharacter } from './character.js?v=4.0.1';
+import { createVehicles, syncVehicle } from './vehicles.js?v=4.0.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=4.0.1';
+import { Input } from './input.js?v=4.0.1';
+import { Hud } from './hud.js?v=4.0.1';
+import { unlockAudio, sfx } from './audio.js?v=4.0.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=4.0.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=4.0.1';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=4.0.1';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=4.0.1';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=4.0.1';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=4.0.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -61,11 +61,15 @@ scene.add(dynamicGroup);
 
 // Zona visual (cilindro translúcido)
 // 4.0: parede da zona com degradê + listras subindo (shader barato)
+// 4.0.1: BackSide (só a parede distante, nunca tinge personagem/câmera
+// perto da borda) + alpha baixo e roxo dessaturado — antes DoubleSide
+// com alpha .34-.50 lavava o solo/horizonte de lilás e deixava o
+// personagem rosa quando a parede ficava entre câmera e jogador.
 const zoneMat = new THREE.ShaderMaterial({
-  transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false,
+  transparent: true, side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { uTime: { value: 0 } },
   vertexShader: 'varying vec2 vUv;varying vec3 vP;void main(){vUv=uv;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform float uTime;varying vec2 vUv;void main(){float stripes=smoothstep(.75,1.,sin((vUv.y*22.-uTime*1.4)*6.2831)*.5+.5);float a=mix(.34,.05,vUv.y)+stripes*.16*(1.-vUv.y);vec3 c=mix(vec3(.62,.20,1.),vec3(.25,.75,1.),vUv.y);gl_FragColor=vec4(c,a);}',
+  fragmentShader: 'uniform float uTime;varying vec2 vUv;void main(){float stripes=smoothstep(.75,1.,sin((vUv.y*22.-uTime*1.4)*6.2831)*.5+.5);float a=mix(.15,.025,vUv.y)+stripes*.07*(1.-vUv.y);vec3 c=mix(vec3(.52,.38,1.),vec3(.30,.72,1.),vUv.y);gl_FragColor=vec4(c,a);}',
 });
 const zoneMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 70, 48, 1, true), zoneMat);
 zoneMesh.position.y = 35;

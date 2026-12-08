@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=4.0';
-import { MAP_SIZE, CITY, inCity } from './config.js?v=4.0';
+import { seededRng } from './utils.js?v=4.0.1';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=4.0.1';
 
 // 4.0: Standard (rugosidade alta) = luz quente com brilho suave do sol.
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.03, ...opts });
@@ -188,8 +188,8 @@ export function buildWorld(scene, seed = 20261206) {
   // Céu, névoa e luzes (3.0: dome com degradê + brilho do sol, névoa
   // combinando com o horizonte e luz um pouco mais quente/viva).
   // Fundo = cor do horizonte, para casar com a névoa se o dome sair de vista.
-  scene.background = new THREE.Color(0xbfdfec);
-  scene.fog = new THREE.Fog(0xbfdfec, 400, 1550);
+  scene.background = new THREE.Color(0xcfe9f4);
+  scene.fog = new THREE.Fog(0xcfe9f4, 460, 1650); // 4.0.1: névoa azul-clara natural, mais longe
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(1200, 24, 14),
     new THREE.ShaderMaterial({
@@ -204,7 +204,7 @@ export function buildWorld(scene, seed = 20261206) {
   skyDome.renderOrder = -1;
   skyDome.frustumCulled = false;
   scene.add(skyDome);
-  scene.add(new THREE.HemisphereLight(0xcfeaff, 0x86b45e, 1.25));
+  scene.add(new THREE.HemisphereLight(0xd8f0ff, 0x7fae52, 1.15));
   const sun = new THREE.DirectionalLight(0xffdfae, 2.9);
   sun.position.set(120, 180, 80);
   sun.castShadow = true;
