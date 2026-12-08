@@ -1,24 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.1';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=5.1';
-import { OnlineClient } from './online.js?v=5.1';
-import { WaitIsland } from './waitisland.js?v=5.1';
-import { getTexture } from './textures.js?v=5.1';
-import { buildWorld } from './world.js?v=5.1';
-import { makeCharacter , setCharacterAdsFade } from './character.js?v=5.1';
-import { createVehicles, syncVehicle } from './vehicles.js?v=5.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.1';
-import { Input } from './input.js?v=5.1';
-import { Hud } from './hud.js?v=5.1';
-import { unlockAudio, sfx } from './audio.js?v=5.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.1';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.1';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.1';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.1';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.2';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.2';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=5.2';
+import { OnlineClient } from './online.js?v=5.2';
+import { AdminPanel } from './admin.js?v=5.2';
+import { WaitIsland } from './waitisland.js?v=5.2';
+import { getTexture } from './textures.js?v=5.2';
+import { buildWorld } from './world.js?v=5.2';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.2';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.2';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.2';
+import { Input } from './input.js?v=5.2';
+import { Hud } from './hud.js?v=5.2';
+import { unlockAudio, sfx } from './audio.js?v=5.2';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.2';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.2';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.2';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.2';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.2';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.2';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -89,7 +90,7 @@ for (let i = 0; i < 52; i++) {
 let tracerIdx = 0;
 // 3.2: pool de partículas de impacto (Points único, teto fixo de 260 —
 // impacto/muzzle/cápsula sem alocar objeto por tiro).
-const PARTICLE_MAX = 260;
+const PARTICLE_MAX = 420; // 5.2 pool maior p/ efeitos novos (ainda teto fixo)
 const particlePos = new Float32Array(PARTICLE_MAX * 3);
 const particleCol = new Float32Array(PARTICLE_MAX * 3);
 const particleVel = new Float32Array(PARTICLE_MAX * 3);
@@ -112,6 +113,15 @@ function spawnParticles(at, color, n = 7, speed = 3.2, life = 0.42, up = 1.6) {
     particleCol.set([_pColor.r, _pColor.g, _pColor.b], i * 3);
     particleVel.set([(Math.random() - 0.5) * speed, Math.random() * up, (Math.random() - 0.5) * speed], i * 3);
     particleLife[i] = life * (0.6 + Math.random() * 0.7);
+  }
+}
+// 5.2: explosão de partículas coloridas (confete/fogos/lendário/vitória).
+// Quantidade cai com a qualidade adaptativa pra não derrubar o FPS.
+function spawnBurst(at, colors, n = 26, speed = 4.2, life = 0.8, up = 3.2) {
+  const scale = (typeof qualityLevel === 'number' && qualityLevel >= 2) ? 0.45 : 1;
+  const total = Math.max(4, Math.round(n * scale));
+  for (let i = 0; i < total; i++) {
+    spawnParticles(at, colors[i % colors.length], 1, speed, life, up);
   }
 }
 function updateParticles(dt) {
@@ -225,7 +235,7 @@ function spawnTracer(from, to, color = 0xffe28a) {
   pos.needsUpdate = true;
   t.line.material.color.setHex(color);
   t.line.material.opacity = 0.95;
-  t.life = 0.08;
+  t.life = 0.11; // 5.2 tracer um tiquinho mais visível
 }
 
 // ---------- Estado da partida ----------
@@ -234,6 +244,9 @@ let waitIsland = null; // 5.0 ilha de espera 3D (criada sob demanda)
 let waitCamYaw = 0;
 let waitSendAcc = 0;
 let netFrozen = false; // 5.0 conexão caiu: congela espera/partida online
+// 5.2 menu do dono: efeitos locais autorizados pelo servidor (adminExec).
+const adminFx = { god: false, speed: 1, jump: 1, zonePaused: false };
+let adminPanel = null;
 let natalStartPresentes = 0; // presentes no início da partida (delta = coletados)
 let player = null;
 let bots = [];
@@ -1634,7 +1647,14 @@ function endMatch(won, position) {
   hud.setDrop('', false);
   if (plane && !plane.gone) { plane.gone = true; scene.remove(plane.group); disposeObject(plane.group); }
   hud.hide();
-  if (won) sfx.win(); else sfx.lose();
+  if (won) {
+    sfx.win();
+    // 5.2 fogos da vitória ao redor do campeão
+    for (let i = 0; i < 3; i++) {
+      spawnBurst({ x: player.pos.x + rand(-4, 4), y: player.pos.y + 4 + i * 1.6, z: player.pos.z + rand(-4, 4) },
+        [0xffd23f, 0xff2bd6, 0x21e6ff, 0x8dff9a], 30, 5.2, 1.1, 2.6);
+    }
+  } else sfx.lose();
 }
 
 // Volta para o lobby (loja, skins) sem recarregar a página.
@@ -1674,6 +1694,12 @@ function aliveCount() {
 
 // ---------- Ações do jogador ----------
 function currentWeapon(c) { return c.weapons[c.current]; }
+// 5.2: arma na mão acompanha a arma atual (jogador, bots e remotos online).
+function syncGunModel(c) {
+  if (c && c.parts && c.weapons && c.weapons[c.current]) {
+    setWeaponModel(c.parts, c.weapons[c.current].id);
+  }
+}
 function weaponDef(c) { return WEAPONS[currentWeapon(c).id]; }
 // 3.3: instância de arma com raridade + acessórios por slot.
 function mkWeapon(id, rarity = 'comum') {
@@ -1770,7 +1796,7 @@ function tryJump(c, dirX = null, dirZ = null) {
     c.vaultDirX = dx; c.vaultDirZ = dz;
     if (c.isPlayer) sfx.vault();
   } else {
-    c.velY = 8.8;
+    c.velY = 8.8 * (c.isPlayer ? adminFx.jump : 1); // 5.2 pulo do dono
   }
 }
 
@@ -2134,6 +2160,7 @@ function detonateGrenade(g) {
 
 // ---------- Dano e morte ----------
 function damage(target, amount, attacker, headshot = false) {
+  if (target.isPlayer && adminFx.god) return; // 5.2 invencível do dono
   if (!target.alive || (gameState !== 'playing' && gameState !== 'spectate') || target.dropState !== 'landed') return;
   // 3.0 online: quem aplica o dano é a vítima (humano remoto) ou o host (bot/boss).
   if (net.active && online && target.isRemote) {
@@ -2531,6 +2558,7 @@ function explodeAt(point, def, attacker) {
   fx.mesh.visible = true;
   fx.life = 0.32;
   fx.maxR = raio;
+  spawnBurst(point, [0xff8c3a, 0xffd23f, 0x555f6a], 24, 6.5, 0.65, 4.2); // 5.2
   sfx.explosion();
   let acertou = false;
   for (const c of [player, ...targetList]) {
@@ -2904,7 +2932,10 @@ function tryPickup(c, item) {
     // 3.4: contadores de missão + som especial de lendário
     if (item.rarity && item.rarity !== 'comum') matchTrack.lootRaro++;
     if (item.cidade) matchTrack.lootCidade++;
-    if (item.rarity === 'lendario') sfx.legendary(); else sfx.pickup();
+    if (item.rarity === 'lendario') {
+      sfx.legendary();
+      spawnBurst({ x: c.pos.x, y: c.pos.y + 1.3, z: c.pos.z }, [0xffd23f, 0xfff3b0, 0xff8c2e], 30, 3.6, 0.9, 3.4); // 5.2
+    } else sfx.pickup();
   }
   return true;
 }
@@ -3116,6 +3147,11 @@ function updateAirdrops(dt) {
 
 // ---------- Zona ----------
 function updateZone(dt) {
+  if (adminFx.zonePaused) { // 5.2 dono pausou a zona
+    zoneMesh.position.x = zone.x; zoneMesh.position.z = zone.z;
+    zoneMesh.scale.set(zone.r, 1, zone.r);
+    return;
+  }
   const phase = ZONE_PHASES[zone.phase];
   zone.timer -= dt;
   if (zone.mode === 'espera' && zone.timer <= 0 && zone.phase < ZONE_PHASES.length - 1) {
@@ -3168,6 +3204,7 @@ function zoneHudText() {
 
 // ---------- Movimento comum ----------
 function moveCombatant(c, dirX, dirZ, speed, dt) {
+  syncGunModel(c); // 5.2
   // 3.2 slide: direção travada e velocidade decaindo por cima do input.
   if (c.slideT > 0) {
     c.slideT -= dt;
@@ -3841,6 +3878,7 @@ function updatePlayer(dt) {
   let speed = input.running && mv.y > 0.3 && adsT < 0.3 && !player.crouch ? 7.0 : 4.9;
   if (player.crouchT > 0.5) speed *= CROUCH_SPEED_MULT; // agachado anda devagar
   if (player.speedT > 0) speed *= 1.35;
+  speed *= adminFx.speed; // 5.2 velocidade do dono
   speed *= 1 - 0.38 * adsT; // mirando anda mais devagar
   if (player.healT > 0) speed *= 0.4;
   speed *= Math.max(mv.magnitude, mv.magnitude > 0 ? 0.45 : 0);
@@ -4193,6 +4231,7 @@ function onNetEvent(msg) {
 
 // Visual interpolado de humano remoto / bot do snapshot (sem física local).
 function syncNetVisual(c, dt) {
+  syncGunModel(c); // 5.2 arma do remoto muda junto
   const t = c.netTarget;
   if (!t) return;
   const k = 1 - Math.exp(-dt * 10);
@@ -4904,6 +4943,219 @@ function applyServerSave(save, extra = {}) {
   return merged; // online.js devolve pro servidor se tiver algo a mais
 }
 
+// ---------- 5.2 MENU DO DONO (execução local autorizada) ----------
+// Só roda com adminExec vindo do servidor depois do código do dono.
+// Solo: tudo funciona. Online: o que mexe em bots/zona/boss vale de
+// verdade se o dono for o host; sem ser host, o snapshot do host manda.
+function adminToast(text) { hud.toast(text); }
+function adminFrontPos(dist = 3.2) {
+  return {
+    x: player.pos.x - Math.sin(player.yaw) * dist,
+    z: player.pos.z - Math.cos(player.yaw) * dist,
+  };
+}
+function adminSpawnBoss(evil = false) {
+  const at = adminFrontPos(9);
+  if (evil) {
+    const skin = getSkin('noel_mal');
+    const parts = makeCharacter(skin.camisa, false, '', 1.62, skin);
+    if (parts.hpSprite) parts.hpSprite.visible = false;
+    if (parts.nameSprite) parts.nameSprite.visible = false;
+    parts.group.position.set(at.x, 0, at.z);
+    dynamicGroup.add(parts.group);
+    const boss = {
+      name: '👹 PAPAI NOEL DO MAL', isBoss: true, isEvilSanta: true, minimapIcon: '👹',
+      isPlayer: false, weaponId: 'maldicao', parts,
+      pos: new THREE.Vector3(at.x, 0, at.z), velY: 0,
+      yaw: rand(0, Math.PI * 2), hp: EVIL_HP, maxHp: EVIL_HP, shield: 0,
+      bossIndex: bosses.length, netTarget: null,
+      alive: true, dropState: 'landed', crouch: false, crouchT: 0,
+      fireCd: 1, meleeCd: 0, walkPhase: 0,
+      damageDealt: 0, kills: 0, recoilT: 0, updateAcc: 0, roared: false,
+      dmgPlayer: EVIL_DMG_PLAYER, dmgBot: [22, 32], meleePlayer: EVIL_MELEE_PLAYER, meleeBot: 40,
+    };
+    bosses.push(boss);
+    targetList = bots.concat(bosses);
+    return boss;
+  }
+  const def = BOSS_DEFS[bosses.length % BOSS_DEFS.length];
+  const parts = makeBossMesh();
+  parts.group.position.set(at.x, 0, at.z);
+  dynamicGroup.add(parts.group);
+  const boss = {
+    name: def.name, isBoss: true, isPlayer: false, weaponId: def.weaponId,
+    parts, pos: new THREE.Vector3(at.x, 0, at.z), velY: 0,
+    yaw: rand(0, Math.PI * 2), hp: BOSS_HP, maxHp: BOSS_HP, shield: 0,
+    bossIndex: bosses.length, netTarget: null,
+    alive: true, dropState: 'landed', crouch: false, crouchT: 0,
+    fireCd: 1, meleeCd: 0, walkPhase: 0,
+    damageDealt: 0, kills: 0, recoilT: 0, updateAcc: 0, roared: false,
+  };
+  bosses.push(boss);
+  targetList = bots.concat(bosses);
+  return boss;
+}
+function onAdminMsg(msg) {
+  if (msg.t === 'adminStatus' || msg.t === 'adminResult') {
+    adminPanel?.onServerMsg(msg);
+    return;
+  }
+  if (msg.t === 'adminGrant') {
+    // Presente do dono cai direto no save local (principal) e salva.
+    if (msg.moedas) shopState.moedas += msg.moedas;
+    if (msg.presentes) addPresents(natalState, msg.presentes);
+    if (msg.xp) addPassXp(passState, msg.xp);
+    saveShop(shopState); savePass(passState); saveNatal(natalState);
+    updateShopUI(); updatePassUI(); updateNatalUI();
+    hud.centerMessage(`👑 O dono te deu: ${msg.moedas ? msg.moedas.toLocaleString('pt-BR') + ' moedas ' : ''}${msg.presentes ? msg.presentes + ' presentes ' : ''}${msg.xp ? msg.xp + ' XP' : ''}`.trim(), 3.2);
+    if (player) spawnBurst({ x: player.pos.x, y: player.pos.y + 1.6, z: player.pos.z }, [0xffd23f, 0xfff3b0], 26, 3.4, 0.9, 3);
+    return;
+  }
+  if (msg.t !== 'adminExec') return;
+  const cmd = msg.cmd;
+  const inMatch = player && (gameState === 'playing' || gameState === 'spectate');
+  const partyAt = inMatch
+    ? { x: player.pos.x, y: player.pos.y + 2.2, z: player.pos.z }
+    : { x: 0, y: 3, z: 0 };
+  if (cmd === 'confetti') { spawnBurst(partyAt, [0xff2bd6, 0x21e6ff, 0xffd23f, 0x8dff9a, 0xff8c2e], 44, 5, 1.1, 4); adminToast('🎉 Confete do dono!'); return; }
+  if (cmd === 'fireworks') {
+    for (let i = 0; i < 3; i++) {
+      spawnBurst({ x: partyAt.x + rand(-6, 6), y: partyAt.y + 4 + i * 2, z: partyAt.z + rand(-6, 6) },
+        [0xffd23f, 0xff2bd6, 0x21e6ff], 34, 5.5, 1.15, 2.4);
+    }
+    sfx.explosion(); adminToast('🎆 Fogos do dono!'); return;
+  }
+  if (cmd === 'coinrain') {
+    for (let i = 0; i < 4; i++) {
+      spawnBurst({ x: partyAt.x + rand(-3, 3), y: partyAt.y + 3.5, z: partyAt.z + rand(-3, 3) },
+        [0xffd23f, 0xffb703], 22, 1.6, 1.2, 0.4);
+    }
+    sfx.pickup(); adminToast('🪙 Chuva de moedas!'); return;
+  }
+  if (!inMatch || !player.alive) { adminToast('👑 Entre numa partida pra usar isso.'); return; }
+  switch (cmd) {
+    case 'heal':
+      player.hp = PLAYER_HP; player.healT = 0;
+      spawnBurst({ x: player.pos.x, y: player.pos.y + 1.2, z: player.pos.z }, [0x69f0ae, 0xffffff], 22, 2.4, 0.8, 2.6);
+      adminToast('❤️ Vida cheia, dono!'); break;
+    case 'shield':
+      player.shield = 100;
+      spawnBurst({ x: player.pos.x, y: player.pos.y + 1.2, z: player.pos.z }, [0x21e6ff, 0xbfe9ff], 22, 2.4, 0.8, 2.6);
+      adminToast('🛡️ Escudo cheio!'); break;
+    case 'god':
+      adminFx.god = !adminFx.god;
+      adminToast(adminFx.god ? '😇 Invencível LIGADO' : '😇 Invencível desligado'); break;
+    case 'speed':
+      adminFx.speed = adminFx.speed > 1 ? 1 : 2;
+      adminToast(adminFx.speed > 1 ? '💨 Velocidade x2' : '💨 Velocidade normal'); break;
+    case 'jump':
+      adminFx.jump = adminFx.jump > 1 ? 1 : 2.1;
+      adminToast(adminFx.jump > 1 ? '🦘 Pulo gigante LIGADO' : '🦘 Pulo normal'); break;
+    case 'fullItems':
+      player.heals = Math.max(player.heals, 6);
+      player.bigHeals = Math.max(player.bigHeals, 3);
+      player.barrierCharges = Math.max(player.barrierCharges, 6);
+      player.smokes = Math.max(player.smokes, 4);
+      player.energy = Math.max(player.energy, 4);
+      player.launchpads = Math.max(player.launchpads || 0, 3);
+      player.cells = Math.max(player.cells || 0, 3);
+      player.grenades = { frag: Math.max(player.grenades.frag, 4), flash: Math.max(player.grenades.flash, 3), fire: Math.max(player.grenades.fire, 3) };
+      for (const id of Object.keys(player.reserve)) player.reserve[id] = Math.max(player.reserve[id], 240);
+      adminToast('🎒 Itens e munição cheios!'); break;
+    case 'teleport': {
+      const spots = {
+        cidade: { x: CITY.x, z: CITY.z },
+        praca: { x: SANTA_POS.x, z: SANTA_POS.z },
+        zona: zone ? { x: zone.x, z: zone.z } : { x: 0, z: 0 },
+        aleatorio: { x: rand(-520, 520), z: rand(-520, 520) },
+      };
+      const to = spots[msg.place] || spots.aleatorio;
+      spawnBurst({ x: player.pos.x, y: player.pos.y + 1.2, z: player.pos.z }, [0xc77dff, 0x21e6ff], 26, 3, 0.8, 3);
+      player.pos.x = to.x; player.pos.z = to.z;
+      player.pos.y = groundHeight(player.pos, 30, collidersNear(to.x, to.z, 3));
+      player.velY = 0; player.dropState = 'landed';
+      spawnBurst({ x: to.x, y: player.pos.y + 1.2, z: to.z }, [0xc77dff, 0xffd23f], 26, 3, 0.8, 3);
+      adminToast('🌀 Teleportado!'); break;
+    }
+    case 'spawnLoot': {
+      const types = ['kitmedico', 'cura', 'placa', 'colete', 'municaogrande', 'celula'];
+      types.forEach((type, i) => {
+        const a = (i / types.length) * Math.PI * 2;
+        spawnLootItem(type, player.pos.x + Math.cos(a) * 2.6, player.pos.y, player.pos.z + Math.sin(a) * 2.6,
+          { rarity: 'epico' });
+      });
+      adminToast('📦 Loot bom ao seu redor!'); break;
+    }
+    case 'spawnWeapon': {
+      const id = WEAPONS[msg.weapon] ? msg.weapon : 'ourofuzil';
+      const at = adminFrontPos(2.6);
+      spawnLootItem('arma', at.x, player.pos.y, at.z, { weaponId: id, rarity: 'lendario' });
+      adminToast(`👑 ${WEAPONS[id].nome} lendária na sua frente!`); break;
+    }
+    case 'giveWeapon': {
+      const id = WEAPONS[msg.weapon] ? msg.weapon : 'ourofuzil';
+      const w = mkWeapon(id, 'lendario');
+      w.mag = effWeapon(WEAPONS[id], w).pente;
+      const same = player.weapons.findIndex((x) => x.id === id);
+      if (same >= 0) { player.weapons[same] = w; player.current = same; }
+      else if (player.weapons.length < 2) { player.weapons.push(w); player.current = player.weapons.length - 1; }
+      else { player.weapons[player.current] = w; }
+      player.reserve[id] = Math.max(player.reserve[id] || 0, WEAPONS[id].pente * 6);
+      syncGunModel(player);
+      spawnBurst({ x: player.pos.x, y: player.pos.y + 1.4, z: player.pos.z }, [0xffd23f, 0xfff3b0], 28, 3.2, 0.9, 3);
+      adminToast(`🔫 ${WEAPONS[id].nome} lendária na mão!`); break;
+    }
+    case 'spawnVehicle': {
+      const tipo = VEHICLE_TYPES[msg.vehicle] ? msg.vehicle : 'esportivo';
+      const at = adminFrontPos(6);
+      const stats = VEHICLE_TYPES[tipo];
+      const { group, wheels } = makeVehicleMesh(tipo, 0xffd23f);
+      dynamicGroup.add(group);
+      const car = {
+        group, wheels, color: 0xffd23f, tipo, stats,
+        x: at.x, z: at.z, yaw: player.yaw, speed: 0, steer: 0,
+        collider: { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: stats.top },
+      };
+      syncVehicle(car);
+      vehicles.push(car);
+      refreshColliders();
+      adminToast(`🏎️ ${stats.nome} spawnado!`); break;
+    }
+    case 'spawnBoss':
+      if (net.active && !net.host) { adminToast('👑 Online sem ser host: boss só vale na sua tela.'); }
+      adminSpawnBoss(false); adminToast('👹 Boss spawnado na sua frente!'); break;
+    case 'spawnEvil':
+      if (net.active && !net.host) { adminToast('👑 Online sem ser host: Noel do Mal só vale na sua tela.'); }
+      adminSpawnBoss(true); adminToast('🎅 Papai Noel do Mal spawnado!'); break;
+    case 'zonePause':
+      adminFx.zonePaused = !adminFx.zonePaused;
+      adminToast(adminFx.zonePaused ? '⏸️ Zona pausada' : '▶️ Zona andando'); break;
+    case 'zoneClose':
+      if (zone) {
+        zone.mode = 'encolhendo';
+        zone.timer = Math.min(zone.timer, 6);
+        zone.fromX = zone.x; zone.fromZ = zone.z; zone.fromR = zone.r;
+        zone.toR = Math.max(30, zone.r * 0.45);
+        zone.toX = zone.x; zone.toZ = zone.z;
+      }
+      adminToast('🌀 Zona fechando agora!'); break;
+    case 'killBots': {
+      if (net.active && !net.host) { adminToast('👑 Online sem ser host: quem manda nos bots é o host.'); break; }
+      let n = 0;
+      for (const b of bots) {
+        if (b.alive && !b.isRemote) { kill(b, player); n++; }
+      }
+      adminToast(`☠️ ${n} bots eliminados pelo dono!`); break;
+    }
+    case 'timeSkip':
+      matchTime += 60;
+      if (zone) zone.timer = Math.max(0, zone.timer - 60);
+      adminToast('⏩ +1 minuto de partida'); break;
+    default:
+      break;
+  }
+}
+
 // 5.1: cliente online (save local principal + backup no servidor, party, espera 3D, desconexão real).
 online = new OnlineClient({
   getSkinId: () => shopState.equipada,
@@ -4911,9 +5163,16 @@ online = new OnlineClient({
   onSave: (save, extra) => applyServerSave(save, extra),
   onMatchStart: (data) => startOnlineMatch(data),
   onEvent: (msg) => onNetEvent(msg),
+  onAdmin: (msg) => onAdminMsg(msg),
+  onAnnounce: (msg) => {
+    hud.centerMessage(`📣 ${msg.text}`, 4);
+    hud.feed(`📣 ${msg.from || 'dono'}: ${msg.text}`);
+  },
   onProfile: (profile) => {
     const el = document.getElementById('profile-name');
     if (el && profile?.name) el.textContent = profile.name;
+    const idEl = document.getElementById('profile-id'); // 5.2 ID único visível
+    if (idEl && profile?.code) idEl.textContent = `🆔 ID: ${profile.code}`;
   },
   onEnterWait: () => enterWaitUI(),
   onRoom: (room) => {
@@ -4943,6 +5202,11 @@ online = new OnlineClient({
     returnToLobby();
     hud.toast('📡 Sem conexão: você saiu da partida online.');
   },
+});
+adminPanel = new AdminPanel({
+  getOnline: () => online,
+  skins: SKINS.map((sk) => ({ id: sk.id, nome: sk.nome || sk.id })),
+  weapons: WEAPONS,
 });
 document.getElementById('wait-hud-leave')?.addEventListener('click', () => {
   online?.leaveRoom();
@@ -5025,6 +5289,9 @@ window.ILHA = {
   get plane() { return plane; },
   jump: () => { if (player) jumpFromPlane(player); },
   get online() { return online; },
+  get adminPanel() { return adminPanel; },
+  get adminFx() { return adminFx; },
+  onAdminMsg, syncGunModel,
   get waitIsland() { return waitIsland; },
   get netFrozen() { return netFrozen; },
   get spectateTarget() { return spectateTarget; },

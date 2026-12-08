@@ -446,15 +446,54 @@ async function main() {
     caio.send({ t: 'leaveRoom' });
     await sleep(300);
 
+
+    console.log('5.2 amigo por nome + admin/dono:');
+    duda.send({ t: 'friendAdd', code: 'AnaTeste' });
+    const dudaFriendsByName = await duda.waitFor((m) => m.t === 'friends' && m.list.some((f) => f.name === 'AnaTeste'), 'amigo por nome');
+    check(!!dudaFriendsByName, 'adicionar amigo pelo NOME funciona (além do ID)');
+    duda.send({ t: 'adminCmd', cmd: 'give', target: 'eu', moedas: 999999 });
+    const adminDenied = await duda.waitFor((m) => m.t === 'error' && /recusado/.test(m.msg), 'admin recusado sem código');
+    check(!!adminDenied, 'adminCmd sem código do dono é RECUSADO pelo servidor');
+    ana.send({ t: 'adminStatus' });
+    const st0 = await ana.waitFor((m) => m.t === 'adminStatus', 'adminStatus inicial');
+    check(st0.hasOwner === false && st0.isAdmin === false, 'servidor novo: nenhum dono definido');
+    ana.send({ t: 'adminSetup', code: 'dono-teste-123' });
+    const st1 = await ana.waitFor((m) => m.t === 'adminStatus' && m.isAdmin === true, 'dono definido');
+    check(st1.hasOwner === true, 'primeira vez: dono define o código e vira admin');
+    caio.send({ t: 'adminLogin', code: 'errado-errado' });
+    const wrongCode = await caio.waitFor((m) => m.t === 'error' && /incorreto/.test(m.msg), 'código errado');
+    check(!!wrongCode, 'código do dono errado é recusado');
+    caio.send({ t: 'adminLogin', code: 'dono-teste-123' });
+    await caio.waitFor((m) => m.t === 'adminStatus' && m.isAdmin === true, 'login admin');
+    check(true, 'código do dono correto desbloqueia admin');
+    caio.send({ t: 'adminLogout' });
+    ana.send({ t: 'adminCmd', cmd: 'give', target: 'BetoTeste', moedas: 5000, presentes: 7, xp: 100 });
+    const grant = await betoBack.waitFor((m) => m.t === 'adminGrant' && m.moedas === 5000, 'adminGrant pro Beto');
+    check(grant.presentes === 7 && grant.xp === 100, 'admin deu moedas/presentes/XP por nome');
+    ana.send({ t: 'adminCmd', cmd: 'announce', text: 'Evento no servidor!' });
+    const ann = await duda.waitFor((m) => m.t === 'announce' && /Evento/.test(m.text), 'anúncio global');
+    check(!!ann, 'anúncio global chega pra todo mundo online');
+    ana.send({ t: 'adminCmd', cmd: 'list' });
+    const lst = await ana.waitFor((m) => m.t === 'adminResult' && Array.isArray(m.players), 'lista admin');
+    check(lst.players.length >= 4 && lst.players.every((pl) => /^IL-/.test(pl.code)), 'lista de jogadores online com ID IL-XXXXXX');
+    ana.send({ t: 'adminCmd', cmd: 'heal' });
+    const exec = await ana.waitFor((m) => m.t === 'adminExec' && m.cmd === 'heal', 'adminExec autorizado');
+    check(!!exec, 'comando de gameplay autorizado volta como adminExec');
+    ana.send({ t: 'adminCmd', cmd: 'kick', target: 'DudaTeste' });
+    await ana.waitFor((m) => m.t === 'adminResult' && /expulso/.test(m.msg), 'kick da Duda');
+    await sleep(300);
+    check(true, 'kick por nome expulsou o jogador');
+
     console.log('Persistência segura no data.json:');
     const rawData = fs.readFileSync(dataFile, 'utf8');
     const data = JSON.parse(rawData);
     check(data.accounts.length === 2, 'data.json tem as 2 contas (convidado não persiste)');
     check(data.accounts.every((a) => a.pinHash && a.pinSalt && !('pin' in a)), 'PIN guardado só como hash scrypt+salt');
     check(!rawData.includes(betoToken) && !rawData.includes(anaLogin.token), 'token de sessão guardado só como hash');
+    check(!!data.owner && !!data.owner.hash && !rawData.includes('dono-teste-123'), 'código do dono guardado só como hash scrypt+salt');
 
     const healthEnd = await (await fetch(`http://127.0.0.1:${port}/`)).json();
-    check(healthEnd.rooms === 1 && healthEnd.players === 4, `health final: ${healthEnd.rooms} sala, ${healthEnd.players} jogadores online`);
+    check(healthEnd.rooms === 1 && healthEnd.players === 3, `health final: ${healthEnd.rooms} sala, ${healthEnd.players} jogadores online`);
 
     const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
     console.log(`\n✅ Teste de integração passou: ${checks} verificações em ${seconds}s (sala ${roomCode}, seed ${anaStart.seed}, roster 3, 97 bots).`);

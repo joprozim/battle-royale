@@ -1,4 +1,4 @@
-// Ilha Laranja 5.1 — cliente online: conta com save principal NO
+// Ilha Laranja 5.2 — cliente online: conta com save principal NO
 // APARELHO (servidor é cópia/backup que nunca apaga nada), amigos+party,
 // matchmaking com ilha de espera 3D, convite por link e relay de
 // partida via WebSocket. Heartbeat com timeout próprio de pong: se a
@@ -383,6 +383,15 @@ export class OnlineClient {
         this.hooks.onEvent(msg);
         this.renderWait();
         break;
+      case 'adminStatus':
+      case 'adminResult':
+      case 'adminExec':
+      case 'adminGrant':
+        this.hooks.onAdmin?.(msg);
+        break;
+      case 'announce':
+        this.hooks.onAnnounce?.(msg);
+        break;
       default:
         // Eventos de partida (state/shot/hit/botState/death/loot/...) vão pro jogo.
         this.hooks.onEvent(msg);
@@ -507,7 +516,7 @@ export class OnlineClient {
   renderFriends() {
     const el = $('online-friends');
     if (!el) return;
-    if (!this.friends.length) { el.innerHTML = '<p class="panel-tip">Nenhum amigo ainda. Peça o código dele (IL-XXXXXX) e adicione aqui!</p>'; return; }
+    if (!this.friends.length) { el.innerHTML = '<p class="panel-tip">Nenhum amigo ainda. Adicione pelo ID (IL-XXXXXX) ou pelo nome dele!</p>'; return; }
     el.innerHTML = this.friends.map((f) => `
       <div class="friend-row">
         <span>${f.online ? '🟢' : '⚪'} <b>${esc(f.name)}</b> <small>${esc(f.code)} · Nv. ${f.level ?? 1}</small></span>
@@ -548,7 +557,7 @@ export class OnlineClient {
     if (prof) {
       if (this.profile) {
         const st = this.profile.stats || {};
-        prof.innerHTML = `🧑 <b>${esc(this.profile.name)}</b> · código <b>${esc(this.profile.code)}</b> · Nv. ${this.profile.level ?? 1}` +
+        prof.innerHTML = `🧑 <b>${esc(this.profile.name)}</b> · 🆔 ID <b>${esc(this.profile.code)}</b> · Nv. ${this.profile.level ?? 1}` +
           (this.profile.guest ? ' · <i>convidado</i>' : '') +
           `<br><small>Partidas ${st.matches ?? 0} · Vitórias ${st.wins ?? 0} · Eliminações ${st.kills ?? 0} · Melhor #${st.best ?? '—'}</small>`;
       } else {
@@ -614,7 +623,7 @@ export class OnlineClient {
       else this.setStatus('⚠️ Digite o código da sala do seu amigo.', true);
     });
     on('online-friend-add', 'click', async () => {
-      const code = ($('online-friend-code')?.value || '').trim().toUpperCase();
+      const code = ($('online-friend-code')?.value || '').trim(); // 5.2 ID ou nome
       if (!code) return;
       if (await this.ensureAuth()) this.send({ t: 'friendAdd', code });
     });

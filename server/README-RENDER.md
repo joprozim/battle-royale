@@ -67,3 +67,22 @@ que fica na pasta `server/`.
 | Jogo diz endereço inválido | Cole só o endereço, sem espaços. Exemplo: `wss://ilha-laranja-server.onrender.com` |
 | Conta/amigo sumiu | Pode ter sido o disco temporário resetando. Crie/entre na conta de novo e adicione o amigo pelo código. |
 | Quer voltar ao Termux | Ainda funciona: veja `README-TERMUX.md` nesta mesma pasta. |
+
+## Menu do dono (5.2) e código do dono
+
+- Cada conta tem um **ID único `IL-XXXXXX`** (aparece no lobby e no painel
+  Online). Amigo dá pra adicionar **pelo ID ou pelo nome** do personagem.
+- O **menu do dono** é o quadradinho 👑 (lobby e partida). Ele só funciona
+  com o **código do dono**, que o dono define na primeira vez: entrar numa
+  conta (não convidado) → tocar no 👑 → inventar um código forte →
+  **Definir código (1ª vez)**. Nas próximas vezes é **Entrar como dono**.
+- O servidor guarda só o **hash** do código (nunca o texto puro, nunca no
+  código do jogo) e recusa qualquer comando admin sem ele.
+- **Atenção:** quem definir o código primeiro vira o dono. Defina logo
+  depois de publicar — e de novo se o disco temporário do Render resetar
+  (nesse caso contas e dono somem; o save do celular restaura o progresso
+  ao recriar a conta com o mesmo nome, e o código do dono é redefinido).
+- Limites honestos: convidado banido pode voltar com outro código de
+  convidado (banimento forte é em conta); online, quem simula bots/zona é
+  o host, então comandos de partida do dono valem pra todos quando ele é
+  o host (solo sempre vale).

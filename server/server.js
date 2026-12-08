@@ -1,6 +1,6 @@
 'use strict';
 
-// Ilha Laranja 5.1 — servidor multiplayer (Node + WebSocket).
+// Ilha Laranja 5.2 — servidor multiplayer (Node + WebSocket).
 // 5.1: save principal fica NO APARELHO do jogador; aqui fica uma
 // cópia/backup mesclada (merge pega o maior/melhor dos dois, nunca
 // apaga/reduz) + validação anti-abuso de compras/recompensas. Se este
@@ -310,6 +310,8 @@ function createGameServer(options = {}) {
   const authAttempts = new Map(); // ip -> timestamps
   const parties = new Map(); // partyId -> {id, leaderId, members:Set}
   const playerParty = new Map(); // playerId -> partyId
+  let owner = null; // 5.2 dono/admin: {salt,hash,playerId,code,createdAt} (código só em hash scrypt)
+  const bannedGuestCodes = new Set();
 
   // ----- persistência (data.json, escrita atômica) -----
 
@@ -328,6 +330,7 @@ function createGameServer(options = {}) {
     }
     try {
       const data = JSON.parse(raw);
+      if (data.owner && typeof data.owner.salt === 'string' && typeof data.owner.hash === 'string') owner = data.owner;
       for (const account of data.accounts || []) {
         account.stats = { ...emptyStats(), ...(account.stats || {}) };
         account.friends = Array.isArray(account.friends) ? account.friends : [];
@@ -344,7 +347,7 @@ function createGameServer(options = {}) {
   }
 
   function saveData() {
-    const payload = JSON.stringify({ version: 1, accounts: [...accountsById.values()] }, null, 2);
+    const payload = JSON.stringify({ version: 2, owner, accounts: [...accountsById.values()] }, null, 2);
     fs.mkdirSync(path.dirname(dataFile), { recursive: true });
     const tmp = `${dataFile}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, payload);
@@ -1054,6 +1057,7 @@ function createGameServer(options = {}) {
     if (!account || !verifyPin(msg.pin, account)) {
       return sendError(conn, 'Nome ou PIN incorretos.');
     }
+    if (account.banned) return sendError(conn, 'Conta banida pelo dono.');
     const token = issueToken(account);
     completeAuth(conn, account, token);
   }
@@ -1071,6 +1075,7 @@ function createGameServer(options = {}) {
       tokenHash: null,
       createdAt: Date.now(),
     };
+    if (bannedGuestCodes.has(guest.code)) return sendError(conn, 'Conta banida pelo dono.');
     guestsById.set(guest.id, guest);
     guestsByCode.set(guest.code, guest);
     const token = issueToken(guest); // sessão efêmera: nada vai pro data.json
@@ -1092,6 +1097,7 @@ function createGameServer(options = {}) {
       }
     }
     if (!player) return sendError(conn, 'Sessão expirada, entre de novo.');
+    if (player.banned) return sendError(conn, 'Conta banida pelo dono.');
     completeAuth(conn, player, msg.token);
   }
 
@@ -1123,9 +1129,22 @@ function createGameServer(options = {}) {
 
   function handleFriendAdd(conn, msg) {
     const player = getPlayer(conn.playerId);
-    const code = normalizePlayerCode(msg.code);
-    const target = code ? accountsByCode.get(code) || guestsByCode.get(code) : null;
-    if (!target) return sendError(conn, 'Código de jogador não encontrado.');
+    // 5.2: amigo pelo ID (IL-XXXXXX) OU pelo nome do personagem.
+    const raw = typeof msg.code === 'string' ? msg.code.trim() : '';
+    const code = normalizePlayerCode(raw);
+    let target = code ? accountsByCode.get(code) || guestsByCode.get(code) : null;
+    if (!target && raw) {
+      const name = sanitizeName(raw);
+      if (name) {
+        target = accountsByName.get(name.toLowerCase()) || null;
+        if (!target) {
+          const matches = [...guestsById.values()].filter((g) => g.name.toLowerCase() === name.toLowerCase());
+          if (matches.length === 1) target = matches[0];
+          else if (matches.length > 1) return sendError(conn, 'Tem mais de um convidado com esse nome — peça o ID IL-XXXXXX dele.');
+        }
+      }
+    }
+    if (!target) return sendError(conn, 'Jogador não encontrado: confira o ID IL-XXXXXX ou o nome exato.');
     if (target.id === player.id) return sendError(conn, 'Você não pode adicionar a si mesmo.');
     if (!friendsIds(player).includes(target.id)) {
       if (!player.guest && !target.guest) {
@@ -1716,6 +1735,184 @@ function createGameServer(options = {}) {
     }
   }
 
+  // ----- 5.2 ADMIN/DONO -----
+  // Segurança: o código do dono NUNCA fica no cliente nem em texto puro
+  // aqui — só hash scrypt+salt no data.json. Sem login admin nesta
+  // conexão, todo adminCmd é recusado pelo servidor (esconder botão
+  // não é a proteção). Render free resetou o disco? owner volta a null
+  // e o dono define o código de novo na primeira vez.
+  const ADMIN_GAMEPLAY_CMDS = new Set([
+    'heal', 'shield', 'god', 'speed', 'jump', 'teleport', 'spawnLoot',
+    'spawnWeapon', 'giveWeapon', 'spawnVehicle', 'spawnBoss', 'spawnEvil',
+    'zonePause', 'zoneClose', 'killBots', 'confetti', 'fireworks',
+    'coinrain', 'timeSkip', 'fullItems',
+  ]);
+  function sendAdminStatus(conn) {
+    send(conn, { t: 'adminStatus', hasOwner: !!owner, isAdmin: !!conn.isAdmin });
+  }
+  function adminResult(conn, msg, extra = {}) {
+    send(conn, { t: 'adminResult', msg, ...extra });
+  }
+  function findPlayerByRef(ref) {
+    if (typeof ref !== 'string' || !ref.trim()) return null;
+    const raw = ref.trim();
+    if (raw.toLowerCase() === 'eu') return null; // tratado pelo chamador
+    const code = normalizePlayerCode(raw);
+    if (code) return accountsByCode.get(code) || guestsByCode.get(code) || null;
+    const name = sanitizeName(raw);
+    if (!name) return null;
+    const byName = accountsByName.get(name.toLowerCase());
+    if (byName) return byName;
+    const guests = [...guestsById.values()].filter((g) => g.name.toLowerCase() === name.toLowerCase());
+    return guests.length === 1 ? guests[0] : null;
+  }
+  function handleAdminSetup(conn, msg) {
+    const player = getPlayer(conn.playerId);
+    if (owner) return sendError(conn, 'O dono já foi definido neste servidor. Use o código do dono pra entrar.');
+    if (!player || player.guest) return sendError(conn, 'Crie/entre numa CONTA (não convidado) antes de definir o código do dono.');
+    const code = typeof msg.code === 'string' ? msg.code : '';
+    if (code.length < 6 || code.length > 64) return sendError(conn, 'Código do dono precisa ter de 6 a 64 caracteres. Guarde bem!');
+    const salt = crypto.randomBytes(16).toString('hex');
+    owner = { salt, hash: hashPin(code, salt), playerId: player.id, code: player.code, createdAt: Date.now() };
+    saveData();
+    conn.isAdmin = true;
+    sendAdminStatus(conn);
+    adminResult(conn, '👑 Código do dono definido! Você é o admin deste servidor. Não compartilhe o código.');
+  }
+  function handleAdminLogin(conn, msg) {
+    if (!owner) return sendError(conn, 'Nenhum dono definido ainda — defina o código do dono primeiro.');
+    const now = Date.now();
+    conn.adminAttempts = (conn.adminAttempts || []).filter((t) => now - t < 60_000);
+    if (conn.adminAttempts.length >= 5) return sendError(conn, 'Muitas tentativas de código do dono. Espere 1 minuto.');
+    conn.adminAttempts.push(now);
+    const code = typeof msg.code === 'string' ? msg.code : '';
+    const candidate = Buffer.from(hashPin(code, owner.salt), 'hex');
+    const expected = Buffer.from(owner.hash, 'hex');
+    if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
+      return sendError(conn, 'Código do dono incorreto.');
+    }
+    conn.isAdmin = true;
+    sendAdminStatus(conn);
+    adminResult(conn, '👑 Bem-vindo, dono! Menu admin desbloqueado nesta sessão.');
+  }
+  function xpTotalForLevelServer(level) {
+    let total = 0;
+    for (let l = 1; l < Math.min(PASS_LEVELS, Math.max(1, level)); l++) total += xpForLevel(l);
+    return total;
+  }
+  function handleAdminCmd(conn, msg) {
+    if (!conn.isAdmin) return sendError(conn, '⛔ Comando recusado: só o dono (com o código) pode usar o menu admin.');
+    const player = getPlayer(conn.playerId);
+    const cmd = typeof msg.cmd === 'string' ? msg.cmd : '';
+    const targetRef = typeof msg.target === 'string' ? msg.target.trim() : '';
+    const target = (!targetRef || targetRef.toLowerCase() === 'eu') ? player : findPlayerByRef(targetRef);
+    // Comandos de gameplay: servidor autoriza e devolve pro cliente do
+    // dono executar na partida dele (solo ou online como host).
+    if (ADMIN_GAMEPLAY_CMDS.has(cmd)) {
+      const exec = {
+        t: 'adminExec', cmd,
+        value: finiteNumber(msg.value),
+        place: sanitizeText(msg.place, 24),
+        weapon: sanitizeWeapon(msg.weapon),
+        vehicle: sanitizeText(msg.vehicle, 24),
+      };
+      if (['confetti', 'fireworks', 'coinrain'].includes(cmd)) {
+        const room = getPlayerRoom(player.id);
+        if (room) broadcastToRoom(room, exec);
+        else send(conn, exec);
+      } else send(conn, exec);
+      return;
+    }
+    switch (cmd) {
+      case 'list': {
+        const players = [...online.entries()].map(([id]) => {
+          const p = getPlayer(id);
+          const room = getPlayerRoom(id);
+          return p ? { name: p.name, code: p.code, guest: !!p.guest, banned: !!p.banned, room: room ? room.code : null, roomState: room ? room.state : null } : null;
+        }).filter(Boolean);
+        const roomList = [...rooms.values()].map((r) => ({
+          code: r.code, state: r.state, humans: r.humans.size, bots: r.botCount,
+        }));
+        return adminResult(conn, `🌐 ${players.length} online · ${roomList.length} sala(s)`, { players, rooms: roomList });
+      }
+      case 'announce': {
+        const text = sanitizeText(msg.text, 140);
+        if (!text) return sendError(conn, 'Escreva o anúncio primeiro.');
+        for (const c of online.values()) send(c, { t: 'announce', text, from: player.name });
+        return adminResult(conn, '📣 Anúncio enviado pra todo mundo online!');
+      }
+      case 'give': {
+        if (!target) return sendError(conn, 'Jogador alvo não encontrado (ID IL-XXXXXX ou nome exato).');
+        const moedas = capInt(msg.moedas, 0, 1000000);
+        const presentes = capInt(msg.presentes, 0, 1000);
+        const xp = capInt(msg.xp, 0, 100000);
+        if (!moedas && !presentes && !xp) return sendError(conn, 'Informe quanto dar (moedas/presentes/XP).');
+        if (!target.guest) {
+          const save = ensureSave(target);
+          save.moedas = Math.min(3000000, save.moedas + moedas);
+          save.natal.presentes += presentes;
+          save.natal.totalColetados += presentes;
+          save.pass.xp = Math.min(250000, save.pass.xp + xp);
+          saveData();
+          const tc = online.get(target.id);
+          if (tc) sendSave(tc, target, { msg: `👑 O dono te deu ${moedas ? moedas.toLocaleString('pt-BR') + ' moedas ' : ''}${presentes ? presentes + ' presentes ' : ''}${xp ? xp + ' XP' : ''}`.trim() });
+        }
+        const tc = online.get(target.id);
+        if (tc) send(tc, { t: 'adminGrant', moedas, presentes, xp });
+        return adminResult(conn, `🎁 Dado pra ${target.name} (${target.code}): ${moedas} moedas, ${presentes} presentes, ${xp} XP.`);
+      }
+      case 'unlock': {
+        if (!target) return sendError(conn, 'Jogador alvo não encontrado (ID IL-XXXXXX ou nome exato).');
+        if (target.guest) return sendError(conn, 'Convidado não tem save no servidor — peça pra ele criar conta.');
+        const save = ensureSave(target);
+        const skin = sanitizeSkin(msg.skin);
+        let what = [];
+        if (skin && (skin in SKIN_PRICES || SKIN_EVENT.has(skin) || SKIN_PASS.has(skin))) {
+          if (!save.owned.includes(skin)) save.owned.push(skin);
+          what.push('skin ' + skin);
+        }
+        if (msg.pass) { save.pass.owned = true; what.push('passe'); }
+        const level = capInt(msg.level, 0, PASS_LEVELS);
+        if (level > 1) { save.pass.xp = Math.max(save.pass.xp, xpTotalForLevelServer(level)); what.push('nível ' + level); }
+        if (!what.length) return sendError(conn, 'Escolha uma skin válida, passe ou nível.');
+        saveData();
+        const tc = online.get(target.id);
+        if (tc) sendSave(tc, target, { msg: `👑 O dono liberou pra você: ${what.join(', ')}!` });
+        return adminResult(conn, `🔓 Liberado pra ${target.name}: ${what.join(', ')}.`);
+      }
+      case 'kick':
+      case 'ban':
+      case 'unban': {
+        if (!target) return sendError(conn, 'Jogador alvo não encontrado (ID IL-XXXXXX ou nome exato).');
+        if (target.id === player.id) return sendError(conn, 'Você não pode fazer isso consigo mesmo, dono.');
+        if (owner && target.id === owner.playerId && cmd !== 'unban') return sendError(conn, 'Esse é o dono — não dá pra expulsar/banir.');
+        if (cmd === 'unban') {
+          target.banned = false;
+          if (target.code) bannedGuestCodes.delete(target.code);
+          if (!target.guest) saveData();
+          return adminResult(conn, `✅ ${target.name} (${target.code}) desbanido.`);
+        }
+        if (cmd === 'ban') {
+          target.banned = true;
+          if (target.code) bannedGuestCodes.add(target.code);
+          if (!target.guest) saveData();
+        }
+        const tc = online.get(target.id);
+        if (tc) {
+          send(tc, { t: 'announce', text: cmd === 'ban' ? '🚫 Você foi banido pelo dono.' : '👢 Você foi expulso pelo dono.', from: 'dono' });
+          leaveCurrentRoom(tc, true);
+          detachConnPlayer(tc);
+          try { tc.ws.close(4003, cmd === 'ban' ? 'banido' : 'expulso'); } catch { /* já fechou */ }
+        }
+        return adminResult(conn, cmd === 'ban'
+          ? `🚫 ${target.name} (${target.code}) banido.`
+          : `👢 ${target.name} (${target.code}) expulso.`);
+      }
+      default:
+        return sendError(conn, 'Comando admin desconhecido.');
+    }
+  }
+
   // ----- despacho de mensagens -----
 
   const RATE_LIMITS = { state: 20, hit: 24, shot: 24, botState: 8, ping: 5, chat: 3, waitState: 12 }; // por segundo
@@ -1812,6 +2009,17 @@ function createGameServer(options = {}) {
         return handleClaimNatal(conn, msg);
       case 'soloResult':
         return handleSoloResult(conn, msg);
+      case 'adminStatus':
+        return sendAdminStatus(conn);
+      case 'adminSetup':
+        return handleAdminSetup(conn, msg);
+      case 'adminLogin':
+        return handleAdminLogin(conn, msg);
+      case 'adminLogout':
+        conn.isAdmin = false;
+        return sendAdminStatus(conn);
+      case 'adminCmd':
+        return handleAdminCmd(conn, msg);
       default:
         if (GAMEPLAY_TYPES.has(msg.t)) return handleGameplay(conn, msg);
         return sendError(conn, 'Mensagem desconhecida.');
@@ -1833,7 +2041,7 @@ function createGameServer(options = {}) {
       res.end(JSON.stringify({
         ok: true,
         game: 'ilha-laranja',
-        version: '5.1',
+        version: '5.2',
         rooms: rooms.size,
         players: online.size,
       }));
@@ -1853,6 +2061,8 @@ function createGameServer(options = {}) {
       ip: req.socket.remoteAddress || '',
       buckets: new Map(),
       isAlive: true,
+      isAdmin: false,
+      adminAttempts: [],
     };
     ws._conn = conn;
     ws.on('pong', () => { conn.isAlive = true; });
@@ -1890,7 +2100,7 @@ function createGameServer(options = {}) {
         const address = httpServer.address();
         const actualPort = address && typeof address === 'object' ? address.port : port;
         if (options.log !== false) {
-          console.log('🏝️  Ilha Laranja 5.1 — servidor no ar (save seguro/party/espera 3D)!');
+          console.log('🏝️  Ilha Laranja 5.2 — servidor no ar (save seguro/party/espera 3D)!');
           console.log(`   Neste aparelho:  ws://localhost:${actualPort}`);
           for (const ip of localIps()) {
             console.log(`   Na mesma Wi-Fi:  ws://${ip}:${actualPort}`);

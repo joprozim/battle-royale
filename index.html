@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=5.1">
+<link rel="stylesheet" href="styles.css?v=5.2">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -97,6 +97,7 @@
       <div id="profile-avatar">🟧</div>
       <div id="profile-info">
         <div id="profile-name">gamerzim</div>
+        <div id="profile-id">🆔 ID: entre no Online</div>
         <div id="profile-level"><span id="profile-level-num">Nv. 1</span><div id="level-bar"><div id="pass-xp-fill"></div></div></div>
         <div id="profile-title"></div>
       </div>
@@ -205,7 +206,7 @@
       <button id="online-play" type="button" class="online-big">🔎 PROCURAR PARTIDA ONLINE</button>
       <div class="online-row"><input id="online-room-code" type="text" maxlength="8" placeholder="Código da sala do amigo" autocomplete="off"><button id="online-join" type="button">🚪 Entrar na sala</button></div>
       <h3>👥 Amigos</h3>
-      <div class="online-row"><input id="online-friend-code" type="text" maxlength="12" placeholder="Código IL-XXXXXX" autocomplete="off"><button id="online-friend-add" type="button">➕ Adicionar</button></div>
+      <div class="online-row"><input id="online-friend-code" type="text" maxlength="24" placeholder="ID IL-XXXXXX ou nome do amigo" autocomplete="off"><button id="online-friend-add" type="button">➕ Adicionar</button></div>
       <div id="online-party"></div>
       <div id="online-friends"></div>
     </section>
@@ -232,7 +233,7 @@
     <button id="btn-play">▶ JOGAR SOLO</button>
     <button id="btn-online">🌐 ONLINE</button>
   </div>
-  <div id="lobby-version">Versão 5.1 · assistir e save seguro</div>
+  <div id="lobby-version">Versão 5.2 · menu do dono</div>
 </div>
 
 
@@ -279,6 +280,6 @@
 <div id="loading" class="hidden">Carregando a ilha…</div>
 <div id="fade" aria-hidden="true"></div>
 
-<script type="module" src="src/main.js?v=5.1"></script>
+<script type="module" src="src/main.js?v=5.2"></script>
 </body>
 </html>

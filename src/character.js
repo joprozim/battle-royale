@@ -10,7 +10,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=5.1';
+import { getTexture } from './textures.js?v=5.2';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.68, 0.78, 0.38); // 4.0 ombros heroicos
@@ -488,21 +488,36 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   const armR = makeArm(1);
   armR.rotation.x = -1.25; // braço direito apontando para a frente (-Z local)
 
-  // Arma detalhada na mão direita
+  // 5.2: arma na mão MUDA de verdade por tipo. Um grupo configurável
+  // (peças compartilhadas, sem alocar por troca): corpo/cano/pente/mira/
+  // coronha mudam de escala e extras (cano duplo, tambor, arco da besta,
+  // tubo do lança-granadas, sino, cristal) ligam/desligam por arma.
   const gun = new THREE.Group();
   gun.position.set(0.42, 1.36, -0.58);
-  add(gun, gunBodyGeo, mats.arma, 0, 0, 0, true);
-  const barrel = add(gun, gunBarrelGeo, mats.escuro, 0, 0.03, -0.52);
-  barrel.rotation.x = Math.PI / 2;
-  add(gun, gunMagGeo, mats.escuro, 0, -0.18, -0.08);
-  add(gun, gunSightGeo, mats.escuro, 0, 0.13, -0.12);
-  // 2.0: mira red dot brilhante em cima da arma
-  add(gun, new THREE.BoxGeometry(0.05, 0.05, 0.05),
-    new THREE.MeshBasicMaterial({ color: 0xff3040 }), 0, 0.21, -0.12);
-  add(gun, gunStockGeo, mats.arma, 0, -0.02, 0.48);
-  // 4.0: faixa luminosa na arma (skin/raridade chama atenção de longe)
-  add(gun, new THREE.BoxGeometry(0.115, 0.05, 0.6),
-    new THREE.MeshBasicMaterial({ color: 0xff8c2e }), 0, -0.045, -0.05);
+  const gunAccentMat = new THREE.MeshBasicMaterial({ color: 0xff8c2e });
+  const gunParts = {
+    body: add(gun, gunBodyGeo, mats.arma, 0, 0, 0, true),
+    barrel: add(gun, gunBarrelGeo, mats.escuro, 0, 0.03, -0.52),
+    barrel2: add(gun, gunBarrelGeo, mats.escuro, 0.07, 0.03, -0.52),
+    mag: add(gun, gunMagGeo, mats.escuro, 0, -0.18, -0.08),
+    sight: add(gun, gunSightGeo, mats.escuro, 0, 0.13, -0.12),
+    dot: add(gun, new THREE.BoxGeometry(0.05, 0.05, 0.05),
+      new THREE.MeshBasicMaterial({ color: 0xff3040 }), 0, 0.21, -0.12),
+    stock: add(gun, gunStockGeo, mats.arma, 0, -0.02, 0.48),
+    accent: add(gun, new THREE.BoxGeometry(0.115, 0.05, 0.6), gunAccentMat, 0, -0.045, -0.05),
+    drum: add(gun, new THREE.CylinderGeometry(0.17, 0.17, 0.14, 12), mats.escuro, 0, -0.2, -0.05),
+    bowL: add(gun, new THREE.BoxGeometry(0.62, 0.05, 0.05), mats.arma, -0.34, 0.02, -0.62),
+    bowR: add(gun, new THREE.BoxGeometry(0.62, 0.05, 0.05), mats.arma, 0.34, 0.02, -0.62),
+    bell: add(gun, new THREE.ConeGeometry(0.14, 0.22, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f }), 0, 0.2, -0.3),
+    crystal: add(gun, new THREE.OctahedronGeometry(0.13, 0),
+      new THREE.MeshBasicMaterial({ color: 0x21e6ff }), 0, 0.16, -0.25),
+  };
+  gunParts.barrel.rotation.x = Math.PI / 2;
+  gunParts.barrel2.rotation.x = Math.PI / 2;
+  gunParts.drum.rotation.z = Math.PI / 2;
+  gunParts.bowL.rotation.y = 0.5;
+  gunParts.bowR.rotation.y = -0.5;
   group.add(gun);
 
   // 2.5: detalhes da roupa do Papai Noel (faixa branca central, barra,
@@ -568,9 +583,66 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     while (p) { if (estiloSet.has(p)) { inEstilo = true; break; } p = p.parent; }
     if (!inEstilo && o !== glasses) detailParts.push(o);
   });
-  const parts = { group, legL, legR, torso, head, armL, armR, gun, mats, estilos, santaParts, charParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale };
+  const parts = { group, legL, legR, torso, head, armL, armR, gun, gunParts, gunAccentMat, weaponId: null, mats, estilos, santaParts, charParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale };
+  setWeaponModel(parts, 'pistola');
   if (skin) applySkinToCharacter(parts, skin);
   return parts;
+}
+
+
+// 5.2: modelo da arma segurada por tipo — tamanho/cor/cano/extras.
+// cfg: [corpoZ, corpoY, canoZ, canoR, pente, mira, coronha, corFaixa, extras]
+const WEAPON_MODELS = {
+  pistola:    [0.42, 0.8, 0.35, 0.8, 0.55, 0.5, 0,    0xffe28a, ''],
+  leve:       [0.95, 1.15, 0.8, 1.1, 1.5, 0.8, 0.8,  0xffc46b, 'drum'],
+  sub:        [0.62, 0.95, 0.55, 0.9, 1.35, 0.7, 0.45, 0xffe28a, ''],
+  rifle:      [1.05, 1.0, 1.15, 1.0, 1.1, 1.0, 1.0,  0xffd23f, ''],
+  escopeta:   [0.95, 1.35, 1.05, 1.9, 0.7, 0.6, 1.0,  0xffb37a, ''],
+  sniper:     [1.25, 0.9, 2.1, 0.85, 0.7, 2.2, 1.15, 0xbfe9ff, ''],
+  pesado:     [1.2, 1.3, 1.35, 1.35, 1.25, 1.3, 1.1, 0xff9a3d, ''],
+  besta:      [0.85, 0.8, 0.5, 0.7, 0, 1.4, 0.8,    0xd8f7c3, 'bow'],
+  granadas:   [0.8, 1.7, 0.75, 3.1, 1.1, 0.9, 0.7,  0xff6b4a, ''],
+  giratoria:  [1.0, 1.45, 1.0, 1.5, 0, 0.7, 0.6,    0xff8a5c, 'drum'],
+  plasma:     [1.1, 1.1, 1.25, 1.15, 0.9, 1.4, 0.9, 0x21e6ff, 'crystal'],
+  dupla:      [0.82, 1.25, 0.9, 1.55, 0, 0.5, 1.0,   0xff6d00, 'double'],
+  dmr:        [1.18, 0.95, 1.6, 0.95, 0.85, 1.8, 1.05, 0x8dff9a, ''],
+  sino:       [0.66, 1.0, 0.6, 1.0, 1.3, 0.7, 0.5,  0xffd23f, 'bell'],
+  gelo:       [1.15, 1.0, 1.55, 1.0, 0.8, 1.9, 1.0, 0xbfefff, 'crystal'],
+  carabina:   [1.0, 1.0, 1.2, 1.0, 1.0, 1.3, 1.0,   0xa8e063, ''],
+  maldicao:   [1.12, 1.2, 1.3, 1.2, 1.2, 1.4, 1.0,  0xff2038, 'crystal'],
+  ourofuzil:  [1.1, 1.1, 1.3, 1.1, 1.25, 1.3, 1.05, 0xffd23f, 'bell'],
+  ourosniper: [1.3, 0.95, 2.3, 0.9, 0.75, 2.5, 1.2, 0xffe98a, 'crystal'],
+};
+export function setWeaponModel(parts, weaponId) {
+  if (!parts || !parts.gunParts || parts.weaponId === weaponId) return;
+  parts.weaponId = weaponId;
+  const cfg = WEAPON_MODELS[weaponId] || WEAPON_MODELS.rifle;
+  const [bodyZ, bodyY, barrelZ, barrelR, mag, sight, stock, accent, extra] = cfg;
+  const g = parts.gunParts;
+  g.body.scale.set(1, bodyY, bodyZ);
+  g.barrel.scale.set(barrelR, barrelZ, barrelR);
+  g.barrel.position.z = -0.39 * bodyZ - 0.17 * barrelZ;
+  g.barrel2.visible = extra === 'double';
+  g.barrel2.scale.copy(g.barrel.scale);
+  g.barrel2.position.set(0.07, 0.03, g.barrel.position.z);
+  g.barrel.position.x = extra === 'double' ? -0.07 : 0;
+  g.mag.visible = mag > 0;
+  g.mag.scale.set(1, mag, 1);
+  g.mag.position.y = -0.08 - 0.13 * mag;
+  g.sight.scale.set(1, sight, 1 + sight * 0.35);
+  g.sight.position.y = 0.08 + 0.05 * sight;
+  g.dot.position.y = g.sight.position.y + 0.08 * sight;
+  g.stock.visible = stock > 0;
+  g.stock.scale.set(1, 1, stock);
+  g.stock.position.z = 0.39 * bodyZ + 0.12 * stock;
+  g.accent.scale.set(1, 1, bodyZ);
+  if (parts.gunAccentMat) parts.gunAccentMat.color.setHex(accent);
+  g.drum.visible = extra === 'drum';
+  g.bowL.visible = g.bowR.visible = extra === 'bow';
+  g.bell.visible = extra === 'bell';
+  g.crystal.visible = extra === 'crystal';
+  if (g.crystal.visible) g.crystal.material.color.setHex(accent);
+  parts.gun.position.z = -0.42 - 0.16 * bodyZ;
 }
 
 // Recolore o personagem com uma skin da loja (lobby e partida).

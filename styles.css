@@ -737,3 +737,68 @@ body.waiting #touch-cluster, body.waiting #btn-fire-left { display:none !importa
 #spectate-name { font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #btn-spectate-leave { flex:none; }
 body.spectating #touch-ui, body.spectating #crosshair, body.spectating #bottom-left, body.spectating #bottom-right { display:none !important; }
+
+/* 5.2 menu do dono: quadradinho na borda direita (lobby e partida),
+   painel rolável pra tela pequena (iPhone 8 Plus 736x414 e menor). */
+#admin-btn { position:fixed; right:calc(8px + env(safe-area-inset-right)); top:50%; transform:translateY(-50%);
+  z-index:30; width:38px; height:38px; padding:0; font-size:19px; line-height:1;
+  border-radius:11px; border:2px solid rgba(255,210,63,.85);
+  background:rgba(7,32,47,.82); box-shadow:0 8px 24px rgba(0,0,0,.5); cursor:pointer; }
+body.admin-open #admin-btn { display:none; }
+body:has(#lobby-panel.open) #admin-btn,
+body:has(#inventory-panel:not(.hidden)) #admin-btn,
+body:has(#conn-lost:not(.hidden)) #admin-btn { display:none; }
+#admin-panel { position:fixed; z-index:45; right:calc(8px + env(safe-area-inset-right));
+  top:calc(8px + env(safe-area-inset-top)); width:min(380px, calc(100vw - 16px));
+  max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y;
+  background:linear-gradient(160deg, rgba(46,32,4,.97), rgba(7,26,40,.97));
+  border:2px solid #ffd23f; border-radius:18px; padding:14px 16px calc(18px + env(safe-area-inset-bottom));
+  color:#fff3d6; box-shadow:0 24px 60px rgba(0,0,0,.7); scrollbar-width:thin; }
+#admin-panel.hidden { display:none; }
+#admin-panel::-webkit-scrollbar { width:8px; }
+#admin-panel::-webkit-scrollbar-thumb { background:#ffd23f; border-radius:99px; }
+.admin-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; }
+.admin-head b { font-size:18px; color:#ffd23f; letter-spacing:.4px; }
+#admin-close { flex:none; width:34px; height:34px; border-radius:50%; border:none; cursor:pointer;
+  font-size:15px; font-weight:900; color:#fff; background:rgba(255,255,255,.16); }
+#admin-panel h3 { font-size:15px; margin:16px 0 8px; color:#ffd9a8; }
+.admin-tip { font-size:13px; line-height:1.45; color:#ffe9bd; margin:6px 0 10px; }
+.admin-label { display:block; font-size:12.5px; font-weight:700; color:#ffd9a8; margin:8px 0 4px; }
+.admin-row { display:flex; gap:8px; margin:6px 0; }
+.admin-row.wrap { flex-wrap:wrap; }
+.admin-row > * { flex:1 1 0; min-width:0; }
+#admin-panel input, #admin-panel select { width:100%; box-sizing:border-box; padding:10px;
+  border-radius:11px; border:1.5px solid rgba(255,210,63,.5);
+  background:rgba(255,255,255,.1); color:#fff; font-size:15px; }
+#admin-panel select option { color:#123; }
+.admin-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0; }
+#admin-panel button { padding:11px 8px; border-radius:12px; border:1.5px solid rgba(255,210,63,.55);
+  background:rgba(255,180,40,.16); color:#fff3d6; font-weight:800; font-size:13.5px; cursor:pointer; }
+#admin-panel button:active { background:rgba(255,180,40,.38); }
+.admin-player { padding:7px 9px; border-bottom:1px solid rgba(255,255,255,.12); font-size:14px; overflow-wrap:anywhere; }
+.admin-player small { color:#cfe8f5; }
+@media (max-height:430px) {
+  #admin-btn { width:34px; height:34px; font-size:17px; }
+  #admin-panel { padding:10px 12px calc(14px + env(safe-area-inset-bottom)); }
+  #admin-panel button { padding:9px 6px; font-size:13px; }
+  #admin-panel input, #admin-panel select { padding:8px; font-size:14px; }
+}
+/* 5.2 inventário rolável de verdade no toque (arrastar pra baixo). */
+.inv-card { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; scrollbar-width:thin; }
+.inv-card::-webkit-scrollbar { width:8px; }
+.inv-card::-webkit-scrollbar-thumb { background:#ff8c1a; border-radius:99px; }
+#profile-id { font-size:11.5px; font-weight:800; color:#ffe9bd; text-shadow:0 1px 4px rgba(0,0,0,.7); }
+/* 5.2 ajustes medidos: perfil com ID ficou mais alto; menu desce.
+   No lobby o 👑 vai pro topo-centro (não briga com card do modo). */
+@media (orientation: landscape) and (max-height: 560px) {
+  #lobby-side { top: calc(82px + env(safe-area-inset-top)); }
+  #lobby-panel { top: calc(82px + env(safe-area-inset-top)); }
+}
+body:has(#menu:not(.hidden)) #admin-btn {
+  top: calc(8px + env(safe-area-inset-top)); right: auto; left: 50%;
+  transform: translateX(-50%);
+}
+@media (orientation: portrait) {
+  body:has(#menu:not(.hidden)) #admin-btn { top: calc(106px + env(safe-area-inset-top)); }
+}

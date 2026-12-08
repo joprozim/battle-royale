@@ -25,8 +25,8 @@ if (!chromium) {
 
 const VIEWPORTS = (process.env.LAYOUT_VIEWPORTS
   ? process.env.LAYOUT_VIEWPORTS.split(',').map(v => v.split('x').map(Number))
-  : [[844, 390], [844, 330], [740, 360], [667, 375], [667, 320], [568, 320],
-     [390, 844], [360, 640], [320, 568]]);
+  : [[844, 390], [844, 330], [740, 360], [736, 414], [667, 375], [667, 320], [568, 320],
+     [414, 736], [390, 844], [360, 640], [320, 568]]); // 5.2 + iPhone 8 Plus
 const PANELS = ['shop', 'pass', 'missoes', 'natal', 'online'];
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -48,7 +48,14 @@ const errors = [];
 // visível do contêiner rolável (o resto está cortado, não sobreposto).
 const CHECK = () => {
   const SEL = 'button, input, select, a, .tbtn, .currency, #profile-card, #mode-card, #lobby-version, #lobby-title, #alive-box, #zone-box, #present-box, #minimap, #bottom-left, #bottom-right, #joystick, #toast, #drop-box, #boss-bar';
+  // 5.2: painel modal aberto (admin/inventário) cobre o fundo de propósito;
+  // só os elementos dele contam (o resto está atrás do modal).
+  const modal = !document.getElementById('admin-panel')?.classList.contains('hidden')
+    ? document.getElementById('admin-panel')
+    : !document.getElementById('inventory-panel')?.classList.contains('hidden')
+      ? document.getElementById('inventory-panel') : null;
   const els = [...document.querySelectorAll(SEL)].filter(el => {
+    if (modal && !modal.contains(el)) return false;
     if (el.closest('.hidden')) return false;
     for (let n = el; n && n !== document.body; n = n.parentElement) {
       const cs = getComputedStyle(n);
@@ -149,6 +156,14 @@ for (const [w, h] of VIEWPORTS) {
   await page.evaluate(() => document.getElementById('btn-inventory')?.click());
   await page.waitForTimeout(350);
   await report('inventario');
+  // 5.2: painel do dono aberto (rolável) em tela pequena
+  await page.evaluate(() => {
+    document.getElementById('inventory-close')?.click();
+    document.getElementById('admin-btn')?.click();
+  });
+  await page.waitForTimeout(450);
+  await report('admin');
+  if (SHOTS) await page.screenshot({ path: `${SHOT_DIR}/layout52-admin-${tag}.png`, timeout: 60000 });
   await ctx.close();
 }
 await browser.close(); srv.close();
