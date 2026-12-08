@@ -1,9 +1,11 @@
 // Ilha Laranja 3.0 — cliente ONLINE: conta/perfil, amigos, matchmaking,
 // ilha de espera, convite por link e relay de partida via WebSocket.
-// Servidor no Render (server/README-RENDER.md) ou no Termux (server/README-TERMUX.md).
+// Servidor oficial no Render embutido: clicar ONLINE já conecta sozinho.
+// Termux/outro só pelo "servidor avançado" (server/README-TERMUX.md).
 // Solo continua funcionando sem servidor; aqui nada trava o lobby se o
 // servidor estiver offline: mensagem clara e volta.
 const $ = (id) => document.getElementById(id);
+export const OFFICIAL_SERVER = 'wss://ilha-laranja-server-m6wc.onrender.com';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class OnlineClient {
@@ -20,7 +22,13 @@ export class OnlineClient {
     this.reconnectTries = 0;
     this.wantReconnect = false;
     this.pendingJoin = null; // código de sala vindo do link de convite
-    this.serverUrl = localStorage.getItem('ilha-server') || '';
+    this.connectFailed = false;
+    this.switching = false;
+    // Endereço salvo manualmente antes (Termux/outro) é respeitado;
+    // sem nada salvo, usa o servidor oficial embutido.
+    const savedServer = localStorage.getItem('ilha-server') || '';
+    this.serverUrl = savedServer || OFFICIAL_SERVER;
+    this.customServer = !!savedServer && this.normalizeUrl(savedServer) !== OFFICIAL_SERVER;
     this.token = localStorage.getItem('ilha-token') || '';
     this.savedName = localStorage.getItem('ilha-name') || '';
     this.bindUI();
@@ -34,7 +42,7 @@ export class OnlineClient {
       const q = new URLSearchParams(location.search);
       const sala = q.get('sala');
       const servidor = q.get('servidor');
-      if (servidor) { this.serverUrl = servidor; localStorage.setItem('ilha-server', servidor); }
+      if (servidor) this.setServer(servidor);
       if (sala) {
         this.pendingJoin = sala.toUpperCase();
         // Abre direto na tela online e tenta entrar (convidado se preciso).
@@ -62,31 +70,60 @@ export class OnlineClient {
     return u.replace(/\/+$/, '');
   }
 
+  // Define o servidor: oficial não precisa salvar (fica embutido e pode
+  // mudar numa versão futura); endereço manual/convite fica salvo.
+  setServer(raw) {
+    const url = this.normalizeUrl(raw) || OFFICIAL_SERVER;
+    if (url !== this.normalizeUrl(this.serverUrl)) {
+      // Troca de servidor: perfil/sala do antigo não valem no novo.
+      this.profile = null; this.friends = []; this.room = null; this.inMatch = false;
+      if (this.ws) { this.switching = true; try { this.ws.close(); } catch { /* ignora */ } this.ws = null; this.connected = false; }
+    }
+    this.serverUrl = url;
+    this.customServer = url !== OFFICIAL_SERVER;
+    if (this.customServer) localStorage.setItem('ilha-server', url);
+    else localStorage.removeItem('ilha-server');
+    this.connectFailed = false;
+    this.render();
+    return url;
+  }
+
+  failConnect(text) {
+    this.connectFailed = true;
+    this.setStatus(text, true);
+    this.render();
+  }
+
   connect() {
     if (this.connected && this.ws?.readyState === 1) return Promise.resolve(true);
     if (this.connecting) return this.connecting;
-    const url = this.normalizeUrl(this.serverUrl);
-    if (!url) { this.setStatus('⚠️ Cole o endereço do servidor primeiro (ex.: wss://…onrender.com ou ws://192.168.0.10:8080 na mesma Wi-Fi).', true); return Promise.resolve(false); }
+    const url = this.normalizeUrl(this.serverUrl) || OFFICIAL_SERVER;
     this.serverUrl = url;
-    localStorage.setItem('ilha-server', url);
+    this.customServer = url !== OFFICIAL_SERVER;
+    if (this.customServer) localStorage.setItem('ilha-server', url);
+    else localStorage.removeItem('ilha-server');
+    this.connectFailed = false;
     const isRender = /\.onrender\.com(?::\d+)?(?:\/|$)/i.test(url);
-    this.setStatus(isRender ? '🔌 Conectando… se o Render estava dormindo, pode demorar ~1 min pra acordar.' : '🔌 Conectando no servidor…');
+    this.setStatus(isRender ? '🔌 Conectando… servidor pode demorar ~1min pra acordar.' : '🔌 Conectando no servidor…');
+    this.render();
     this.connecting = new Promise((resolve) => {
       let settled = false;
-      const done = (ok) => { if (!settled) { settled = true; this.connecting = null; resolve(ok); } };
       let ws;
-      try { ws = new WebSocket(url); } catch { this.setStatus('❌ Endereço inválido. Confira e tente de novo.', true); done(false); return; }
+      const done = (ok) => { if (!settled) { settled = true; if (!ws || this.connectingWs === ws) { this.connecting = null; this.connectingWs = null; } resolve(ok); } };
+      try { ws = new WebSocket(url); } catch { this.failConnect('❌ Endereço inválido. Confira em “servidor avançado” e tente de novo — o modo SOLO continua funcionando.'); done(false); return; }
       this.ws = ws;
+      this.connectingWs = ws;
       const timeout = setTimeout(() => {
         if (ws.readyState !== 1) {
           try { ws.close(); } catch { /* ignora */ }
-          this.setStatus(isRender ? '❌ O Render ainda não acordou. Espere um pouco e tente conectar de novo. Você pode jogar SOLO enquanto isso.' : '❌ Servidor não respondeu. Ele está ligado no Termux? O túnel está aberto? Você pode jogar SOLO enquanto isso.', true);
+          this.failConnect(isRender ? '❌ O servidor ainda não acordou. Toque em “Tentar de novo” daqui a pouco — você pode jogar SOLO enquanto isso.' : '❌ Servidor não respondeu. Ele está ligado no Termux? O túnel está aberto? Você pode jogar SOLO enquanto isso.');
           done(false);
         }
       }, isRender ? 75000 : 8000);
       ws.onopen = () => {
         clearTimeout(timeout);
         this.connected = true;
+        this.connectFailed = false;
         this.reconnectTries = 0;
         this.setStatus('🟢 Conectado ao servidor!');
         if (this.token) this.send({ t: 'auth', token: this.token });
@@ -99,17 +136,18 @@ export class OnlineClient {
       };
       ws.onclose = () => {
         clearTimeout(timeout);
+        if (this.switching) { this.switching = false; if (!settled) done(false); return; }
         const was = this.connected;
         this.connected = false;
         this.ws = null;
         this.render();
-        if (!settled) { this.setStatus('❌ Não consegui conectar. Servidor desligado ou endereço errado — o modo SOLO continua funcionando.', true); done(false); return; }
+        if (!settled) { this.failConnect('❌ Não consegui conectar no servidor. Toque em “Tentar de novo” — o modo SOLO continua funcionando.'); done(false); return; }
         if (was && (this.inMatch || this.room) && this.wantReconnect && this.reconnectTries < 6) {
           this.reconnectTries++;
           this.setStatus(`📡 Conexão caiu — tentando reconectar (${this.reconnectTries}/6)… sua vaga fica guardada por 60s.`, true);
           setTimeout(() => this.connect(), 1800 * this.reconnectTries);
         } else if (was) {
-          this.setStatus('🔴 Desconectado do servidor.', true);
+          this.failConnect('🔴 Desconectado do servidor. Toque em “Tentar de novo” — o modo SOLO continua funcionando.');
           this.room = null; this.inMatch = false;
           this.hideWait();
           this.render();
@@ -117,6 +155,7 @@ export class OnlineClient {
       };
       ws.onerror = () => { /* onclose trata */ };
     });
+    this.render();
     return this.connecting;
   }
 
@@ -232,8 +271,19 @@ export class OnlineClient {
   }
 
   // ---------- UI ----------
+  panelIsOpen() {
+    return !!document.getElementById('lobby-panel')?.classList.contains('open')
+      && !document.getElementById('panel-online')?.classList.contains('hidden');
+  }
+
+  // Abrir o painel ONLINE já conecta sozinho no servidor (oficial ou salvo).
+  autoConnect() {
+    if (!this.connected && !this.connecting) this.connect();
+  }
+
   openPanel() {
-    document.querySelector('[data-panel="online"]')?.click();
+    if (!this.panelIsOpen()) document.querySelector('[data-panel="online"]')?.click();
+    this.autoConnect();
   }
 
   setStatus(text, isError = false) {
@@ -309,18 +359,37 @@ export class OnlineClient {
       }
     }
     const dot = $('online-dot');
-    if (dot) dot.textContent = this.connected ? '🟢 servidor conectado' : '🔴 servidor desligado';
+    if (dot) dot.textContent = this.connected ? '🟢 servidor conectado' : (this.connecting ? '🟡 conectando…' : '🔴 servidor desligado');
+    $('online-retry')?.classList.toggle('hidden', !(this.connectFailed && !this.connected && !this.connecting));
     this.renderFriends();
     this.renderWait();
   }
 
   bindUI() {
     const on = (id, ev, fn) => $(id)?.addEventListener(ev, fn);
-    on('online-server', 'change', (e) => { this.serverUrl = e.target.value.trim(); localStorage.setItem('ilha-server', this.serverUrl); });
+    on('online-server', 'change', (e) => { this.setServer(e.target.value.trim()); });
     on('online-connect', 'click', async () => {
-      this.serverUrl = $('online-server')?.value.trim() || this.serverUrl;
+      this.setServer($('online-server')?.value.trim() || this.serverUrl);
       if (await this.connect() && !this.profile && !this.token) this.setStatus('🟢 Conectado! Crie sua conta ou entre como convidado.');
       this.render();
+    });
+    on('online-retry', 'click', () => { this.connect(); });
+    on('online-advanced-toggle', 'click', () => {
+      const box = $('online-advanced');
+      const show = box?.classList.contains('hidden');
+      box?.classList.toggle('hidden', !show);
+      $('online-advanced-toggle')?.setAttribute('aria-expanded', String(!!show));
+      this.render();
+    });
+    on('online-official', 'click', async () => {
+      this.setServer(OFFICIAL_SERVER);
+      if (await this.connect() && !this.profile && !this.token) this.setStatus('🟢 Conectado no servidor oficial! Crie sua conta ou entre como convidado.');
+      this.render();
+    });
+    // Botão lateral "Online" do lobby: se o painel abriu, conecta sozinho.
+    // (Este listener roda depois do toggle de painel registrado no main.js.)
+    document.querySelector('[data-panel="online"]')?.addEventListener('click', () => {
+      if (this.panelIsOpen()) this.autoConnect();
     });
     const creds = () => ({ name: ($('online-name')?.value || '').trim(), pin: ($('online-pin')?.value || '').trim() });
     on('online-register', 'click', async () => {
