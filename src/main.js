@@ -1,24 +1,24 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.0';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.0';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=5.0';
-import { OnlineClient } from './online.js?v=5.0';
-import { WaitIsland } from './waitisland.js?v=5.0';
-import { getTexture } from './textures.js?v=5.0';
-import { buildWorld } from './world.js?v=5.0';
-import { makeCharacter , setCharacterAdsFade } from './character.js?v=5.0';
-import { createVehicles, syncVehicle } from './vehicles.js?v=5.0';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.0';
-import { Input } from './input.js?v=5.0';
-import { Hud } from './hud.js?v=5.0';
-import { unlockAudio, sfx } from './audio.js?v=5.0';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.0';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.0';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.0';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.0';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.0';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.0';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.1';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=5.1';
+import { OnlineClient } from './online.js?v=5.1';
+import { WaitIsland } from './waitisland.js?v=5.1';
+import { getTexture } from './textures.js?v=5.1';
+import { buildWorld } from './world.js?v=5.1';
+import { makeCharacter , setCharacterAdsFade } from './character.js?v=5.1';
+import { createVehicles, syncVehicle } from './vehicles.js?v=5.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.1';
+import { Input } from './input.js?v=5.1';
+import { Hud } from './hud.js?v=5.1';
+import { unlockAudio, sfx } from './audio.js?v=5.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.1';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.1';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.1';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.1';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -229,7 +229,7 @@ function spawnTracer(from, to, color = 0xffe28a) {
 }
 
 // ---------- Estado da partida ----------
-let gameState = 'menu'; // menu | wait (ilha de espera 5.0) | playing | ended
+let gameState = 'menu'; // menu | wait (ilha de espera) | playing | spectate (5.1 assistindo) | ended
 let waitIsland = null; // 5.0 ilha de espera 3D (criada sob demanda)
 let waitCamYaw = 0;
 let waitSendAcc = 0;
@@ -279,6 +279,8 @@ let invOpen = false;       // 3.3: painel de inventário aberto?
 let autoLootMode = 'tudo'; // 3.3: tudo | melhor | manual (Ajustes)
 try { const m = localStorage.getItem('ilha-autoloot'); if (['tudo','melhor','manual'].includes(m)) autoLootMode = m; } catch { /* padrão */ }
 let lastKiller = null;     // 3.2: quem matou o jogador {name, weapon}
+let lastKillerEntity = null; // 5.1: entidade do assassino (p/ assistir)
+let spectateTarget = null;   // 5.1: quem a câmera está assistindo
 let leanT = 0;             // 3.2: inclinação suave -1..1
 let recoilKick = 0;        // 3.2: coice visual da câmera
 let bosses = [];           // 2.2: bosses (não contam nos 100 vivos)
@@ -1097,6 +1099,7 @@ function dropGoldWeapon(boss) {
 
 function killBoss(boss, attacker) {
   boss.alive = false;
+  spectateOnDeath(boss, attacker && attacker !== boss ? attacker : null);
   boss.hp = 0;
   boss.parts.group.rotation.x = -Math.PI / 2;
   boss.parts.group.position.y = 0.6;
@@ -1421,6 +1424,10 @@ function resetMatch() {
   firePools = [];
   soundEvents = [];
   lastKiller = null;
+  lastKillerEntity = null;
+  spectateTarget = null;
+  document.body.classList.remove('spectating');
+  document.getElementById('spectate-bar')?.classList.add('hidden');
   leanT = 0;
   recoilKick = 0;
   particleLife.fill(0);
@@ -1560,9 +1567,34 @@ function endMatch(won, position) {
   const serverSave = !!(online && online.serverSaveActive);
   if (!matchAwarded) {
     matchAwarded = true;
+    // 5.1 save principal é o do aparelho: recompensa/XP/missões valem
+    // LOCAL na hora, com ou sem servidor. Se logado, o resultado também
+    // vai pro servidor como cópia/backup validada (merge nunca reduz,
+    // então não duplica nem apaga — mesmo se o servidor resetar).
+    reward = awardMatch(shopState, { kills: player.kills, position, won, seconds: matchTime });
+    const rec = recordMatch(passState, { kills: player.kills, position, won, seconds: matchTime });
+    xpGain = rec.xp; passLvl = rec.level;
+    const completed = recordMatchProgress(progressState, {
+      kills: player.kills, position, won, seconds: matchTime,
+      dano: player.damageDealt, tiros: player.shotsFired, acertos: player.shotsHit,
+      lootRaro: matchTrack.lootRaro, lootCidade: matchTrack.lootCidade,
+      dirigirSeg: matchTrack.dirigirSeg, boss: matchTrack.boss,
+    });
+    saveShop(shopState);
+    savePass(passState);
+    saveProgress(progressState);
+    saveNatal(natalState);
+    updateShopUI();
+    updatePassUI();
+    updateProgressUI();
+    updateNatalUI();
+    if (completed.length) {
+      setTimeout(() => {
+        hud.toast(`🎯 Missão completa: ${completed[0].icone} ${completed[0].nome} — resgate no lobby!`);
+        sfx.missionDone();
+      }, 900);
+    }
     if (serverSave) {
-      // 5.0 conta logada: recompensa/XP/missões/presentes são calculados
-      // e salvos NO SERVIDOR (anti-hack). Aqui só manda o resultado.
       const now = new Date();
       const dk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
@@ -1579,44 +1611,26 @@ function endMatch(won, position) {
         net.resultSent = true;
         online.send({ t: 'result', ...resultData });
       } else if (!online.send({ t: 'soloResult', ...resultData })) {
-        // Solo logado mas sem conexão: guarda pra enviar quando reconectar.
         try { localStorage.setItem('ilha-pending-result', JSON.stringify(resultData)); } catch { /* ignora */ }
-      }
-    } else {
-      reward = awardMatch(shopState, { kills: player.kills, position, won, seconds: matchTime });
-      const rec = recordMatch(passState, { kills: player.kills, position, won, seconds: matchTime });
-      xpGain = rec.xp; passLvl = rec.level;
-      const completed = recordMatchProgress(progressState, {
-        kills: player.kills, position, won, seconds: matchTime,
-        dano: player.damageDealt, tiros: player.shotsFired, acertos: player.shotsHit,
-        lootRaro: matchTrack.lootRaro, lootCidade: matchTrack.lootCidade,
-        dirigirSeg: matchTrack.dirigirSeg, boss: matchTrack.boss,
-      });
-      saveShop(shopState);
-      savePass(passState);
-      saveProgress(progressState);
-      saveNatal(natalState);
-      updateShopUI();
-      updatePassUI();
-      updateProgressUI();
-      updateNatalUI();
-      if (completed.length) {
-        setTimeout(() => {
-          hud.toast(`🎯 Missão completa: ${completed[0].icone} ${completed[0].nome} — resgate no lobby!`);
-          sfx.missionDone();
-        }, 900);
       }
     }
   }
   const acc = player.shotsFired ? Math.round((player.shotsHit / player.shotsFired) * 100) : 0;
   document.getElementById('end-stats').textContent =
     `Eliminações: ${player.kills} · Dano causado: ${Math.round(player.damageDealt)} · Dano recebido: ${Math.round(player.damageTaken || 0)} · Precisão: ${acc}% · Tempo: ${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')}` +
-    (serverSave ? ' · ☁️ recompensa sincronizando com o servidor…' : ` · 🪙 +${reward.toLocaleString('pt-BR')} moedas · ⭐ +${xpGain} XP do passe (Nv. ${passLvl})`);
+    ` · 🪙 +${reward.toLocaleString('pt-BR')} moedas · ⭐ +${xpGain} XP do passe (Nv. ${passLvl})` + (serverSave ? ' · ☁️ backup no servidor' : '');
   if (net.active && online && !net.resultSent && !serverSave) {
     net.resultSent = true;
     online.send({ t: 'result', position, kills: player.kills, won });
   }
   document.getElementById('end-screen').classList.remove('hidden');
+  const specBtn = document.getElementById('btn-spectate');
+  if (specBtn) {
+    const canWatch = !won && ((lastKillerEntity && lastKillerEntity.alive) || aliveCount() > 0);
+    specBtn.style.display = canWatch ? '' : 'none';
+    specBtn.textContent = lastKillerEntity && lastKillerEntity.alive
+      ? `👁️ ASSISTIR ${lastKillerEntity.name}` : '👁️ ASSISTIR A PARTIDA';
+  }
   hud.setDrop('', false);
   if (plane && !plane.gone) { plane.gone = true; scene.remove(plane.group); disposeObject(plane.group); }
   hud.hide();
@@ -1625,6 +1639,9 @@ function endMatch(won, position) {
 
 // Volta para o lobby (loja, skins) sem recarregar a página.
 function returnToLobby() {
+  spectateTarget = null;
+  document.body.classList.remove('spectating');
+  document.getElementById('spectate-bar')?.classList.add('hidden');
   if (net.active) { online?.leaveRoom(); net.active = false; net.roster = []; }
   exitWaitUI();
   netFrozen = false;
@@ -2117,7 +2134,7 @@ function detonateGrenade(g) {
 
 // ---------- Dano e morte ----------
 function damage(target, amount, attacker, headshot = false) {
-  if (!target.alive || gameState !== 'playing' || target.dropState !== 'landed') return;
+  if (!target.alive || (gameState !== 'playing' && gameState !== 'spectate') || target.dropState !== 'landed') return;
   // 3.0 online: quem aplica o dano é a vítima (humano remoto) ou o host (bot/boss).
   if (net.active && online && target.isRemote) {
     if (attacker && attacker.isPlayer) {
@@ -2169,12 +2186,16 @@ function damage(target, amount, attacker, headshot = false) {
         name: attacker.name,
         weapon: attacker.weapons ? WEAPONS[currentWeapon(attacker).id].nome : 'explosão',
       };
-      const ind = soundIndicator({
-        dx: attacker.pos.x - player.pos.x, dz: attacker.pos.z - player.pos.z, camYaw, kind: 'shot',
-      });
-      if (ind) hud.damageDirection(ind.angle, Math.min(1, amount / 22));
+      if (attacker.pos) lastKillerEntity = attacker; // 5.1 assistir quem matou
+      if (attacker.pos) {
+        const ind = soundIndicator({
+          dx: attacker.pos.x - player.pos.x, dz: attacker.pos.z - player.pos.z, camYaw, kind: 'shot',
+        });
+        if (ind) hud.damageDirection(ind.angle, Math.min(1, amount / 22));
+      }
     } else if (!attacker) {
       lastKiller = { name: 'A zona', weapon: 'zona' };
+      lastKillerEntity = null;
     }
     if (matchTime - lastHurtFx > 0.35) {
       // Zona chama damage() todo frame: sem throttle era flash/som contínuo.
@@ -2193,6 +2214,76 @@ function damage(target, amount, attacker, headshot = false) {
   if (target.hp <= 0) { if (target.isBoss) killBoss(target, attacker); else kill(target, attacker, headshot); }
 }
 
+
+// ---------- 5.1 assistir quem matou (spectate) ----------
+function viewPos() { return (gameState === 'spectate' && spectateTarget) ? spectateTarget.pos : player.pos; }
+function updateSpectateBar() {
+  const el = document.getElementById('spectate-name');
+  if (el && spectateTarget) el.textContent = `👁️ Assistindo ${spectateTarget.name} · ${aliveCount()} vivos`;
+}
+function startSpectate() {
+  const target = (lastKillerEntity && lastKillerEntity.alive && lastKillerEntity.pos)
+    ? lastKillerEntity
+    : bots.find((b) => b.alive && b.dropState === 'landed');
+  if (!target) return false;
+  spectateTarget = target;
+  gameState = 'spectate';
+  document.getElementById('end-screen').classList.add('hidden');
+  document.getElementById('spectate-bar')?.classList.remove('hidden');
+  document.body.classList.add('spectating');
+  hud.show();
+  input.active = true; // arrastar gira a câmera ao redor do assassino
+  input.firing = false; input.mouseFiring = false;
+  camYaw = target.yaw || 0;
+  updateSpectateBar();
+  hud.centerMessage(`👁️ Assistindo ${target.name}`, 2.2);
+  return true;
+}
+function stopSpectateToEnd() {
+  spectateTarget = null;
+  gameState = 'ended';
+  document.body.classList.remove('spectating');
+  document.getElementById('spectate-bar')?.classList.add('hidden');
+  document.getElementById('end-screen').classList.remove('hidden');
+  hud.hide();
+}
+// Assassino assistido morreu: segue quem matou ele, ou volta pra tela final.
+function spectateOnDeath(dead, attacker) {
+  if (gameState !== 'spectate' || spectateTarget !== dead) return;
+  if (attacker && attacker.alive && attacker.pos && !attacker.isPlayer) {
+    spectateTarget = attacker;
+    updateSpectateBar();
+    hud.centerMessage(`👁️ Agora assistindo ${attacker.name}`, 2.2);
+  } else {
+    hud.centerMessage('👁️ Quem você assistia caiu!', 2.2);
+    stopSpectateToEnd();
+  }
+}
+function updateSpectate(dt) {
+  if (!spectateTarget || !spectateTarget.alive) { stopSpectateToEnd(); return; }
+  if (aliveCount() <= 1) {
+    hud.centerMessage(`🏆 ${spectateTarget.name} venceu a partida!`, 3);
+    stopSpectateToEnd();
+    return;
+  }
+  const look = input.consumeLook();
+  camYaw -= look.dx * 0.005;
+  camPitch = clamp(camPitch + look.dy * 0.004, -0.15, 0.9);
+  const t = spectateTarget;
+  if (t.parts?.group) t.parts.group.visible = true;
+  const back = 4.6;
+  const goal = new THREE.Vector3(
+    t.pos.x + Math.sin(camYaw) * back,
+    t.pos.y + 2.3 + camPitch * 2.2,
+    t.pos.z + Math.cos(camYaw) * back,
+  );
+  if (camera.position.distanceTo(goal) > 40) camera.position.copy(goal);
+  else camera.position.lerp(goal, 1 - Math.exp(-dt * 10));
+  if (camera.position.y < 0.5) camera.position.y = 0.5;
+  camera.lookAt(t.pos.x, t.pos.y + 1.5, t.pos.z);
+  updateSpectateBar();
+}
+
 function kill(target, attacker, headshot = false, fromNet = false) {
   if (target.isPlayer && drivingCar) {
     drivingCar.speed = 0; drivingCar = null;
@@ -2208,6 +2299,7 @@ function kill(target, attacker, headshot = false, fromNet = false) {
   if (attacker && attacker !== target) attacker.kills++;
   const who = attacker && attacker !== target ? attacker.name : (attacker === target ? 'A explosão' : 'A zona');
   hud.feed(`${who} eliminou ${target.name}${headshot ? ' 🎯' : ''} · ${aliveCount()} vivos`);
+  spectateOnDeath(target, attacker && attacker !== target ? attacker : null);
   if (attacker && attacker.isPlayer && !target.isPlayer) {
     hud.killConfirm(`☠ Você eliminou ${target.name}${headshot ? ' 🎯 HEADSHOT' : ''} · ${aliveCount()} vivos`);
   }
@@ -2236,6 +2328,7 @@ function kill(target, attacker, headshot = false, fromNet = false) {
       { label: `Caixa de ${target.name}: ${parts.length ? parts.join(' · ') : 'quase nada'}` });
   }
   if (target.isPlayer) {
+    if (attacker && attacker !== target && attacker.pos) lastKillerEntity = attacker;
     endTimer = 1.4;
     hud.centerMessage('💀 Você foi eliminado!', 2.4);
   } else if (player.alive && aliveCount() === 1) {
@@ -3174,7 +3267,7 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   if (!c.isPlayer) {
     // Longe demais nem desenha o boneco (49 bots x 7 peças = muito draw call);
     // sombra só de quem está perto.
-    const dPlayer = distXZ(c.pos, player.pos);
+    const dPlayer = distXZ(c.pos, viewPos());
     c.parts.group.visible = c.alive && dPlayer < 210;
     // 3.2 LOD: detalhe do personagem só até 48 m.
     const wantDetail = dPlayer < 48;
@@ -3858,11 +3951,11 @@ function updateWaitHud(room) {
 }
 
 function startOnlineMatch(data) {
-  if (data.restored && gameState === 'playing' && net.active) {
+  if (data.restored && (gameState === 'playing' || gameState === 'spectate' || gameState === 'ended') && net.active) {
     // Reconectou na mesma partida: descongela sem resetar nada.
     netFrozen = false;
     document.getElementById('conn-lost')?.classList.add('hidden');
-    input.active = true;
+    if (gameState === 'playing' || gameState === 'spectate') input.active = true;
     hud.centerMessage('🟢 Reconectado! De volta à partida.', 2.2);
     return;
   }
@@ -3939,6 +4032,7 @@ function applyRemoteDeath(c, killerName, head) {
   if (c.parts.hpSprite) c.parts.hpSprite.visible = false;
   if (c.parts.nameSprite) c.parts.nameSprite.visible = false;
   if (killerName) hud.feed(`${killerName} eliminou ${c.name}${head ? ' 🎯' : ''} · ${aliveCount()} vivos`);
+  spectateOnDeath(c, bots.find((b) => b.alive && b.name === killerName) || null);
   if (player.alive && aliveCount() === 1) {
     endTimer = 1.2;
     hud.centerMessage('🏆 Último de pé!', 2.4);
@@ -3946,7 +4040,7 @@ function applyRemoteDeath(c, killerName, head) {
 }
 
 function onNetEvent(msg) {
-  if (!net.active || gameState !== 'playing') {
+  if (!net.active || (gameState !== 'playing' && gameState !== 'spectate')) {
     if (msg.t === 'hostChanged') { net.host = msg.hostId === net.myId; }
     return;
   }
@@ -3990,7 +4084,8 @@ function onNetEvent(msg) {
       break;
     }
     case 'dmg': { // bot do host me acertou
-      damage(player, clamp(msg.dmg || 0, 0, 120), { name: msg.fromName || 'Bot', kills: 0, damageDealt: 0 }, !!msg.head);
+      const botAtk = bots.find((b) => b.alive && b.name === msg.fromName);
+      damage(player, clamp(msg.dmg || 0, 0, 120), botAtk || { name: msg.fromName || 'Bot', kills: 0, damageDealt: 0 }, !!msg.head);
       break;
     }
     case 'botHit': { // sou host: aplico dano em bot/boss
@@ -4268,8 +4363,8 @@ function animate() {
       LOBBY_POS.z + dist,
     );
     camera.lookAt(LOBBY_POS.x, 1.9, LOBBY_POS.z);
-  } else if (gameState === 'playing' || gameState === 'ended') {
-    if (gameState === 'playing') {
+  } else if (gameState === 'playing' || gameState === 'ended' || gameState === 'spectate') {
+    if (gameState === 'playing' || gameState === 'spectate') {
       updatePlane(dt);
       if (net.active) {
         // Online: relógio igual p/ todos desde o avião; host manda na zona.
@@ -4310,10 +4405,10 @@ function animate() {
         // Performance com 99 bots: longe e fora de combate atualiza em
         // camadas (8 Hz bem longe, 16 Hz longe, todo frame perto).
         if (!bot.alive) {
-          if (bot.parts.group.visible && distXZ(bot.pos, player.pos) > 210) bot.parts.group.visible = false;
+          if (bot.parts.group.visible && distXZ(bot.pos, viewPos()) > 210) bot.parts.group.visible = false;
           continue;
         }
-        const dBot = distXZ(bot.pos, player.pos);
+        const dBot = distXZ(bot.pos, viewPos());
         const interval = (!bot.enemy && bot.dropState === 'landed')
           ? (dBot > 300 ? 1 / 8 : dBot > 160 ? 1 / 16 : 0) : 0;
         if (interval > 0) {
@@ -4337,12 +4432,12 @@ function animate() {
             boss.pos.y = groundHeight(boss.pos, boss.pos.y, collidersNear(boss.pos.x, boss.pos.z, 3));
             boss.parts.group.position.set(boss.pos.x, boss.pos.y, boss.pos.z);
             boss.parts.group.rotation.y = boss.yaw;
-            boss.parts.group.visible = distXZ(boss.pos, player.pos) < 330;
+            boss.parts.group.visible = distXZ(boss.pos, viewPos()) < 330;
           }
           continue;
         }
         if (!boss.alive) continue;
-        const dBoss = distXZ(boss.pos, player.pos);
+        const dBoss = distXZ(boss.pos, viewPos());
         if (dBoss > 260) {
           boss.updateAcc += dt;
           if (boss.updateAcc < 0.25) continue;
@@ -4360,7 +4455,7 @@ function animate() {
       shotsOnMap = shotsOnMap.filter((s) => matchTime - s.t < 2.5);
       updatePings(dt); // 3.3
       updateSanta(dt); // 3.5 Papai Noel bonzinho
-      if (endTimer > 0) {
+      if (endTimer > 0 && gameState === 'playing') {
         endTimer -= dt;
         if (endTimer <= 0) {
           if (player.alive) endMatch(true, 1);
@@ -4369,7 +4464,8 @@ function animate() {
       }
     }
     if (player) {
-      if (gameState === 'playing' && player.alive && player.dropState !== 'landed') updatePlayerDrop(dt);
+      if (gameState === 'spectate') updateSpectate(dt);
+      else if (gameState === 'playing' && player.alive && player.dropState !== 'landed') updatePlayerDrop(dt);
       else if (gameState === 'playing' && player.alive) updatePlayer(dt);
       else if (gameState === 'playing') {
         // Morto aguardando a tela final: câmera sobe
@@ -4381,7 +4477,7 @@ function animate() {
       if (vehicleVisAcc >= 0.25) {
         vehicleVisAcc = 0;
         for (const car of vehicles) {
-          car.group.visible = car === drivingCar || Math.hypot(car.x - player.pos.x, car.z - player.pos.z) < 280;
+          car.group.visible = car === drivingCar || Math.hypot(car.x - viewPos().x, car.z - viewPos().z) < 280;
         }
       }
       if (hudAcc >= 0.05) {
@@ -4443,7 +4539,7 @@ function animate() {
         .slice(0, 6));
       if (minimapAcc >= 0.085) {
       minimapAcc = 0;
-      hud.drawMinimap(player.pos, camYaw, {
+      hud.drawMinimap(viewPos(), camYaw, {
         x: zone.x, z: zone.z, r: zone.r,
         nextX: zone.mode === 'encolhendo' ? zone.toX : null,
         nextZ: zone.toZ, nextR: zone.mode === 'encolhendo' ? zone.toR : null,
@@ -4500,6 +4596,8 @@ document.getElementById('btn-again').addEventListener('click', () => {
   } else startMatchWithTransition();
 });
 document.getElementById('btn-lobby')?.addEventListener('click', returnToLobby);
+document.getElementById('btn-spectate')?.addEventListener('click', () => { unlockAudio(); startSpectate(); });
+document.getElementById('btn-spectate-leave')?.addEventListener('click', returnToLobby);
 
 // ---------- Loja de skins (1.4) ----------
 const fmtCoins = (n) => n.toLocaleString('pt-BR');
@@ -4534,17 +4632,14 @@ document.getElementById('shop-grid')?.addEventListener('click', (e) => {
   const card = e.target.closest('[data-skin]');
   if (!card) return;
   unlockAudio();
-  if (online && online.serverSaveActive) {
-    // 5.0: compra/equipar validado no servidor (saldo de lá).
-    online.economy('buySkin', { id: card.dataset.skin });
-    updateShopUI('☁️ Validando no servidor…');
-    return;
-  }
+  // 5.1 local primeiro: compra/equipar vale no aparelho na hora; o
+  // servidor só valida/guarda backup se estiver conectado.
   const result = buyOrEquip(shopState, card.dataset.skin);
   if (result.ok) {
     saveShop(shopState);
     lobby.setSkin(getSkin(shopState.equipada));
     sfx.buy(); // 3.4: som de compra próprio
+    if (online && online.serverSaveActive) online.economy('buySkin', { id: card.dataset.skin });
   }
   updateShopUI(result.msg);
 });
@@ -4589,13 +4684,11 @@ function updatePassUI(msg = '') {
 }
 document.getElementById('btn-buy-pass')?.addEventListener('click', () => {
   unlockAudio();
-  if (online && online.serverSaveActive) {
-    online.economy('buyPass');
-    updatePassUI('☁️ Validando no servidor…');
-    return;
+  const result = buyPass(passState, shopState); // 5.1 local primeiro
+  if (result.ok) {
+    savePass(passState); saveShop(shopState); sfx.buy();
+    if (online && online.serverSaveActive) online.economy('buyPass');
   }
-  const result = buyPass(passState, shopState);
-  if (result.ok) { savePass(passState); saveShop(shopState); sfx.buy(); }
   updateShopUI();
   updatePassUI(result.msg);
 });
@@ -4603,16 +4696,12 @@ document.getElementById('pass-grid')?.addEventListener('click', (e) => {
   const card = e.target.closest('[data-pass-level]');
   if (!card) return;
   unlockAudio();
-  if (online && online.serverSaveActive) {
-    online.economy('claimPass', { level: parseInt(card.dataset.passLevel, 10) });
-    updatePassUI('☁️ Validando no servidor…');
-    return;
-  }
-  const result = claimReward(passState, shopState, parseInt(card.dataset.passLevel, 10));
+  const result = claimReward(passState, shopState, parseInt(card.dataset.passLevel, 10)); // 5.1 local primeiro
   if (result.ok) {
     savePass(passState); saveShop(shopState); sfx.coin();
     lobby.setEmote(passState.emote);
     updateShopUI();
+    if (online && online.serverSaveActive) online.economy('claimPass', { level: parseInt(card.dataset.passLevel, 10) });
   }
   updatePassUI(result.msg);
 });
@@ -4666,16 +4755,7 @@ document.getElementById('panel-missoes')?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-claim]');
   if (!btn) return;
   unlockAudio();
-  if (online && online.serverSaveActive) {
-    const now = new Date();
-    const dk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-    const wk = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
-    online.economy('claimMission', { id: btn.dataset.claim, dateKey: dk, weekKey: wk });
-    updateProgressUI('☁️ Validando no servidor…');
-    return;
-  }
-  const result = claimMission(progressState, btn.dataset.claim);
+  const result = claimMission(progressState, btn.dataset.claim); // 5.1 local primeiro
   if (result.ok) {
     shopState.moedas += result.moedas;
     const xp = addPassXp(passState, result.xp);
@@ -4685,6 +4765,13 @@ document.getElementById('panel-missoes')?.addEventListener('click', (e) => {
     sfx.missionDone();
     updateShopUI();
     updatePassUI(xp.levelUp ? `⭐ Subiu para o Nv. ${xp.level} do passe!` : '');
+    if (online && online.serverSaveActive) {
+      const now = new Date();
+      const dk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+      const wk = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+      online.economy('claimMission', { id: btn.dataset.claim, dateKey: dk, weekKey: wk });
+    }
   }
   updateProgressUI(result.msg);
 });
@@ -4715,35 +4802,90 @@ function updateNatalUI(msg = '') {
 }
 document.getElementById('btn-claim-natal')?.addEventListener('click', () => {
   unlockAudio();
-  if (online && online.serverSaveActive) {
-    online.economy('claimNatal', { force: natalForce });
-    updateNatalUI('☁️ Validando no servidor…');
-    return;
-  }
-  const result = claimEventSkin(natalState, shopState, new Date(), natalForce);
+  const result = claimEventSkin(natalState, shopState, new Date(), natalForce); // 5.1 local primeiro
   if (result.ok) {
     saveNatal(natalState); saveShop(shopState);
     sfx.bell(); sfx.legendary();
     updateShopUI();
+    if (online && online.serverSaveActive) online.economy('claimNatal', { force: natalForce });
   }
   updateNatalUI(result.msg);
 });
 updateNatalUI();
-// 5.0: aplica o save que veio do servidor (fonte da verdade da conta).
+// 5.1: save principal é o do APARELHO. O servidor guarda uma cópia/
+// backup; ao sincronizar, mescla pegando o maior/melhor dos dois —
+// login NUNCA zera/reduz o save local e, se o servidor resetar, o
+// aparelho restaura tudo (o mesclado volta pro servidor como backup).
+function localSaveSnapshot() {
+  return {
+    moedas: shopState.moedas, owned: [...shopState.owned], equipada: shopState.equipada,
+    pass: {
+      owned: passState.owned, xp: passState.xp, claimed: [...passState.claimed],
+      titulo: passState.titulo, emote: passState.emote,
+      paraquedas: passState.paraquedas, placa: passState.placa,
+    },
+    progress: JSON.parse(JSON.stringify(progressState)),
+    natal: { ...natalState },
+  };
+}
+function mergeSavesLocal(local, server) {
+  if (!server) return local;
+  const union = (a, b) => [...new Set([...(a || []), ...(b || [])])];
+  const bucket = (x, y, key) => {
+    x = x || {}; y = y || {};
+    if ((x[key] || '') !== (y[key] || '')) return (x[key] || '') > (y[key] || '') ? x : y;
+    const prog = { ...(x.prog || {}) };
+    for (const [k, v] of Object.entries(y.prog || {})) prog[k] = Math.max(prog[k] || 0, v || 0);
+    return { [key]: x[key] || '', prog, claimed: union(x.claimed, y.claimed) };
+  };
+  const stL = local.progress?.stats || {}; const stS = server.progress?.stats || {};
+  const stats = { ...stL };
+  for (const k of Object.keys(stS)) {
+    if (k === 'historico') stats.historico = (stL.historico?.length || 0) >= (stS.historico?.length || 0) ? (stL.historico || []) : stS.historico;
+    else if (k === 'melhorPosicao') stats.melhorPosicao = Math.min(stL.melhorPosicao || 100, stS.melhorPosicao || 100);
+    else stats[k] = Math.max(stL[k] || 0, stS[k] || 0);
+  }
+  const owned = union(local.owned, server.owned);
+  return {
+    moedas: Math.max(local.moedas || 0, server.moedas || 0),
+    owned,
+    equipada: owned.includes(local.equipada) ? local.equipada : (server.equipada || 'laranja'),
+    pass: {
+      owned: !!(local.pass?.owned || server.pass?.owned),
+      xp: Math.max(local.pass?.xp || 0, server.pass?.xp || 0),
+      claimed: union(local.pass?.claimed, server.pass?.claimed),
+      titulo: local.pass?.titulo || server.pass?.titulo || '',
+      emote: (local.pass?.emote && local.pass.emote !== 'aceno') ? local.pass.emote : (server.pass?.emote || 'aceno'),
+      paraquedas: local.pass?.paraquedas ?? server.pass?.paraquedas,
+      placa: local.pass?.placa ?? server.pass?.placa,
+    },
+    progress: {
+      daily: bucket(local.progress?.daily, server.progress?.daily, 'date'),
+      weekly: bucket(local.progress?.weekly, server.progress?.weekly, 'week'),
+      stats,
+    },
+    natal: {
+      presentes: Math.max(local.natal?.presentes || 0, server.natal?.presentes || 0),
+      skinResgatada: !!(local.natal?.skinResgatada || server.natal?.skinResgatada),
+      totalColetados: Math.max(local.natal?.totalColetados || 0, server.natal?.totalColetados || 0),
+    },
+  };
+}
 function applyServerSave(save, extra = {}) {
-  if (!save) return;
-  shopState.moedas = save.moedas;
-  shopState.owned = [...save.owned];
-  shopState.equipada = save.equipada;
+  if (!save) return null;
+  const merged = mergeSavesLocal(localSaveSnapshot(), save);
+  shopState.moedas = merged.moedas;
+  shopState.owned = [...merged.owned];
+  shopState.equipada = merged.equipada;
   Object.assign(passState, {
-    owned: save.pass.owned, xp: save.pass.xp, claimed: [...save.pass.claimed],
-    titulo: save.pass.titulo, emote: save.pass.emote,
-    paraquedas: save.pass.paraquedas, placa: save.pass.placa,
+    owned: merged.pass.owned, xp: merged.pass.xp, claimed: [...merged.pass.claimed],
+    titulo: merged.pass.titulo, emote: merged.pass.emote,
+    paraquedas: merged.pass.paraquedas, placa: merged.pass.placa,
   });
-  progressState.daily = save.progress.daily;
-  progressState.weekly = save.progress.weekly;
-  progressState.stats = save.progress.stats;
-  Object.assign(natalState, save.natal);
+  progressState.daily = merged.progress.daily;
+  progressState.weekly = merged.progress.weekly;
+  progressState.stats = merged.progress.stats;
+  Object.assign(natalState, merged.natal);
   saveShop(shopState); savePass(passState); saveProgress(progressState); saveNatal(natalState);
   lobby.setSkin(getSkin(shopState.equipada));
   lobby.setEmote(passState.emote);
@@ -4751,11 +4893,6 @@ function applyServerSave(save, extra = {}) {
   updatePassUI(extra.msg || '');
   updateProgressUI(extra.msg || '');
   updateNatalUI(extra.msg || '');
-  if (extra.reward && gameState === 'ended') {
-    const el = document.getElementById('end-stats');
-    if (el) el.textContent = el.textContent.replace('☁️ recompensa sincronizando com o servidor…',
-      `🪙 +${extra.reward.rewardCoins.toLocaleString('pt-BR')} moedas · ⭐ +${extra.reward.rewardXp} XP (salvo no servidor ☁️)`);
-  }
   // Resultado solo pendente (logado sem conexão na hora): envia agora.
   try {
     const pending = localStorage.getItem('ilha-pending-result');
@@ -4764,21 +4901,13 @@ function applyServerSave(save, extra = {}) {
       online.send({ t: 'soloResult', ...JSON.parse(pending) });
     }
   } catch { /* ignora */ }
+  return merged; // online.js devolve pro servidor se tiver algo a mais
 }
 
-// 5.0: cliente online (conta+save no servidor, party, espera 3D, desconexão real).
+// 5.1: cliente online (save local principal + backup no servidor, party, espera 3D, desconexão real).
 online = new OnlineClient({
   getSkinId: () => shopState.equipada,
-  getLocalSave: () => ({
-    moedas: shopState.moedas, owned: [...shopState.owned], equipada: shopState.equipada,
-    pass: {
-      owned: passState.owned, xp: passState.xp, claimed: [...passState.claimed],
-      titulo: passState.titulo, emote: passState.emote,
-      paraquedas: passState.paraquedas, placa: passState.placa,
-    },
-    progress: progressState,
-    natal: natalState,
-  }),
+  getLocalSave: () => localSaveSnapshot(),
   onSave: (save, extra) => applyServerSave(save, extra),
   onMatchStart: (data) => startOnlineMatch(data),
   onEvent: (msg) => onNetEvent(msg),
@@ -4805,7 +4934,7 @@ online = new OnlineClient({
   onReconnected: () => {
     netFrozen = false;
     document.getElementById('conn-lost')?.classList.add('hidden');
-    if (gameState === 'playing' || gameState === 'wait') input.active = true;
+    if (gameState === 'playing' || gameState === 'wait' || gameState === 'spectate') input.active = true;
   },
   onConnectionDead: () => {
     netFrozen = false;
@@ -4898,6 +5027,8 @@ window.ILHA = {
   get online() { return online; },
   get waitIsland() { return waitIsland; },
   get netFrozen() { return netFrozen; },
+  get spectateTarget() { return spectateTarget; },
+  startSpectate, damagePlayer: (amt, atk) => damage(player, amt, atk),
   forceDisconnect: () => { try { online?.ws?.close(); } catch { /* ignora */ } },
   get renderer() { return renderer; },
   get scene() { return scene; },

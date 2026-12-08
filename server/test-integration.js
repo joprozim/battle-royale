@@ -158,7 +158,7 @@ async function main() {
     const anaLogin = await ana.waitFor((m) => m.t === 'authOk', 'authOk do login da Ana');
     check(anaLogin.profile.id === anaId, 'login com nome+PIN voltou na mesma conta');
 
-    console.log('5.0 save no servidor: migração com tetos + economia validada:');
+    console.log('5.1 save seguro: migração/merge com tetos + economia validada:');
     check(anaLogin.needSave === true && anaLogin.save === null, 'conta antiga sem save pede migração (needSave)');
     ana.send({ t: 'saveMigrate', save: {
       moedas: 999999999, owned: ['laranja', 'fenix', 'hack_inventado'], equipada: 'fenix',
@@ -170,8 +170,8 @@ async function main() {
     check(!anaSave.save.owned.includes('hack_inventado') && anaSave.save.owned.includes('fenix'), 'skin inventada filtrada na migração');
     check(anaSave.save.pass.xp === 250000, 'XP do passe com teto na migração');
     ana.send({ t: 'saveMigrate', save: { moedas: 1, owned: ['laranja'], equipada: 'laranja' } });
-    const anaSave2 = await ana.waitFor((m) => m.t === 'saveSync' && m.save.moedas === 3000000, 'segunda migração ignorada');
-    check(!!anaSave2, 'cliente NÃO sobrescreve save que já existe no servidor');
+    const anaSave2 = await ana.waitFor((m) => m.t === 'saveSync' && m.merged === true && m.save.moedas === 3000000, 'merge sem reduzir');
+    check(!!anaSave2 && anaSave2.save.owned.includes('fenix'), 'merge com save menor NÃO apaga/reduz o backup (maior/melhor dos dois)');
     ana.send({ t: 'buySkin', id: 'mech' });
     const anaBuy = await ana.waitFor((m) => m.t === 'saveSync' && m.save.owned.includes('mech'), 'compra da Mech');
     check(anaBuy.save.moedas === 3000000 - 340000 && anaBuy.save.equipada === 'mech', 'compra validada no servidor (preço da tabela, saldo debitado)');
@@ -181,6 +181,11 @@ async function main() {
     ana.send({ t: 'claimNatal', force: true });
     const anaNatal = await ana.waitFor((m) => m.t === 'saveSync' && m.save.owned.includes('noel_lendario'), 'resgate Natal');
     check(anaNatal.save.natal.skinResgatada === true, 'skin de Natal resgatada com presentes do servidor');
+    // 5.1: aparelho com save maior restaura backup (servidor "resetado")
+    ana.send({ t: 'saveMerge', save: { moedas: 10, owned: ['laranja', 'ninja'], equipada: 'ninja', natal: { presentes: 999, skinResgatada: true, totalColetados: 999 } } });
+    const anaMerge = await ana.waitFor((m) => m.t === 'saveSync' && m.merged === true && m.save.owned.includes('ninja'), 'merge restaura do aparelho');
+    check(anaMerge.save.moedas >= 3000000 - 340000 && anaMerge.save.owned.includes('mech') && anaMerge.save.natal.presentes === 999,
+      'merge pega o maior/melhor: moedas/skins do servidor + skin/presentes do aparelho');
 
     const caio = await connect('Caio');
     caio.send({ t: 'guest', name: 'CaioTeste' });

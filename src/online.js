@@ -1,8 +1,9 @@
-// Ilha Laranja 5.0 — cliente ONLINE DE VERDADE: conta com save no
-// servidor, amigos+party, matchmaking com ilha de espera 3D, convite por
-// link e relay de partida via WebSocket. Heartbeat: se a internet cair
-// na espera/partida, congela, tenta reconectar ~30s e sai pro lobby —
-// nunca continua jogando offline numa partida online.
+// Ilha Laranja 5.1 — cliente online: conta com save principal NO
+// APARELHO (servidor é cópia/backup que nunca apaga nada), amigos+party,
+// matchmaking com ilha de espera 3D, convite por link e relay de
+// partida via WebSocket. Heartbeat com timeout próprio de pong: se a
+// internet cair (Wi-Fi desligado) na espera/partida, congela, tenta
+// reconectar ~30s e sai pro lobby — nunca continua jogando offline.
 // Servidor oficial no Render embutido: clicar ONLINE já conecta sozinho.
 // Termux/outro só pelo "servidor avançado" (server/README-TERMUX.md).
 // Solo continua funcionando sem servidor; aqui nada trava o lobby se o
@@ -31,6 +32,8 @@ export class OnlineClient {
     this.party = null; // 5.0 grupo de amigos {leaderId, members}
     this.lastMsgAt = 0;
     this.heartbeatTimer = null;
+    this.heartbeatMs = 2000; // 5.1 ping a cada 2s
+    this.pongTimeoutMs = 6000; // 5.1 sem pong/mensagem há >6s = caiu
     this.connectionLost = false; // caiu durante espera/partida (congelado)
     this.lostDeadline = 0;
     this.intentionalLeave = false;
@@ -42,6 +45,11 @@ export class OnlineClient {
     this.customServer = !!savedServer && this.normalizeUrl(savedServer) !== OFFICIAL_SERVER;
     this.token = localStorage.getItem('ilha-token') || '';
     this.savedName = localStorage.getItem('ilha-name') || '';
+    // 5.1: Wi-Fi desligado dispara 'offline' na hora (nem espera o pong).
+    globalThis.addEventListener?.('offline', () => this.handleNetworkDown());
+    globalThis.addEventListener?.('online', () => {
+      if (this.connectionLost) this.setStatus('📡 Internet voltou! Reconectando…', true);
+    });
     this.bindUI();
     this.readInviteLink();
     this.render();
@@ -149,6 +157,7 @@ export class OnlineClient {
       };
       ws.onclose = () => {
         clearTimeout(timeout);
+        if (this.ws && this.ws !== ws) return; // socket antigo já descartado (5.1)
         this.stopHeartbeat();
         if (this.switching) { this.switching = false; if (!settled) done(false); return; }
         const was = this.connected;
@@ -183,22 +192,47 @@ export class OnlineClient {
     return false;
   }
 
-  // 5.0 heartbeat: ping a cada 3s; sem mensagem do servidor por 8s
-  // durante espera/partida = conexão morta (fecha e cai no fluxo de
-  // reconexão). É isso que impede continuar jogando sem internet.
+  // 5.1 heartbeat à prova de Wi-Fi desligado: ping a cada 2s e timeout
+  // PRÓPRIO de pong (>6s sem nenhuma mensagem = conexão morta). O bug da
+  // 5.0: ela só chamava ws.close() e esperava o onclose — sem rede, o
+  // onclose de um socket morto pode nunca disparar, então nada congelava.
+  // Agora quem detecta é o relógio do cliente e o fluxo de queda roda
+  // direto, sem depender de evento do socket.
   startHeartbeat() {
     this.stopHeartbeat();
+    let lastPingAt = 0;
     this.heartbeatTimer = setInterval(() => {
       if (!this.connected) return;
-      this.send({ t: 'ping' });
-      if ((this.inMatch || this.room) && Date.now() - this.lastMsgAt > 8000) {
-        try { this.ws?.close(); } catch { /* onclose trata */ }
+      const now = Date.now();
+      if (now - lastPingAt >= this.heartbeatMs) {
+        lastPingAt = now;
+        this.send({ t: 'ping' });
       }
-    }, 3000);
+      if ((this.inMatch || this.room) && now - this.lastMsgAt > this.pongTimeoutMs) {
+        this.handleNetworkDown();
+      }
+    }, 500);
   }
   stopHeartbeat() {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.heartbeatTimer = null;
+  }
+  // Queda detectada (timeout de pong, evento offline ou socket fechou):
+  // descarta o socket morto e entra no fluxo congela+reconecta na hora.
+  handleNetworkDown() {
+    if (this.intentionalLeave || this.connectionLost) return;
+    const wasInGame = this.inMatch || this.room;
+    const ws = this.ws;
+    this.ws = null;
+    this.connected = false;
+    this.stopHeartbeat();
+    if (ws) { try { ws.close(); } catch { /* socket morto: ignora */ } }
+    if (wasInGame) {
+      this.beginConnectionLost();
+    } else if (ws) {
+      this.failConnect('🔴 Desconectado do servidor. Toque em “Tentar de novo” — o modo SOLO continua funcionando.');
+      this.render();
+    }
   }
   beginConnectionLost() {
     if (this.connectionLost) return;
@@ -250,9 +284,16 @@ export class OnlineClient {
         this.profile = msg.profile;
         this.friends = msg.friends || [];
         if (msg.party !== undefined) this.party = msg.party;
-        // 5.0 save do servidor (conta). needSave: manda o save local 1x.
-        if (msg.save) { this.save = msg.save; this.hooks.onSave?.(msg.save, {}); }
-        else if (msg.needSave && this.hooks.getLocalSave) {
+        // 5.1 save principal é o do aparelho: mescla com a cópia do
+        // servidor (nunca reduz nada) e devolve o mesclado como backup.
+        // needSave: servidor sem cópia (resetou?) — manda o local inteiro.
+        if (msg.save) {
+          this.save = msg.save;
+          const merged = this.hooks.onSave?.(msg.save, {});
+          if (merged && JSON.stringify(merged) !== JSON.stringify(msg.save)) {
+            this.send({ t: 'saveMerge', save: merged });
+          }
+        } else if (msg.needSave && this.hooks.getLocalSave) {
           this.send({ t: 'saveMigrate', save: this.hooks.getLocalSave() });
         }
         if (this.profile?.guest) this.save = null;
@@ -275,7 +316,12 @@ export class OnlineClient {
       case 'saveSync': {
         this.save = msg.save;
         if (msg.msg) this.setStatus(esc(msg.msg));
-        this.hooks.onSave?.(msg.save, { msg: msg.msg, reward: msg.reward });
+        const merged = this.hooks.onSave?.(msg.save, { msg: msg.msg, reward: msg.reward });
+        // Devolve o mesclado só se ele tiver algo a mais que a cópia do
+        // servidor (e não em resposta a um merge, pra não virar loop).
+        if (!msg.merged && merged && JSON.stringify(merged) !== JSON.stringify(msg.save)) {
+          this.send({ t: 'saveMerge', save: merged });
+        }
         this.render();
         break;
       }
@@ -392,9 +438,9 @@ export class OnlineClient {
     this.hideWait(); this.render();
   }
 
-  // 5.0 economia/party: manda pro servidor validar (retorna false se offline).
+  // 5.1 economia/party: valida/backup no servidor se der (retorna false se offline; o save local já valeu).
   economy(t, data = {}) {
-    if (!this.connected) { this.setStatus('📡 Sem conexão com o servidor — compra/resgate precisa do servidor.', true); return false; }
+    if (!this.connected) return false; // 5.1 save local é principal: sem servidor, vale o aparelho
     return this.send({ t, ...data });
   }
   sendWaitState(x, z, yaw) {

@@ -45,14 +45,15 @@ que fica na pasta `server/`.
 - **750 horas grátis por mês:** é o limite mensal do plano gratuito. Para
   jogar com amigos, normalmente sobra. Se o limite acabar, o serviço pausa
   até o mês seguinte.
-- **Contas e save podem resetar:** o disco gratuito é temporário. Desde a
-  5.0 o save da conta (moedas, skins, passe, missões, estatísticas, Natal)
-  fica **no servidor** e é validado lá (anti-hack) — mas ele mora num
-  arquivo (`data.json`) que pode ser apagado quando o serviço reiniciar,
-  dormir por muito tempo ou receber uma atualização. Mitigação: o jogo
-  guarda uma cópia local; se a conta sumir, **crie a conta de novo com o
-  mesmo nome** e o save do aparelho migra de volta pro servidor (com
-  tetos anti-abuso). Convidado continua salvando só no aparelho.
+- **Save seguro (5.1):** o save principal (moedas, skins, passe, missões,
+  estatísticas, Natal) fica **no celular do jogador**, como antes. O
+  servidor guarda só uma **cópia/backup** e valida compras/recompensas
+  quando está conectado (anti-abuso leve, com tetos). Ao entrar, os dois
+  saves são **mesclados pegando o maior/melhor de cada um — nada é
+  apagado nem reduzido**. Se o disco temporário do Render resetar e a
+  conta sumir, **crie/entre na conta de novo com o mesmo nome**: o save
+  do aparelho restaura tudo no servidor automaticamente. Sem servidor,
+  compra e recompensa valem no aparelho do mesmo jeito.
 - **Atualização automática:** quando uma nova versão do servidor for enviada
   para a branch `main` do GitHub, o Render tenta atualizar sozinho. Durante
   a atualização, quem estiver online pode cair da sala.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=5.0">
+<link rel="stylesheet" href="styles.css?v=5.1">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -232,7 +232,7 @@
     <button id="btn-play">▶ JOGAR SOLO</button>
     <button id="btn-online">🌐 ONLINE</button>
   </div>
-  <div id="lobby-version">Versão 5.0 · online de verdade</div>
+  <div id="lobby-version">Versão 5.1 · assistir e save seguro</div>
 </div>
 
 
@@ -264,14 +264,21 @@
     <h1 id="end-title">VITÓRIA!</h1>
     <p class="subtitle" id="end-detail">Você foi o último de pé.</p>
     <p class="desc" id="end-stats"></p>
+    <button id="btn-spectate" style="display:none">👁️ ASSISTIR QUEM ME MATOU</button>
     <button id="btn-again">↻ JOGAR DE NOVO</button>
     <button id="btn-lobby" class="btn-secondary">🛒 VOLTAR AO LOBBY</button>
   </div>
 </div>
 
+<!-- 5.1 assistir quem matou: barra inferior com nome + sair da partida -->
+<div id="spectate-bar" class="hidden" role="dialog" aria-label="Assistindo partida">
+  <span id="spectate-name">👁️ Assistindo…</span>
+  <button id="btn-spectate-leave" type="button">🚪 Sair da partida</button>
+</div>
+
 <div id="loading" class="hidden">Carregando a ilha…</div>
 <div id="fade" aria-hidden="true"></div>
 
-<script type="module" src="src/main.js?v=5.0"></script>
+<script type="module" src="src/main.js?v=5.1"></script>
 </body>
 </html>

@@ -730,3 +730,10 @@ body.waiting #touch-cluster, body.waiting #btn-fire-left { display:none !importa
 #online-party { margin:8px 0; }
 
 #online-invite-banner { position:fixed; top:calc(12px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:35; background:rgba(7,32,47,.95); border:2px solid #ffd23f; color:#fff3d6; border-radius:16px; padding:12px 16px; font-weight:800; box-shadow:0 18px 44px rgba(0,0,0,.55); max-width:94vw; text-align:center; }
+
+/* 5.1 assistir quem matou */
+#spectate-bar { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom)); z-index:23; display:flex; align-items:center; gap:10px; max-width:94vw; background:rgba(7,32,47,.9); border:2px solid rgba(255,179,0,.7); border-radius:16px; padding:8px 12px; color:#fff3d6; box-shadow:0 14px 40px rgba(0,0,0,.5); }
+#spectate-bar.hidden { display:none; }
+#spectate-name { font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#btn-spectate-leave { flex:none; }
+body.spectating #touch-ui, body.spectating #crosshair, body.spectating #bottom-left, body.spectating #bottom-right { display:none !important; }

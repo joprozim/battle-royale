@@ -1,8 +1,11 @@
 'use strict';
 
-// Ilha Laranja 5.0 — servidor multiplayer (Node + WebSocket).
-// 5.0 ONLINE DE VERDADE: save da conta no servidor (moedas/skins/passe/
-// missões/estatísticas/Natal validados aqui), party de amigos, ilha de
+// Ilha Laranja 5.1 — servidor multiplayer (Node + WebSocket).
+// 5.1: save principal fica NO APARELHO do jogador; aqui fica uma
+// cópia/backup mesclada (merge pega o maior/melhor dos dois, nunca
+// apaga/reduz) + validação anti-abuso de compras/recompensas. Se este
+// servidor resetar (Render free), o aparelho restaura tudo ao entrar.
+// Party de amigos, ilha de
 // espera 3D (posições relayadas e limitadas), heartbeat curto e
 // anti-hack razoável (velocidade/teleporte, cadência, dano por arma,
 // recompensa calculada no servidor).
@@ -425,6 +428,52 @@ function createGameServer(options = {}) {
         totalColetados: capInt(natalIn.totalColetados, 0, 100000),
       },
     };
+  }
+
+  // 5.1 merge de saves: maior/melhor dos dois, NUNCA reduz/apaga.
+  // É o que garante: servidor resetou -> aparelho restaura; aparelho
+  // trocou -> servidor devolve; login jamais zera progresso.
+  function mergeSaves(a, b) {
+    const A = sanitizeSave(a); const B = sanitizeSave(b);
+    const union = (x, y) => [...new Set([...(x || []), ...(y || [])])];
+    const bucket = (x, y, key) => {
+      // Períodos diferentes: vale o mais recente; mesmo período: max+união.
+      if ((x[key] || '') !== (y[key] || '')) return (x[key] || '') > (y[key] || '') ? x : y;
+      const prog = { ...x.prog };
+      for (const [k, v] of Object.entries(y.prog || {})) prog[k] = Math.max(prog[k] || 0, v);
+      return { [key]: x[key], prog, claimed: union(x.claimed, y.claimed) };
+    };
+    const stA = A.progress.stats; const stB = B.progress.stats;
+    const stats = {};
+    for (const k of Object.keys(stA)) {
+      if (k === 'historico') stats.historico = (stA.historico.length >= stB.historico.length ? stA : stB).historico;
+      else if (k === 'melhorPosicao') stats.melhorPosicao = Math.min(stA.melhorPosicao, stB.melhorPosicao);
+      else stats[k] = Math.max(stA[k] || 0, stB[k] || 0);
+    }
+    const owned = union(A.owned, B.owned);
+    return sanitizeSave({
+      moedas: Math.max(A.moedas, B.moedas),
+      owned,
+      equipada: owned.includes(B.equipada) ? B.equipada : A.equipada,
+      pass: {
+        owned: A.pass.owned || B.pass.owned,
+        xp: Math.max(A.pass.xp, B.pass.xp),
+        claimed: union(A.pass.claimed, B.pass.claimed),
+        titulo: B.pass.titulo || A.pass.titulo,
+        emote: B.pass.emote !== 'aceno' ? B.pass.emote : A.pass.emote,
+        paraquedas: B.pass.paraquedas, placa: B.pass.placa,
+      },
+      progress: {
+        daily: bucket(A.progress.daily, B.progress.daily, 'date'),
+        weekly: bucket(A.progress.weekly, B.progress.weekly, 'week'),
+        stats,
+      },
+      natal: {
+        presentes: Math.max(A.natal.presentes, B.natal.presentes),
+        skinResgatada: A.natal.skinResgatada || B.natal.skinResgatada,
+        totalColetados: Math.max(A.natal.totalColetados, B.natal.totalColetados),
+      },
+    });
   }
   function ensureSave(player) {
     if (player.guest) return null;
@@ -1163,13 +1212,15 @@ function createGameServer(options = {}) {
     if (player.guest) { sendError(conn, 'Crie uma conta pra salvar moedas/skins no servidor. Convidado salva só no aparelho.'); return null; }
     return { player, save: ensureSave(player) };
   }
+  // 5.1 saveMigrate/saveMerge: mescla a cópia do aparelho com a do
+  // servidor (maior/melhor dos dois). Nunca apaga: se o servidor
+  // resetou, o aparelho restaura tudo aqui; tetos do sanitize valem.
   function handleSaveMigrate(conn, msg) {
     const player = getPlayer(conn.playerId);
     if (player.guest) return;
-    if (player.save) { sendSave(conn, player); return; } // servidor já tem: cliente não sobrescreve
-    player.save = sanitizeSave(msg.save);
+    player.save = player.save ? mergeSaves(player.save, msg.save) : sanitizeSave(msg.save);
     saveData();
-    sendSave(conn, player, { msg: '☁️ Save sincronizado no servidor!' });
+    sendSave(conn, player, { merged: true });
   }
   function handleBuySkin(conn, msg) {
     const g = economyGuard(conn); if (!g) return;
@@ -1745,6 +1796,7 @@ function createGameServer(options = {}) {
       case 'partyLeave':
         return handlePartyLeave(conn);
       case 'saveMigrate':
+      case 'saveMerge':
         return handleSaveMigrate(conn, msg);
       case 'buySkin':
         return handleBuySkin(conn, msg);
@@ -1781,7 +1833,7 @@ function createGameServer(options = {}) {
       res.end(JSON.stringify({
         ok: true,
         game: 'ilha-laranja',
-        version: '5.0',
+        version: '5.1',
         rooms: rooms.size,
         players: online.size,
       }));
@@ -1838,7 +1890,7 @@ function createGameServer(options = {}) {
         const address = httpServer.address();
         const actualPort = address && typeof address === 'object' ? address.port : port;
         if (options.log !== false) {
-          console.log('🏝️  Ilha Laranja 5.0 — servidor no ar (save/party/espera 3D)!');
+          console.log('🏝️  Ilha Laranja 5.1 — servidor no ar (save seguro/party/espera 3D)!');
           console.log(`   Neste aparelho:  ws://localhost:${actualPort}`);
           for (const ip of localIps()) {
             console.log(`   Na mesma Wi-Fi:  ws://${ip}:${actualPort}`);
