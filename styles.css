@@ -841,3 +841,7 @@ body.admin-open #btn-leave-match { display:none !important; }
   font-size:16px; font-weight:900; color:#fff; background:rgba(255,255,255,.16); }
 #big-map-canvas { display:block; width:100%; height:auto; border-radius:14px; background:#1d5f7a; }
 #big-map-legend { font-size:12.5px; text-align:center; margin-top:8px; color:#ffe9bd; }
+/* 5.4 tela baixa: barra do boss abaixo do aviso do avião (sem sobrepor) */
+@media (orientation: landscape) and (max-height: 430px) {
+  #boss-bar { top: calc(var(--hud-edge) + env(safe-area-inset-top) + 144px); }
+}

@@ -1,7 +1,10 @@
-// Ilha Laranja 5.2 — menu ADMIN/DONO (só pro dono).
-// Quadradinho 👑 na borda direita (lobby e partida), painel rolável
-// pensado pra tela pequena (iPhone 8 Plus e menor). A proteção de
-// verdade é o servidor: sem o código do dono, ele recusa todo comando.
+// Ilha Laranja 5.4 — menu ADMIN/DONO (só pro dono, e só ele VÊ o 👑).
+// Quadradinho escondido por padrão: aparece só se a conta logada for a
+// dona (servidor confirma isOwner), após login admin neste aparelho, ou
+// — se o servidor resetou e não há dono — pra conta que já foi dona
+// neste aparelho redefinir o código. Jogador normal nem vê o botão.
+// A proteção de verdade continua sendo o servidor: sem o código do
+// dono, ele recusa todo comando.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class AdminPanel {
@@ -10,7 +13,10 @@ export class AdminPanel {
     this.hooks = hooks;
     this.isAdmin = false;
     this.hasOwner = null;
+    this.isOwner = false;
+    this.profile = null;
     this.build();
+    this.updateVisibility();
   }
 
   build() {
@@ -20,6 +26,7 @@ export class AdminPanel {
     btn.textContent = '👑';
     btn.title = 'Menu do dono';
     btn.setAttribute('aria-label', 'Abrir menu do dono (admin)');
+    btn.classList.add('hidden'); // 5.4 só o dono vê
     document.body.appendChild(btn);
     this.btn = btn;
 
@@ -138,6 +145,36 @@ export class AdminPanel {
   }
 
   online() { return this.hooks.getOnline?.() || null; }
+
+  // 5.4 quem pode ver o 👑
+  canSeeCrown() {
+    if (this.isAdmin || this.isOwner) return true;
+    const online = this.online();
+    const prof = this.profile || online?.profile;
+    let ownerCode = '';
+    try { ownerCode = localStorage.getItem('ilha-owner-code') || ''; } catch { /* ignora */ }
+    const myCode = prof?.code || online?.savedAccount?.code || '';
+    if (!ownerCode || !myCode || ownerCode !== myCode) return false;
+    // Já foi dono neste aparelho: vê enquanto o servidor não disser que
+    // existe OUTRO dono (reset = hasOwner false/null -> pode redefinir).
+    return this.hasOwner !== true;
+  }
+  updateVisibility() {
+    const show = this.canSeeCrown();
+    this.btn?.classList.toggle('hidden', !show);
+    if (!show && this.open) this.close();
+  }
+  // Chamado quando o login restaura/muda (main -> onProfile).
+  onAuth(profile, info = {}) {
+    this.profile = profile;
+    if (info.isOwner !== undefined) this.isOwner = !!info.isOwner;
+    if (info.hasOwner !== undefined && info.hasOwner !== null) this.hasOwner = !!info.hasOwner;
+    if (this.isOwner && profile?.code) {
+      try { localStorage.setItem('ilha-owner-code', profile.code); } catch { /* ignora */ }
+    }
+    if (!profile) { this.isAdmin = false; this.isOwner = false; }
+    this.updateVisibility();
+  }
   val(id) { return this.panel.querySelector(id)?.value?.trim() || ''; }
   num(id) { const n = Number(this.val(id)); return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0; }
 
@@ -227,6 +264,12 @@ export class AdminPanel {
     if (msg.t === 'adminStatus') {
       this.hasOwner = !!msg.hasOwner;
       this.isAdmin = !!msg.isAdmin;
+      if (msg.isOwner !== undefined) this.isOwner = !!msg.isOwner;
+      const prof = this.online()?.profile;
+      if ((this.isAdmin || this.isOwner) && prof?.code) {
+        try { localStorage.setItem('ilha-owner-code', prof.code); } catch { /* ignora */ }
+      }
+      this.updateVisibility();
       this.refresh();
     } else if (msg.t === 'adminResult') {
       this.setStatus(esc(msg.msg || ''));

@@ -154,17 +154,27 @@ for (const [w, h] of VIEWPORTS) {
   await report('hud-avisos');
   await page.evaluate(() => clearInterval(window.__avisos));
   if (SHOTS) await page.screenshot({ path: `${SHOT_DIR}/layout351-hud-${tag}.png`, timeout: 60000 });
-  // 5.3: 👑 admin + 🚪 sair visíveis NA PARTIDA (borda esquerda)
+  // 5.4: 👑 SÓ pro dono — sem login de dono, jogador normal nem vê;
+  // 🚪 sair continua visível na partida.
   const inMatchBtns = await page.evaluate(() => {
     const vis = (id) => { const el = document.getElementById(id); if (!el) return false;
       const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
       return cs.display !== 'none' && r.width >= 8 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; };
     return { admin: vis('admin-btn'), leave: vis('btn-leave-match') };
   });
-  if (!inMatchBtns.admin || !inMatchBtns.leave) {
+  if (inMatchBtns.admin || !inMatchBtns.leave) {
     totalProblems++;
-    console.log(`${tag} hud-botoes: PROBLEMA admin=${inMatchBtns.admin} sair=${inMatchBtns.leave}`);
-  } else console.log(`${tag} hud-botoes: 0 problema(s)`);
+    console.log(`${tag} hud-botoes: PROBLEMA adminVisivelSemDono=${inMatchBtns.admin} sair=${inMatchBtns.leave}`);
+  } else console.log(`${tag} hud-botoes: 0 problema(s) (👑 escondido sem dono)`);
+  // 5.4 dono logado (servidor confirmou isOwner): 👑 aparece na partida.
+  const ownerBtn = await page.evaluate(() => {
+    window.ILHA.adminPanel.onAuth({ code: 'IL-DONO01', name: 'dono', guest: false }, { isOwner: true, hasOwner: true });
+    const el = document.getElementById('admin-btn');
+    const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+    return cs.display !== 'none' && r.width >= 8 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+  });
+  if (!ownerBtn) { totalProblems++; console.log(`${tag} hud-botoes-dono: PROBLEMA 👑 não apareceu pro dono`); }
+  else console.log(`${tag} hud-botoes-dono: 0 problema(s)`);
   // 5.3: mapa grande abre tocando no minimapa, fecha no ✕
   await page.evaluate(() => document.getElementById('minimap')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
   await page.waitForTimeout(350);

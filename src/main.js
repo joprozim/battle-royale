@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.3';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.3';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.3';
-import { OnlineClient } from './online.js?v=5.3';
-import { AdminPanel } from './admin.js?v=5.3';
-import { WaitIsland } from './waitisland.js?v=5.3';
-import { getTexture } from './textures.js?v=5.3';
-import { buildWorld } from './world.js?v=5.3';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.3';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.3';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.3';
-import { Input } from './input.js?v=5.3';
-import { Hud } from './hud.js?v=5.3';
-import { unlockAudio, sfx } from './audio.js?v=5.3';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.3';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.3';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.3';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.3';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.3';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.3';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.4';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.4';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.4';
+import { OnlineClient } from './online.js?v=5.4';
+import { AdminPanel } from './admin.js?v=5.4';
+import { WaitIsland } from './waitisland.js?v=5.4';
+import { getTexture } from './textures.js?v=5.4';
+import { buildWorld } from './world.js?v=5.4';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.4';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.4';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.4';
+import { Input } from './input.js?v=5.4';
+import { Hud } from './hud.js?v=5.4';
+import { unlockAudio, sfx } from './audio.js?v=5.4';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.4';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.4';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.4';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.4';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.4';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.4';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -5368,11 +5368,12 @@ online = new OnlineClient({
     hud.centerMessage(`📣 ${msg.text}`, 4);
     hud.feed(`📣 ${msg.from || 'dono'}: ${msg.text}`);
   },
-  onProfile: (profile) => {
+  onProfile: (profile, info) => {
     const el = document.getElementById('profile-name');
     if (el && profile?.name) el.textContent = profile.name;
     const idEl = document.getElementById('profile-id'); // 5.2 ID único visível
-    if (idEl && profile?.code) idEl.textContent = `🆔 ID: ${profile.code}`;
+    if (idEl) idEl.textContent = profile?.code ? `🆔 ID: ${profile.code}` : '🆔 ID: entre no Online';
+    adminPanel?.onAuth(profile, info || {}); // 5.4 👑 só pro dono
   },
   onEnterWait: () => enterWaitUI(),
   onRoom: (room) => {
@@ -5408,6 +5409,15 @@ adminPanel = new AdminPanel({
   skins: SKINS.map((sk) => ({ id: sk.id, nome: sk.nome || sk.id })),
   weapons: WEAPONS,
 });
+// 5.4 conta lembrada: nome/ID já aparecem no lobby ao abrir, e o 👑 só
+// aparece se este aparelho/conta for o dono (servidor confirma no login).
+if (online.savedAccount?.code) {
+  const idEl = document.getElementById('profile-id');
+  if (idEl) idEl.textContent = `🆔 ID: ${online.savedAccount.code}`;
+  const nameEl = document.getElementById('profile-name');
+  if (nameEl && online.savedAccount.name) nameEl.textContent = online.savedAccount.name;
+}
+adminPanel.onAuth(online.profile, { isOwner: online.isOwner, hasOwner: online.hasOwner });
 document.getElementById('wait-hud-leave')?.addEventListener('click', () => {
   online?.leaveRoom();
   returnToLobby();

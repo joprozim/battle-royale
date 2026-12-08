@@ -486,12 +486,52 @@ async function main() {
     await sleep(300);
     check(true, 'kick por nome expulsou o jogador');
 
+    console.log('5.4 coroa só do dono + login persistente:');
+    check(st0.isOwner === false, 'antes de definir: isOwner=false');
+    check(st1.isOwner === true, 'conta que definiu o código: isOwner=true (só ela vê o 👑)');
+    caio.send({ t: 'adminStatus' });
+    const stDuda = await caio.waitFor((m) => m.t === 'adminStatus' && m.hasOwner === true && m.isAdmin === false, 'adminStatus do Caio');
+    check(stDuda.isOwner === false && stDuda.isAdmin === false, 'jogador normal: hasOwner=true mas isOwner=false (nem vê o 👑)');
+    // Conta nova com segredo do aparelho + ID restaurado (pós-reset)
+    let eva = await connect('Eva (aparelho)');
+    eva.send({ t: 'register', name: 'EvaTeste', pin: '9999', deviceSecret: 'segredo-aparelho-eva-123456', restoreCode: 'IL-EVA123' });
+    const evaAuth = await eva.waitFor((m) => m.t === 'authOk', 'authOk da Eva');
+    check(evaAuth.profile.code === 'IL-EVA123', 'restoreCode livre é honrado (mesmo ID após reset do servidor)');
+    check(evaAuth.isOwner === false && evaAuth.hasOwner === true, 'authOk traz isOwner/hasOwner pra esconder o 👑');
+    const evaToken = evaAuth.token;
+    await eva.close();
+    // Token inválido -> erro com código session_expired (cliente restaura)
+    let evaBad = await connect('Eva (token morto)');
+    evaBad.send({ t: 'auth', token: 'token-que-nao-existe-1234567890' });
+    const expired = await evaBad.waitFor((m) => m.t === 'error', 'sessão expirada');
+    check(expired.code === 'session_expired', 'token morto devolve code=session_expired');
+    evaBad.send({ t: 'deviceLogin', name: 'EvaTeste', restoreCode: 'IL-EVA123', deviceSecret: 'segredo-errado-123456789' });
+    const devWrong = await evaBad.waitFor((m) => m.t === 'error' && m.code === 'session_expired', 'deviceLogin errado');
+    check(!!devWrong, 'segredo do aparelho errado é recusado');
+    await evaBad.close();
+    // Restauração silenciosa pelo aparelho: mesma conta, mesmo ID
+    eva = await connect('Eva (restaurada)');
+    eva.send({ t: 'deviceLogin', name: 'EvaTeste', restoreCode: 'IL-EVA123', deviceSecret: 'segredo-aparelho-eva-123456' });
+    const evaBack = await eva.waitFor((m) => m.t === 'authOk', 'deviceLogin da Eva');
+    check(evaBack.profile.id === evaAuth.profile.id && evaBack.profile.code === 'IL-EVA123', 'deviceLogin restaura a MESMA conta/ID sem criar conta de novo');
+    // Sair da conta invalida o token e esquece o aparelho
+    const evaToken2 = evaBack.token;
+    eva.send({ t: 'logout' });
+    await eva.waitFor((m) => m.t === 'loggedOut', 'logout da Eva');
+    await eva.close();
+    let evaOut = await connect('Eva (pós-logout)');
+    evaOut.send({ t: 'auth', token: evaToken2 });
+    const afterLogout = await evaOut.waitFor((m) => m.t === 'error' && m.code === 'session_expired', 'token pós-logout');
+    check(!!afterLogout, 'logout invalida o token da sessão');
+    await evaOut.close();
+    check(!!evaToken, 'token original da Eva existia');
+
     console.log('Persistência segura no data.json:');
     const rawData = fs.readFileSync(dataFile, 'utf8');
     const data = JSON.parse(rawData);
-    check(data.accounts.length === 2, 'data.json tem as 2 contas (convidado não persiste)');
+    check(data.accounts.length === 3, 'data.json tem as 3 contas (convidado não persiste)');
     check(data.accounts.every((a) => a.pinHash && a.pinSalt && !('pin' in a)), 'PIN guardado só como hash scrypt+salt');
-    check(!rawData.includes(betoToken) && !rawData.includes(anaLogin.token), 'token de sessão guardado só como hash');
+    check(!rawData.includes(betoToken) && !rawData.includes(anaLogin.token) && !rawData.includes('segredo-aparelho-eva'), 'token/segredo do aparelho guardados só como hash');
     check(!!data.owner && !!data.owner.hash && !rawData.includes('dono-teste-123'), 'código do dono guardado só como hash scrypt+salt');
 
     const healthEnd = await (await fetch(`http://127.0.0.1:${port}/`)).json();

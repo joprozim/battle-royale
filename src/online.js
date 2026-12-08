@@ -1,4 +1,4 @@
-// Ilha Laranja 5.2 — cliente online: conta com save principal NO
+// Ilha Laranja 5.4 — cliente online: conta com save principal NO
 // APARELHO (servidor é cópia/backup que nunca apaga nada), amigos+party,
 // matchmaking com ilha de espera 3D, convite por link e relay de
 // partida via WebSocket. Heartbeat com timeout próprio de pong: se a
@@ -45,6 +45,18 @@ export class OnlineClient {
     this.customServer = !!savedServer && this.normalizeUrl(savedServer) !== OFFICIAL_SERVER;
     this.token = localStorage.getItem('ilha-token') || '';
     this.savedName = localStorage.getItem('ilha-name') || '';
+    // 5.4 login persistente: conta lembrada neste aparelho + segredo do
+    // aparelho. Ao abrir o jogo conecta e restaura sozinho; se o Render
+    // resetou e a conta sumiu, recria com o mesmo nome/ID sem fricção.
+    try { this.savedAccount = JSON.parse(localStorage.getItem('ilha-account') || 'null'); } catch { this.savedAccount = null; }
+    this.deviceSecret = localStorage.getItem('ilha-device') || '';
+    if (!this.deviceSecret) {
+      this.deviceSecret = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      try { localStorage.setItem('ilha-device', this.deviceSecret); } catch { /* ignora */ }
+    }
+    this.isOwner = false;
+    this.hasOwner = null;
+    this.restoringSession = false;
     // 5.1: Wi-Fi desligado dispara 'offline' na hora (nem espera o pong).
     globalThis.addEventListener?.('offline', () => this.handleNetworkDown());
     globalThis.addEventListener?.('online', () => {
@@ -53,6 +65,11 @@ export class OnlineClient {
     this.bindUI();
     this.readInviteLink();
     this.render();
+    // 5.4: já tem conta lembrada? Conecta e restaura o login sozinho ao
+    // abrir (sem precisar abrir o painel Online nem criar conta de novo).
+    if (this.token || this.savedAccount?.name) {
+      setTimeout(() => { this.restoreSession(); }, 400);
+    }
   }
 
   // ---------- convite por link: ?sala=CODIGO&servidor=wss://... ----------
@@ -299,15 +316,37 @@ export class OnlineClient {
         if (this.profile?.guest) this.save = null;
         if (msg.token) { this.token = msg.token; localStorage.setItem('ilha-token', msg.token); }
         if (msg.profile?.name) { this.savedName = msg.profile.name; localStorage.setItem('ilha-name', this.savedName); }
+        // 5.4 conta lembrada + coroa só do dono
+        this.isOwner = !!msg.isOwner;
+        if (msg.hasOwner !== undefined) this.hasOwner = !!msg.hasOwner;
+        if (msg.profile && !msg.profile.guest) {
+          this.savedAccount = { name: msg.profile.name, code: msg.profile.code };
+          try { localStorage.setItem('ilha-account', JSON.stringify(this.savedAccount)); } catch { /* ignora */ }
+          if (this.isOwner) { try { localStorage.setItem('ilha-owner-code', msg.profile.code); } catch { /* ignora */ } }
+        }
         this.setStatus(`👋 Olá, ${esc(msg.profile.name)}! Código ${esc(msg.profile.code)}`);
-        this.hooks.onProfile?.(msg.profile);
+        this.hooks.onProfile?.(msg.profile, { isOwner: this.isOwner, hasOwner: this.hasOwner });
         this.render();
         if (this.pendingJoin) { const code = this.pendingJoin; this.pendingJoin = null; this.joinRoom(code); }
         break;
       }
-      case 'error':
+      case 'error': {
+        if (msg.code === 'session_expired' || /sess[aã]o|token/i.test(msg.msg || '')) {
+          // 5.4 token morreu (Render resetou?): restaura pelo aparelho,
+          // sem apagar a conta lembrada nem pedir criar conta de novo.
+          this.token = ''; localStorage.removeItem('ilha-token');
+          if (!this.profile && this.savedAccount?.name && this.connected && !this._deviceTried) {
+            this._deviceTried = true;
+            this.send({ t: 'deviceLogin', name: this.savedAccount.name, restoreCode: this.savedAccount.code, deviceSecret: this.deviceSecret });
+            break;
+          }
+          this.profile = null; this.render();
+        }
         this.setStatus(`⚠️ ${esc(msg.msg || 'Algo deu errado.')}`, true);
-        if (/sess[aã]o|token/i.test(msg.msg || '')) { this.token = ''; localStorage.removeItem('ilha-token'); this.profile = null; this.render(); }
+        break;
+      }
+      case 'loggedOut':
+        this.render();
         break;
       case 'friends':
         this.friends = msg.list || [];
@@ -384,6 +423,10 @@ export class OnlineClient {
         this.renderWait();
         break;
       case 'adminStatus':
+        this.hasOwner = !!msg.hasOwner;
+        if (msg.isOwner !== undefined) this.isOwner = !!msg.isOwner;
+        this.hooks.onAdmin?.(msg);
+        break;
       case 'adminResult':
       case 'adminExec':
       case 'adminGrant':
@@ -399,13 +442,41 @@ export class OnlineClient {
   }
 
   // ---------- ações ----------
+  // 5.4 restaura a sessão salva (token; se morreu, segredo do aparelho).
+  async restoreSession() {
+    if (this.profile || this.restoringSession) return !!this.profile;
+    if (!this.token && !this.savedAccount?.name) return false;
+    this.restoringSession = true;
+    try {
+      if (!await this.connect()) return false;
+      // connect() já mandou auth com token; espera o authOk.
+      for (let i = 0; i < 40 && !this.profile; i++) await new Promise((r) => setTimeout(r, 100));
+      if (!this.profile && this.savedAccount?.name && this.connected) {
+        this.send({ t: 'deviceLogin', name: this.savedAccount.name, restoreCode: this.savedAccount.code, deviceSecret: this.deviceSecret });
+        for (let i = 0; i < 40 && !this.profile; i++) await new Promise((r) => setTimeout(r, 100));
+      }
+      return !!this.profile;
+    } finally { this.restoringSession = false; }
+  }
+
+  logout() {
+    this.send({ t: 'logout' });
+    this.profile = null; this.friends = []; this.party = null; this.save = null;
+    this.isOwner = false; this.token = ''; this.savedAccount = null;
+    localStorage.removeItem('ilha-token');
+    localStorage.removeItem('ilha-account');
+    localStorage.removeItem('ilha-owner-code');
+    this.setStatus('🚪 Você saiu da conta neste aparelho.');
+    this.hooks.onProfile?.(null);
+    this.render();
+  }
+
   async ensureAuth() {
     if (!await this.connect()) return false;
     if (this.profile) return true;
-    if (this.token) {
-      // Sessão salva: espera o authOk antes de pensar em convidado.
-      for (let i = 0; i < 30 && !this.profile && this.token; i++) await new Promise((r) => setTimeout(r, 100));
-      if (this.profile) return true;
+    if (this.token || this.savedAccount?.name) {
+      // 5.4 sessão salva: restaura (token ou aparelho) antes de convidado.
+      if (await this.restoreSession()) return true;
     }
     // Sem conta ainda: entra como convidado com o nome salvo/digitado.
     const name = ($('online-name')?.value || this.savedName || 'Jogador').trim() || 'Jogador';
@@ -564,6 +635,7 @@ export class OnlineClient {
         prof.innerHTML = 'Sem conta ainda: crie uma (nome + PIN opcional) ou jogue como convidado.';
       }
     }
+    $('online-logout')?.classList.toggle('hidden', !(this.profile && !this.profile.guest));
     const dot = $('online-dot');
     if (dot) dot.textContent = this.connected ? '🟢 servidor conectado' : (this.connecting ? '🟡 conectando…' : '🔴 servidor desligado');
     $('online-retry')?.classList.toggle('hidden', !(this.connectFailed && !this.connected && !this.connecting));
@@ -602,16 +674,19 @@ export class OnlineClient {
       const { name, pin } = creds();
       if (name.length < 2) { this.setStatus('⚠️ Escolha um nome com pelo menos 2 letras.', true); return; }
       if (pin && !/^\d{4,8}$/.test(pin)) { this.setStatus('⚠️ PIN precisa ter de 4 a 8 números (ou deixe vazio).', true); return; }
-      if (await this.connect()) this.send({ t: 'register', name, pin: pin || undefined });
+      this._deviceTried = false;
+      if (await this.connect()) this.send({ t: 'register', name, pin: pin || undefined, deviceSecret: this.deviceSecret, restoreCode: this.savedAccount && this.savedAccount.name.toLowerCase() === name.toLowerCase() ? this.savedAccount.code : undefined });
     });
     on('online-login', 'click', async () => {
       const { name, pin } = creds();
-      if (await this.connect()) this.send({ t: 'login', name, pin });
+      this._deviceTried = false;
+      if (await this.connect()) this.send({ t: 'login', name, pin, deviceSecret: this.deviceSecret });
     });
     on('online-guest', 'click', async () => {
       const { name } = creds();
       if (await this.connect()) this.send({ t: 'guest', name: name || 'Jogador' });
     });
+    on('online-logout', 'click', () => this.logout());
     on('online-rename', 'click', () => {
       const name = ($('online-name')?.value || '').trim();
       if (name.length >= 2 && this.profile) this.send({ t: 'profile', name });

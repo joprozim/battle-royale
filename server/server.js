@@ -934,8 +934,13 @@ function createGameServer(options = {}) {
     }
   }
 
-  function sendError(conn, msg) {
-    send(conn, { t: 'error', msg });
+  function sendError(conn, msg, code) {
+    send(conn, { t: 'error', msg, ...(code ? { code } : {}) });
+  }
+  // 5.4: quem é o dono (conta que definiu o código) — cliente só mostra
+  // o 👑 pra essa conta; jogador normal nem vê o quadradinho.
+  function isOwnerPlayer(player) {
+    return !!(owner && player && !player.guest && player.id === owner.playerId);
   }
 
   function sendAuthOk(conn, player) {
@@ -949,6 +954,10 @@ function createGameServer(options = {}) {
       save: player.guest ? null : (player.save || null),
       needSave: !player.guest && !player.save,
       party: partyPayload(player.id),
+      // 5.4 coroa só do dono + login persistente
+      isOwner: isOwnerPlayer(player),
+      hasOwner: !!owner,
+      isAdmin: !!conn.isAdmin,
     });
   }
 
@@ -1024,6 +1033,38 @@ function createGameServer(options = {}) {
     return true;
   }
 
+  // 5.4 login persistente: segredo do aparelho (guardado só como hash).
+  // Render grátis reseta o disco a cada deploy: a conta some, o token
+  // morre e o login por nome+PIN falha ("criar conta de novo" toda vez).
+  // Com o segredo do aparelho, o cliente recria/restaura a MESMA conta
+  // (mesmo nome e mesmo ID) sozinho, sem pedir nada pro jogador.
+  function deviceHashOf(msg) {
+    const s = typeof msg.deviceSecret === 'string' ? msg.deviceSecret : '';
+    return s.length >= 16 && s.length <= 128 ? hashToken('device:' + s) : null;
+  }
+  function bindDevice(account, msg) {
+    const h = deviceHashOf(msg);
+    if (h && account.deviceHash !== h) { account.deviceHash = h; saveData(); }
+  }
+  function createAccount(name, msg) {
+    const hasPin = msg.pin !== undefined && msg.pin !== null && msg.pin !== '';
+    // Restaura o ID antigo se estiver livre (servidor resetou).
+    const wanted = normalizePlayerCode(typeof msg.restoreCode === 'string' ? msg.restoreCode : '');
+    const code = wanted && !accountsByCode.has(wanted) && !guestsByCode.has(wanted) ? wanted : newPlayerCode();
+    const account = {
+      id: crypto.randomUUID(), code, name,
+      pinSalt: null, pinHash: null, tokenHashes: [], friends: [],
+      stats: emptyStats(), guest: false, save: null, createdAt: Date.now(),
+      deviceHash: deviceHashOf(msg),
+    };
+    if (hasPin) {
+      account.pinSalt = crypto.randomBytes(16).toString('hex');
+      account.pinHash = hashPin(String(msg.pin), account.pinSalt);
+    }
+    indexAccount(account);
+    return account;
+  }
+
   function handleRegister(conn, msg) {
     const name = sanitizeName(msg.name);
     if (!name) return sendError(conn, 'Nome inválido: use de 2 a 16 letras ou números.');
@@ -1034,24 +1075,7 @@ function createGameServer(options = {}) {
     if (accountsByName.has(name.toLowerCase())) {
       return sendError(conn, 'Esse nome já está em uso. Faça login ou escolha outro nome.');
     }
-    const account = {
-      id: crypto.randomUUID(),
-      code: newPlayerCode(),
-      name,
-      pinSalt: null,
-      pinHash: null,
-      tokenHashes: [],
-      friends: [],
-      stats: emptyStats(),
-      guest: false,
-      save: null, // 5.0: criado na migração do cliente ou default no 1º uso
-      createdAt: Date.now(),
-    };
-    if (hasPin) {
-      account.pinSalt = crypto.randomBytes(16).toString('hex');
-      account.pinHash = hashPin(String(msg.pin), account.pinSalt);
-    }
-    indexAccount(account);
+    const account = createAccount(name, msg);
     const token = issueToken(account); // também salva o data.json
     completeAuth(conn, account, token);
   }
@@ -1063,8 +1087,42 @@ function createGameServer(options = {}) {
       return sendError(conn, 'Nome ou PIN incorretos.');
     }
     if (account.banned) return sendError(conn, 'Conta banida pelo dono.');
+    bindDevice(account, msg); // 5.4 este aparelho fica lembrado
     const token = issueToken(account);
     completeAuth(conn, account, token);
+  }
+
+  // 5.4 restauração silenciosa pelo segredo do aparelho: conta existe e
+  // segredo bate = entra; conta sumiu (reset) = recria com mesmo nome/ID.
+  function handleDeviceLogin(conn, msg) {
+    const name = sanitizeName(msg.name);
+    const hash = deviceHashOf(msg);
+    if (!name || !hash) return sendError(conn, 'Sessão expirada, entre de novo.', 'session_expired');
+    const account = accountsByName.get(name.toLowerCase());
+    if (!account) {
+      const restored = createAccount(name, msg);
+      const token = issueToken(restored);
+      return completeAuth(conn, restored, token);
+    }
+    if (account.banned) return sendError(conn, 'Conta banida pelo dono.');
+    if (account.deviceHash !== hash) {
+      return sendError(conn, 'Sessão expirada, entre de novo.', 'session_expired');
+    }
+    const token = issueToken(account);
+    completeAuth(conn, account, token);
+  }
+
+  function handleLogout(conn) {
+    const player = getPlayer(conn.playerId);
+    if (player && !player.guest && conn.token) {
+      const hash = hashToken(conn.token);
+      player.tokenHashes = (player.tokenHashes || []).filter((h) => h !== hash);
+      player.deviceHash = null; // sair da conta esquece este aparelho
+      saveData();
+    }
+    conn.isAdmin = false;
+    detachConnPlayer(conn);
+    send(conn, { t: 'loggedOut' });
   }
 
   function handleGuest(conn, msg) {
@@ -1089,7 +1147,7 @@ function createGameServer(options = {}) {
 
   function handleAuth(conn, msg) {
     if (typeof msg.token !== 'string' || !msg.token) {
-      return sendError(conn, 'Sessão expirada, entre de novo.');
+      return sendError(conn, 'Sessão expirada, entre de novo.', 'session_expired');
     }
     const hash = hashToken(msg.token);
     let player = null;
@@ -1101,7 +1159,7 @@ function createGameServer(options = {}) {
         if (guest.tokenHash === hash) { player = guest; break; }
       }
     }
-    if (!player) return sendError(conn, 'Sessão expirada, entre de novo.');
+    if (!player) return sendError(conn, 'Sessão expirada, entre de novo.', 'session_expired');
     if (player.banned) return sendError(conn, 'Conta banida pelo dono.');
     completeAuth(conn, player, msg.token);
   }
@@ -1753,7 +1811,7 @@ function createGameServer(options = {}) {
     'coinrain', 'timeSkip', 'fullItems',
   ]);
   function sendAdminStatus(conn) {
-    send(conn, { t: 'adminStatus', hasOwner: !!owner, isAdmin: !!conn.isAdmin });
+    send(conn, { t: 'adminStatus', hasOwner: !!owner, isAdmin: !!conn.isAdmin, isOwner: isOwnerPlayer(getPlayer(conn.playerId)) });
   }
   function adminResult(conn, msg, extra = {}) {
     send(conn, { t: 'adminResult', msg, ...extra });
@@ -1959,10 +2017,12 @@ function createGameServer(options = {}) {
       case 'register':
       case 'login':
       case 'guest':
-      case 'auth': {
+      case 'auth':
+      case 'deviceLogin': {
         if (!authRateOk(conn)) return sendError(conn, 'Muitas tentativas, espere um pouco.');
         if (msg.t === 'register') return handleRegister(conn, msg);
         if (msg.t === 'login') return handleLogin(conn, msg);
+        if (msg.t === 'deviceLogin') return handleDeviceLogin(conn, msg);
         if (msg.t === 'guest') return handleGuest(conn, msg);
         return handleAuth(conn, msg);
       }
@@ -1973,6 +2033,8 @@ function createGameServer(options = {}) {
     if (!conn.playerId) return sendError(conn, 'Faça login primeiro.');
 
     switch (msg.t) {
+      case 'logout':
+        return handleLogout(conn);
       case 'profile':
         return handleRename(conn, msg);
       case 'friendAdd':
@@ -2046,7 +2108,7 @@ function createGameServer(options = {}) {
       res.end(JSON.stringify({
         ok: true,
         game: 'ilha-laranja',
-        version: '5.3',
+        version: '5.4',
         rooms: rooms.size,
         players: online.size,
       }));
