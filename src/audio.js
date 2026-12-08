@@ -97,6 +97,10 @@ function shotFor(id) {
     case 'granadas': tone(160, 0.18, 'triangle', 0.18, 60); noise(0.12, 0.14, 700); break;
     case 'dupla': noise(0.3, 0.27, 750); tone(58, 0.24, 'triangle', 0.19, 40); setTimeout(() => noise(0.08, 0.1, 1600), 130); break; // 3.4: estrondo duplo + clique
     case 'dmr': noise(0.16, 0.2, 2900); tone(980, 0.1, 'sine', 0.06, 420); break; // 3.4: estalo seco de precisão
+    case 'sino': noise(0.05, 0.10, 3000); tone(2093, 0.14, 'sine', 0.06, 1568); break; // 3.5 sino tilintando
+    case 'gelo': noise(0.16, 0.18, 3800); tone(2637, 0.2, 'sine', 0.07, 1319); break; // estalo de gelo
+    case 'carabina': noise(0.12, 0.19, 2300); tone(180, 0.08, 'triangle', 0.1, 90); break;
+    case 'maldicao': noise(0.1, 0.2, 1600); tone(196, 0.22, 'sawtooth', 0.1, 98); tone(185, 0.22, 'square', 0.05, 92); break; // dissonante sombrio
     case 'ourofuzil': noise(0.09, 0.18, 2800); tone(1568, 0.12, 'sine', 0.07, 1046); break; // brilho dourado
     case 'ourosniper': noise(0.3, 0.24, 3800); tone(2093, 0.2, 'sine', 0.08, 784); break;
     default: noise(0.09, 0.16, 2600); // pistola
@@ -153,6 +157,11 @@ export const sfx = {
   shieldCell: () => { tone(520, 0.3, 'sine', 0.1, 1040); setTimeout(() => tone(1568, 0.18, 'sine', 0.08), 160); },
   horn: (gain = 1, pan = 0) => { tone(370, 0.34, 'square', 0.045 * Math.min(1, gain), null, pan); tone(466, 0.34, 'square', 0.04 * Math.min(1, gain), null, pan); },
   // Ambiente de Nova Laranja: trânsito distante + buzina rara, bem baixo.
+  // 3.5 Natal procedural: sino, presente, ho-ho-ho e risada do mal.
+  bell: () => [1568, 2093, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'sine', 0.1), i * 130)),
+  present: () => { tone(1319, 0.1, 'sine', 0.11); setTimeout(() => tone(1760, 0.14, 'sine', 0.11), 70); setTimeout(() => tone(2093, 0.2, 'sine', 0.1), 150); },
+  santaHo: () => [392, 330, 392, 330].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.16, f * 0.82), i * 210)),
+  evilLaugh: () => [262, 247, 233, 220, 196].forEach((f, i) => setTimeout(() => { tone(f, 0.3, 'sawtooth', 0.13, f * 0.8); tone(f * 1.06, 0.3, 'square', 0.05, f * 0.85); }, i * 230)),
   cityAmbience: () => {
     noise(1.6, 0.028, 380);
     if (Math.random() < 0.4) setTimeout(() => sfx.horn(0.55, Math.random() * 1.6 - 0.8), 500 + Math.random() * 700);

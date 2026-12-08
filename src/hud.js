@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS, CITY } from './config.js?v=3.4';
+import { MAP_RADIUS, CITY } from './config.js?v=3.5';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -287,7 +287,7 @@ export class Hud {
     setTimeout(() => { this.els.vignette.style.opacity = '0'; }, 130);
   }
 
-  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null, vehicles = null, bosses = null, pings = null) {
+  drawMinimap(player, yaw, zone, shots, airdrop = null, plane = null, vehicles = null, bosses = null, pings = null, santa = null) {
     const c = this.els.minimap;
     const ctx = c.getContext('2d');
     const S = c.width;
@@ -389,8 +389,15 @@ export class Hud {
       for (const b of bosses) {
         if (!b.alive) continue;
         const [bx, by] = toMap(b.pos.x, b.pos.z);
-        ctx.fillText('👑', bx, by + 6);
+        ctx.fillText(b.minimapIcon || '👑', bx, by + 6); // 3.5 👹 Noel do Mal
       }
+    }
+    // 3.5: Papai Noel bonzinho 🎅 (a partir de 20/12)
+    if (santa && santa.alive) {
+      const [sx, sy] = toMap(santa.pos.x, santa.pos.z);
+      ctx.font = '16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🎅', sx, sy + 6);
     }
     // 3.3: pings contextuais
     if (pings) {

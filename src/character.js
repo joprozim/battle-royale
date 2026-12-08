@@ -10,7 +10,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=3.4';
+import { getTexture } from './textures.js?v=3.5';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.62, 0.78, 0.36);
@@ -57,7 +57,7 @@ const PANTS_COLORS = [0x33566b, 0x3a3f4a, 0x5d4a36, 0x2e4a3a, 0x4a3355, 0x6b3333
 const ESTILOS = ['bone', 'cabelo', 'moicano', 'bandana', 'capacete'];
 // 3.4: personagens especiais (silhueta própria, não é só cor). Bots
 // ganham um deles em ~10% dos casos; jogador desbloqueia na loja.
-const ESTILOS_ESPECIAIS = ['cavaleiro', 'mech', 'ninja', 'exploradora', 'fenix'];
+const ESTILOS_ESPECIAIS = ['cavaleiro', 'mech', 'ninja', 'exploradora', 'fenix', 'elfo', 'boneco', 'rena', 'noelmal', 'noelouro']; // 3.5 natalinos
 
 // Variação determinística dos bots (mesmo nome/cor = mesmo visual).
 function hashSeed(str) {
@@ -357,6 +357,105 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
       side * 0.16, 0.62, 0.34, true);
     tail.rotation.x = 0.4; tail.rotation.z = side * 0.18;
   }
+
+  // ---- 3.5 estilos natalinos (silhueta própria, não recolor) ----
+  const greenMat = new THREE.MeshLambertMaterial({ color: 0x1e7d46 });
+  const redMat = new THREE.MeshLambertMaterial({ color: 0xc62828 });
+  const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f9ff });
+  const brownMat = new THREE.MeshLambertMaterial({ color: 0x8a5a2b, map: getTexture('camo') });
+  const darkRedMat = new THREE.MeshLambertMaterial({ color: 0x2a0a12 });
+  const greyBeardMat = new THREE.MeshLambertMaterial({ color: 0x3a3a42 });
+  const glowRed = new THREE.MeshBasicMaterial({ color: 0xff2038 });
+  // 🧝 Elfo: gorro pontudo verde com sino, orelhas pontudas, gola de sinos
+  const elfoGroup = new THREE.Group();
+  const elfoHat = add(elfoGroup, new THREE.ConeGeometry(0.3, 0.72, 10), greenMat, 0.08, 2.24, 0, true);
+  elfoHat.rotation.z = -0.35;
+  add(elfoGroup, new THREE.CylinderGeometry(0.28, 0.3, 0.13, 12), redMat, 0, 1.94, 0, true);
+  add(elfoGroup, new THREE.SphereGeometry(0.08, 8, 6), santaGold, 0.32, 2.5, 0);
+  for (const side of [-1, 1]) {
+    const ear = add(elfoGroup, new THREE.ConeGeometry(0.09, 0.42, 7), mats.pele, 0.34 * side, 1.82, 0, true);
+    ear.rotation.z = -1.15 * side;
+  }
+  estilos.elfo = elfoGroup;
+  const elfoParts = mkParts('elfo');
+  for (let i = 0; i < 5; i++) add(elfoParts, new THREE.SphereGeometry(0.06, 8, 6), santaGold, (i - 2) * 0.14, 1.46 - Math.abs(i - 2) * 0.03, -0.26);
+  add(elfoParts, new THREE.BoxGeometry(0.5, 0.62, 0.34), redMat, 0, 1.14, 0.44, true); // saco de presentes
+  add(elfoParts, new THREE.BoxGeometry(0.54, 0.1, 0.38), santaGold, 0, 1.14, 0.44);
+  // ⛄ Boneco de neve: cabeça/tronco de neve, nariz cenoura, cartola, cachecol
+  const bonecoGroup = new THREE.Group();
+  add(bonecoGroup, new THREE.SphereGeometry(0.34, 14, 11), snowMat, 0, 1.76, 0, true);
+  const carrot = add(bonecoGroup, new THREE.ConeGeometry(0.07, 0.42, 8),
+    new THREE.MeshLambertMaterial({ color: 0xff7b1c }), 0, 1.74, -0.48, true);
+  carrot.rotation.x = -Math.PI / 2;
+  add(bonecoGroup, new THREE.CylinderGeometry(0.42, 0.42, 0.05, 14), mats.escuro, 0, 2.02, 0, true);
+  add(bonecoGroup, new THREE.CylinderGeometry(0.26, 0.26, 0.34, 14), mats.escuro, 0, 2.2, 0, true);
+  add(bonecoGroup, new THREE.CylinderGeometry(0.27, 0.27, 0.09, 14), redMat, 0, 2.08, 0);
+  estilos.boneco = bonecoGroup;
+  const bonecoParts = mkParts('boneco');
+  const belly = add(bonecoParts, new THREE.SphereGeometry(0.46, 14, 11), snowMat, 0, 1.08, 0, true);
+  belly.scale.set(1, 1.05, 0.82);
+  for (let i = 0; i < 3; i++) add(bonecoParts, new THREE.SphereGeometry(0.055, 8, 6), mats.escuro, 0, 1.28 - i * 0.2, -0.4);
+  add(bonecoParts, new THREE.TorusGeometry(0.3, 0.09, 8, 16), redMat, 0, 1.5, 0).rotation.x = Math.PI / 2;
+  add(bonecoParts, new THREE.BoxGeometry(0.16, 0.5, 0.05), redMat, 0.24, 1.18, -0.34);
+  // 🦌 Rena: galhada ramificada, focinho + nariz vermelho brilhante, coleira de sino
+  const renaGroup = new THREE.Group();
+  add(renaGroup, new THREE.BoxGeometry(0.34, 0.26, 0.34), brownMat, 0, 1.62, -0.3, true);
+  add(renaGroup, new THREE.SphereGeometry(0.1, 10, 8), glowRed, 0, 1.66, -0.52);
+  for (const side of [-1, 1]) {
+    const main = add(renaGroup, new THREE.CylinderGeometry(0.035, 0.05, 0.78, 7), brownMat, 0.3 * side, 2.28, 0.02, true);
+    main.rotation.z = -0.5 * side;
+    for (let i = 0; i < 3; i++) {
+      const branch = add(renaGroup, new THREE.CylinderGeometry(0.025, 0.035, 0.4 - i * 0.07, 6), brownMat,
+        (0.36 + i * 0.13) * side, 2.34 + i * 0.17, 0.02);
+      branch.rotation.z = -1.05 * side;
+    }
+    const ear = add(renaGroup, new THREE.ConeGeometry(0.11, 0.34, 7), brownMat, 0.36 * side, 1.92, 0, true);
+    ear.rotation.z = -0.9 * side;
+  }
+  estilos.rena = renaGroup;
+  const renaParts = mkParts('rena');
+  add(renaParts, new THREE.TorusGeometry(0.32, 0.07, 8, 16), redMat, 0, 1.48, 0).rotation.x = Math.PI / 2;
+  add(renaParts, new THREE.SphereGeometry(0.11, 10, 8), santaGold, 0, 1.34, -0.3);
+  add(renaParts, new THREE.BoxGeometry(0.56, 0.4, 0.12), redMat, 0, 1.16, 0.44, true); // manta do trenó
+  // 👹 Papai Noel do Mal: gorro rasgado escuro, barba cinza, olhos vermelhos, chifres
+  const malGroup = new THREE.Group();
+  add(malGroup, new THREE.CylinderGeometry(0.28, 0.3, 0.15, 12), greyBeardMat, 0, 1.94, 0, true);
+  const malHat = add(malGroup, new THREE.ConeGeometry(0.31, 0.7, 10), darkRedMat, 0.12, 2.26, 0.03, true);
+  malHat.rotation.z = -0.55;
+  add(malGroup, new THREE.SphereGeometry(0.1, 8, 6), glowRed, 0.42, 2.46, 0.03);
+  const malBeard = add(malGroup, new THREE.ConeGeometry(0.32, 0.85, 10), greyBeardMat, 0, 1.22, -0.2, true);
+  malBeard.rotation.x = Math.PI; malBeard.scale.set(1, 1, 0.62);
+  for (const side of [-1, 1]) {
+    add(malGroup, new THREE.BoxGeometry(0.1, 0.07, 0.04), glowRed, 0.12 * side, 1.78, -0.24);
+    const horn = add(malGroup, new THREE.ConeGeometry(0.09, 0.46, 7), greyBeardMat, 0.3 * side, 2.08, 0, true);
+    horn.rotation.z = -0.55 * side;
+  }
+  estilos.noelmal = malGroup;
+  const malParts = mkParts('noelmal');
+  add(malParts, new THREE.BoxGeometry(0.62, 0.78, 0.4), darkRedMat, 0, 1.14, 0.46, true); // saco sombrio
+  add(malParts, new THREE.OctahedronGeometry(0.16, 0), glowRed, 0, 1.24, -0.3); // cristal do peito
+  for (const side of [-1, 1]) {
+    const spike = add(malParts, new THREE.ConeGeometry(0.14, 0.5, 7), greyBeardMat, 0.5 * side, 1.66, 0, true);
+    spike.rotation.z = -0.5 * side;
+  }
+  // 🎅✨ Noel Lendário (evento): gorro com estrela, barba longa, saco dourado
+  const ouroGroup = new THREE.Group();
+  add(ouroGroup, new THREE.CylinderGeometry(0.28, 0.3, 0.17, 12), santaWhite, 0, 1.94, 0, true);
+  const ouroHat = add(ouroGroup, new THREE.ConeGeometry(0.31, 0.66, 12), santaRed, 0.1, 2.26, 0.03, true);
+  ouroHat.rotation.z = -0.42;
+  add(ouroGroup, new THREE.OctahedronGeometry(0.17, 0),
+    new THREE.MeshBasicMaterial({ color: 0xffd23f }), 0.38, 2.48, 0.03);
+  const ouroBeard = add(ouroGroup, new THREE.ConeGeometry(0.32, 0.92, 10), santaWhite, 0, 1.18, -0.2, true);
+  ouroBeard.rotation.x = Math.PI; ouroBeard.scale.set(1, 1, 0.62);
+  add(ouroGroup, new THREE.BoxGeometry(0.36, 0.1, 0.08), santaWhite, 0, 1.6, -0.24);
+  estilos.noelouro = ouroGroup;
+  const ouroParts = mkParts('noelouro');
+  add(ouroParts, new THREE.BoxGeometry(0.62, 0.8, 0.42), greenMat, 0, 1.14, 0.46, true); // sacão
+  add(ouroParts, new THREE.BoxGeometry(0.66, 0.12, 0.46), santaGold, 0, 1.14, 0.46);
+  add(ouroParts, new THREE.OctahedronGeometry(0.15, 0),
+    new THREE.MeshBasicMaterial({ color: 0xffd23f }), 0, 1.3, -0.3);
+  for (const side of [-1, 1]) add(ouroParts, new THREE.SphereGeometry(0.09, 8, 6), santaGold, 0.48 * side, 1.52, 0);
+
   for (const [key, g] of Object.entries(estilos)) {
     g.visible = key === (look.estilo || 'bone');
     group.add(g);
@@ -364,7 +463,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   for (const [key, arr] of Object.entries(charParts)) {
     for (const g of arr) g.visible = key === (look.estilo || 'bone');
   }
-  if (glasses && ['noel', 'cavaleiro', 'mech', 'ninja'].includes(look.estilo)) glasses.visible = false;
+  if (glasses && ['noel', 'cavaleiro', 'mech', 'ninja', 'boneco', 'rena', 'noelmal', 'noelouro'].includes(look.estilo)) glasses.visible = false;
 
   // Braços articulados (pivô no ombro) + mãos
   const makeArm = (side) => {
@@ -482,13 +581,13 @@ export function applySkinToCharacter(parts, skin) {
   for (const [key, g] of Object.entries(parts.estilos)) {
     g.visible = key === (skin.estilo || 'bone');
   }
-  const isSanta = skin.estilo === 'noel' || skin.id === 'noel';
+  const isSanta = ['noel', 'noelouro', 'noelmal'].includes(skin.estilo) || skin.id === 'noel'; // 3.5 roupa santa acompanha variantes
   for (const part of parts.santaParts || []) part.visible = isSanta;
   // 3.4: acessórios de silhueta acompanham o estilo da skin equipada.
   for (const [key, arr] of Object.entries(parts.charParts || {})) {
     for (const g of arr) g.visible = key === (skin.estilo || 'bone');
   }
   if (parts.glasses) {
-    parts.glasses.visible = !isSanta && !['cavaleiro', 'mech', 'ninja'].includes(skin.estilo);
+    parts.glasses.visible = !isSanta && !['cavaleiro', 'mech', 'ninja', 'boneco', 'rena'].includes(skin.estilo);
   }
 }

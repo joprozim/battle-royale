@@ -6,7 +6,7 @@ import {
   dailyMissionsFor, dateKeyOf, weekKeyOf, kdOf, accuracyOf, PROGRESS_KEY,
 } from '../src/progress.js';
 import { SKINS, START_COINS, matchReward } from '../src/shop.js';
-import { PASS_PRICE, XP_PER_LEVEL, matchXp, passReward } from '../src/pass.js';
+import { PASS_PRICE, matchXp, passReward, xpForLevel } from '../src/pass.js';
 import { WEAPONS } from '../src/config.js';
 import { rollRarity, attachmentFits, backpackCaps } from '../src/loot.js';
 
@@ -68,7 +68,7 @@ const price = (id) => SKINS.find((s) => s.id === id).preco;
 ok(price('exploradora') === 75000 && price('ninja') === 120000, 'preços exploradora/ninja');
 ok(price('cavaleiro') === 200000 && price('mech') === 340000 && price('fenix') === 420000, 'preços cavaleiro/mech/fênix');
 ok(START_COINS === 3000, 'saldo inicial novo 3.000');
-ok(PASS_PRICE === 300000 && XP_PER_LEVEL === 350, 'passe recalibrado');
+ok(PASS_PRICE === 300000 && xpForLevel(1) === 600, 'passe 300k, nível mais difícil (3.5)');
 // Ritmo: jogador casual = 3 partidas médias/dia + diárias (~2.900) +
 // semanais amortizadas (~4.300/dia) ≈ 15.000/dia.
 const dailyIncome = 3 * avg + 2900 + 4300;
@@ -79,7 +79,7 @@ for (const id of ['praia', 'exploradora', 'ninja', 'cavaleiro', 'mech', 'fenix']
 }
 ok(daysFor(price('praia')) <= 2, 'comum sai em ~1-2 dias');
 ok(daysFor(price('fenix')) >= 25, 'lendária é conquista de ~1 mês');
-ok(matchXp({ kills: 2, position: 35, seconds: 300 }) < XP_PER_LEVEL * 1.6, 'XP médio ~1 nível/partida');
+ok(matchXp({ kills: 2, position: 35, seconds: 300 }) < xpForLevel(1), 'XP médio < 1 nível (mais difícil na 3.5)');
 let passCoins = 0;
 for (let l = 1; l <= 100; l++) passCoins += passReward(l).moedas || 0;
 ok(passCoins < PASS_PRICE, `moedas do passe (${passCoins}) não pagam o próximo passe`);

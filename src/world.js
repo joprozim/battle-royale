@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=3.4';
-import { MAP_SIZE, CITY, inCity } from './config.js?v=3.4';
+import { seededRng } from './utils.js?v=3.5';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=3.5';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 
@@ -1324,6 +1324,91 @@ export function buildWorld(scene, seed = 20261206) {
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }), decalT, decalColors);
   decalMesh.castShadow = false; decalMesh.receiveShadow = false;
   scene.add(decalMesh);
+
+
+  // ---- 3.5 decoração de Natal espalhada (tudo instanciado: ~7 draw
+  // calls e poucos milhares de triângulos; sem colisor novo) ----
+  {
+    const palette = [0xff3040, 0xffd23f, 0x21e6ff, 0xff2bd6, 0x37d67a, 0xff8c1a];
+    const lights = [], lightColors = [];
+    const stringLights = (x1, z1, x2, z2, y, n) => {
+      for (let i = 0; i < n; i++) {
+        const f = i / (n - 1);
+        lights.push({ x: x1 + (x2 - x1) * f, y: y - Math.sin(f * Math.PI) * 0.8, z: z1 + (z2 - z1) * f, s: 0.15 });
+        lightColors.push(palette[(i + lights.length) % palette.length]);
+      }
+    };
+    // Cordões nas avenidas de Nova Laranja + praça/mercado
+    for (const x of [130, 215, 300]) stringLights(x, -268, x, -62, 7.5, 46);
+    for (const z of [-100, -165, -230]) stringLights(92, z, 338, z, 7.5, 52);
+    stringLights(30, 2, 86, 2, 6.5, 26); stringLights(30, 30, 86, 30, 6.5, 26);
+    stringLights(-84, 44, -32, 44, 6, 24);
+    for (const v of villages) stringLights(v.x - 22, v.z, v.x + 22, v.z, 6.2, 20);
+    // Pinheirinhos decorados nos bairros/cidade (cone + tronco + estrela)
+    const pineT = [], trunkT = [], starT = [];
+    const pineSpots = [];
+    for (const v of villages) pineSpots.push([v.x + 26, v.z + 18], [v.x - 28, v.z - 14]);
+    pineSpots.push([120, -80], [310, -80], [120, -250], [310, -250], [215, -60], [44, 44], [-70, 30]);
+    for (const [x, z] of pineSpots) {
+      if (Math.hypot(x, z) > 760 || blocksHouseOrDoor(x, z, 2.2)) continue;
+      trunkT.push({ x, y: 0.8, z, sx: 0.5, sy: 1.6, sz: 0.5 });
+      pineT.push({ x, y: 3.4, z, sx: 2.6, sy: 5.2, sz: 2.6 });
+      pineT.push({ x, y: 5.6, z, sx: 1.8, sy: 3.6, sz: 1.8 });
+      starT.push({ x, y: 7.9, z, s: 0.42 });
+      for (let i = 0; i < 10; i++) {
+        const a = i * 2.4, rr = 2.2 - i * 0.16;
+        lights.push({ x: x + Math.cos(a) * rr, y: 1.6 + i * 0.55, z: z + Math.sin(a) * rr, s: 0.13 });
+      }
+    }
+    const lightMesh = instanced(new THREE.OctahedronGeometry(1, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }), lights, lightColors);
+    lightMesh.castShadow = false; lightMesh.receiveShadow = false;
+    scene.add(lightMesh);
+    const pineMesh = instanced(new THREE.ConeGeometry(1, 1, 10), pineMat, pineT);
+    scene.add(pineMesh);
+    scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 7), mat(0x6b4a2b, { map: TEX.wood }), trunkT));
+    const starMesh = instanced(new THREE.OctahedronGeometry(1, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f }), starT);
+    starMesh.castShadow = false;
+    scene.add(starMesh);
+    // Neve leve: manchas brancas na praça, cidade e bairros (1 draw call)
+    const snowT = [];
+    const snowAt = (cx, cz, n, spread) => {
+      for (let i = 0; i < n; i++) {
+        const a = rng() * Math.PI * 2, d = rng() * spread;
+        snowT.push({ x: cx + Math.cos(a) * d, y: 0.07, z: cz + Math.sin(a) * d,
+          rx: -Math.PI / 2, sx: 4 + rng() * 9, sy: 3 + rng() * 7, sz: 1 });
+      }
+    };
+    snowAt(58, 16, 26, 46); snowAt(215, -165, 44, 120);
+    for (const v of villages) snowAt(v.x, v.z, 7, 52);
+    const snowMesh = instanced(new THREE.CircleGeometry(1, 12),
+      new THREE.MeshLambertMaterial({ color: 0xf4f9ff, transparent: true, opacity: 0.92 }), snowT);
+    snowMesh.castShadow = false; snowMesh.receiveShadow = true;
+    scene.add(snowMesh);
+    // Trenó decorativo na Praça (perto da árvore; Papai Noel fica aqui)
+    const sleigh = new THREE.Group();
+    const sAdd = (geo, material, x, y, z) => {
+      const m = new THREE.Mesh(geo, material); m.position.set(x, y, z);
+      m.castShadow = true; sleigh.add(m); return m;
+    };
+    sAdd(new THREE.BoxGeometry(3.4, 0.9, 1.7), mat(0xc62828), 0, 0.95, 0);
+    sAdd(new THREE.BoxGeometry(3.6, 0.22, 1.9), mat(0xffd23f), 0, 1.48, 0);
+    sAdd(new THREE.BoxGeometry(0.9, 1.0, 1.6), mat(0x8e1414), -1.45, 1.55, 0); // encosto
+    for (const side of [-1, 1]) {
+      sAdd(new THREE.BoxGeometry(4.4, 0.14, 0.16), mat(0xffd23f), 0, 0.28, 0.82 * side);
+      const curl = sAdd(new THREE.TorusGeometry(0.42, 0.08, 7, 12, Math.PI), mat(0xffd23f), 2.25, 0.62, 0.82 * side);
+      curl.rotation.y = Math.PI / 2;
+      sAdd(new THREE.BoxGeometry(0.16, 0.62, 0.16), mat(0x8a5a2b), -1.4, 0.58, 0.82 * side);
+      sAdd(new THREE.BoxGeometry(0.16, 0.62, 0.16), mat(0x8a5a2b), 1.4, 0.58, 0.82 * side);
+    }
+    sAdd(new THREE.BoxGeometry(1.1, 0.8, 1.1), mat(0x1e7d46), -0.7, 1.95, 0); // saco
+    sAdd(new THREE.BoxGeometry(0.8, 0.65, 0.8), mat(0xff2bd6), 0.55, 1.9, 0.2);
+    sleigh.position.set(70, 0, 16);
+    sleigh.rotation.y = -0.5;
+    scene.add(sleigh);
+    colliders.push({ minX: 68.2, maxX: 71.8, minZ: 14.6, maxZ: 17.4, top: 1.6 });
+  }
 
   return { colliders, lootPoints, sun, clouds, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length,
     // 3.2 LOD: detalhe pequeno some em qualidade leve (main.applyQuality)

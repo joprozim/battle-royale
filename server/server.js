@@ -927,7 +927,7 @@ function createGameServer(options = {}) {
   }
 
   function validBotIndex(room, value) {
-    return Number.isInteger(value) && ((value >= 0 && value < room.botCount) || (value >= 1000 && value < 1003)); // 1000+ = boss
+    return Number.isInteger(value) && ((value >= 0 && value < room.botCount) || (value >= 1000 && value < 1004)); // 1000+ = boss (3.5: 1003 = Papai Noel do Mal)
   }
 
   function handleResult(conn, msg) {

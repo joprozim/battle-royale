@@ -44,6 +44,14 @@ export const WEAPONS = {
   dmr:      { nome: 'DMR Tática',        icone: '🛰️', dano: 34, cadencia: 0.42, pente: 10, recarga: 1.9, dispersao: 0.004, alcance: 190, automatica: true, nivel: 3, cor: 0x8dff9a, mira: 2.6 },
   // 2.2: armas ULTRA MEGA RARAS de OURO — só dropam de boss (nunca no loot
   // comum nem no airdrop). Dano/cadência acima de qualquer arma normal.
+  // 3.5 armas novas (TTK justo): sino = SMG natalina rápida de perto
+  // (13 tiros, espalha); gelo = precisão de inverno (3 tiros, cadência
+  // lenta); carabina = meio-termo rifle/pesado (7 tiros).
+  sino:     { nome: 'Sino de Natal',     icone: '🔔', dano: 8,  cadencia: 0.075, pente: 32, recarga: 1.5, dispersao: 0.034, alcance: 65,  automatica: true, nivel: 3, cor: 0xffd23f, mira: 1.5 },
+  gelo:     { nome: 'Rifle de Gelo',     icone: '❄️', dano: 36, cadencia: 0.50, pente: 8,  recarga: 2.0, dispersao: 0.004, alcance: 200, automatica: true, nivel: 4, cor: 0xbfefff, mira: 3.0 },
+  carabina: { nome: 'Carabina Tática',   icone: '🎖️', dano: 16, cadencia: 0.21, pente: 18, recarga: 1.7, dispersao: 0.013, alcance: 155, automatica: true, nivel: 3, cor: 0xa8e063, mira: 2.2 },
+  // 3.5 exclusiva do Papai Noel do Mal (nunca no loot comum).
+  maldicao: { nome: 'Maldição de Natal', icone: '👹', dano: 24, cadencia: 0.16, pente: 30, recarga: 1.6, dispersao: 0.009, alcance: 170, automatica: true, nivel: 6, cor: 0xff2038, mira: 2.2, ouro: true },
   ourofuzil:  { nome: 'Fuzil de Ouro',   icone: '👑', dano: 20, cadencia: 0.11, pente: 36, recarga: 1.5, dispersao: 0.008, alcance: 175, automatica: true, nivel: 6, cor: 0xffd23f, mira: 2.2, ouro: true },
   ourosniper: { nome: 'Sniper de Ouro',  icone: '👑', dano: 82, cadencia: 1.05, pente: 6,  recarga: 2.2, dispersao: 0.0015, alcance: 280, automatica: true, nivel: 6, cor: 0xffe98a, mira: 4.0, ouro: true },
 };

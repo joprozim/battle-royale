@@ -564,7 +564,19 @@ body.touch.hud-portrait #btn-vehicle { bottom: calc(var(--hud-edge) + env(safe-a
 .shop-card[data-skin="cavaleiro"], .shop-card[data-skin="ninja"] { border-color:rgba(199,125,255,.75); }
 .shop-card[data-skin="mech"], .shop-card[data-skin="fenix"] { border-color:rgba(255,210,63,.95); box-shadow:0 0 12px rgba(255,180,40,.35) inset; }
 @media (max-height:520px) {
-  #lobby-side { gap:5px; }
-  .side-btn { padding:6px 12px 6px 9px; font-size:13px; border-radius:11px; }
-  .side-btn span { font-size:16px; }
+  /* 3.5: 9 botões laterais (entrou 🎄 Natal) precisam caber */
+  #lobby-side { gap:4px; }
+  .side-btn { padding:5px 12px 5px 9px; font-size:12.5px; border-radius:11px; }
+  .side-btn span { font-size:15px; }
 }
+
+/* 3.5 Natal: contador de presentes na HUD + painel do evento + marcos do passe */
+#present-box { background:rgba(90,10,20,.72); border:1px solid rgba(255,210,63,.55); border-radius:9px; padding:4px 9px; font-size:calc(13px * var(--hud-scale, 1)); line-height:1.25; width:fit-content; white-space:nowrap; }
+.natal-progress { border:2px solid rgba(255,210,63,.6); border-radius:14px; padding:10px 12px; margin:10px 0; background:linear-gradient(135deg, rgba(183,28,28,.35), rgba(30,125,70,.35)); }
+.natal-progress b { font-size:17px; }
+#natal-bar-fill { background:linear-gradient(90deg,#37d67a,#ffd23f,#ff3040) !important; }
+#btn-claim-natal { cursor:pointer; border:none; border-radius:13px; padding:12px 18px; font-size:16px; font-weight:1000; color:#fff; background:linear-gradient(180deg,#e53935,#8e1414); box-shadow:0 5px 0 #5d0d0d, 0 0 16px rgba(255,48,64,.4); font-family:inherit; width:100%; }
+#btn-claim-natal:active { transform:scale(.97); }
+#btn-claim-natal:disabled { opacity:.55; box-shadow:none; }
+.pass-card.marco { border-color:rgba(255,210,63,.95); background:linear-gradient(160deg, rgba(255,180,40,.28), rgba(255,43,214,.14)); opacity:1; }
+.pass-card.marco .pass-lvl { color:#ffd23f; }

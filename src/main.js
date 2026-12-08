@@ -1,22 +1,23 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=3.4';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.4';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=3.4';
-import { OnlineClient } from './online.js?v=3.4';
-import { getTexture } from './textures.js?v=3.4';
-import { buildWorld } from './world.js?v=3.4';
-import { makeCharacter } from './character.js?v=3.4';
-import { createVehicles, syncVehicle } from './vehicles.js?v=3.4';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=3.4';
-import { Input } from './input.js?v=3.4';
-import { Hud } from './hud.js?v=3.4';
-import { unlockAudio, sfx } from './audio.js?v=3.4';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.4';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=3.4';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=3.4';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=3.4';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=3.4';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=3.5';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=3.5';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan } from './pacing.js?v=3.5';
+import { OnlineClient } from './online.js?v=3.5';
+import { getTexture } from './textures.js?v=3.5';
+import { buildWorld } from './world.js?v=3.5';
+import { makeCharacter } from './character.js?v=3.5';
+import { createVehicles, syncVehicle } from './vehicles.js?v=3.5';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=3.5';
+import { Input } from './input.js?v=3.5';
+import { Hud } from './hud.js?v=3.5';
+import { unlockAudio, sfx } from './audio.js?v=3.5';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=3.5';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=3.5';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=3.5';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=3.5';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=3.5';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=3.5';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -35,6 +36,10 @@ const world = buildWorld(scene);
 const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
 saveShop(shopState); // trava a migração 1.4->2.0 (bônus de 60.000 uma vez só)
 const passState = loadPass(); // passe de batalha + estatísticas
+savePass(passState); // 3.5: trava a migração de XP (nível preservado) de uma vez
+// 3.5 evento de Natal: presentes salvos no aparelho; ?natal=1 força 20/12+.
+const natalState = loadNatal();
+const natalForce = natalForced(window.location.search);
 // 3.4: missões + estatísticas (migra as estatísticas antigas do passe
 // sem apagar nada; saldo/skins/passe ficam como estavam).
 const progressState = loadProgress(localStorage, passState.stats);
@@ -248,6 +253,8 @@ let lastKiller = null;     // 3.2: quem matou o jogador {name, weapon}
 let leanT = 0;             // 3.2: inclinação suave -1..1
 let recoilKick = 0;        // 3.2: coice visual da câmera
 let bosses = [];           // 2.2: bosses (não contam nos 100 vivos)
+let santaNpc = null;       // 3.5 Papai Noel bonzinho (NPC, fora dos alvos)
+let santaGiftGiven = false; // presente do Noel: 1x por partida
 let targetList = [];       // bots+bosses p/ tiros/mira sem alocar arrays
 let lastHurtFx = -9;       // throttle do flash/som de dano (zona ticka todo frame)
 let startingMatch = false; // trava clique duplo no JOGAR durante a transição
@@ -385,7 +392,7 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     velY: 0, yaw: rand(0, Math.PI * 2), hp: PLAYER_HP, shield: 0, alive: true,
     weapons: [mkWeapon('pistola')], backpack: 0, // 3.3: mochila Nv.0-3
     current: 0,
-    reserve: { pistola: 96, leve: 120, sub: 144, rifle: 96, escopeta: 36, sniper: 20, pesado: 80, besta: 36, granadas: 16, giratoria: 160, plasma: 48, dupla: 12, dmr: 30, ourofuzil: 72, ourosniper: 18 },
+    reserve: { pistola: 96, leve: 120, sub: 144, rifle: 96, escopeta: 36, sniper: 20, pesado: 80, besta: 36, granadas: 16, giratoria: 160, plasma: 48, dupla: 12, dmr: 30, sino: 96, gelo: 24, carabina: 54, maldicao: 60, ourofuzil: 72, ourosniper: 18 },
     crouch: false, crouchT: 0, // 2.2: agachar
     heals: 1, bigHeals: 0, energy: 0, speedT: 0, barrierCharges: 2, smokes: 1,
     launchpads: 0, cells: 0, launchCd: 0, ramCd: 0, // 3.4 itens novos
@@ -916,6 +923,104 @@ function spawnBosses() {
   }
 }
 
+
+// ---------- 3.5 EVENTO DE NATAL ----------
+// Presentes espalhados (determinísticos online: mesmos pontos/ids pela
+// seed; coleta relay pelo 'loot' que já existe). Só o jogador coleta —
+// bot não rouba presente do evento.
+function spawnPresents() {
+  const points = world.lootPoints.slice();
+  for (let i = points.length - 1; i > 0; i--) {
+    const j = Math.floor(mr() * (i + 1));
+    [points[i], points[j]] = [points[j], points[i]];
+  }
+  const ribbonGeo = new THREE.BoxGeometry(0.78, 0.78, 0.18);
+  const ribbonMat = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0xaa7700, emissiveIntensity: 0.6 });
+  for (let i = 0; i < Math.min(PRESENTS_PER_MATCH, points.length); i++) {
+    const pt = points[i];
+    const item = spawnLootItem('presente', pt.x + 1.6, pt.y || 0, pt.z + 1.2, {
+      rarity: 'epico', inside: !!pt.inside, cidade: !!pt.cidade, id: 'presente' + i, rotY: mrand(0, Math.PI),
+    });
+    item.mesh.add(new THREE.Mesh(ribbonGeo, ribbonMat)); // fita dourada
+  }
+}
+// A partir de 20/12 (ou ?natal=1): 70% Papai Noel bonzinho na Praça,
+// 30% Papai Noel do Mal (boss fortíssimo). Roll sempre consome o RNG
+// semeado p/ online todo mundo ver o mesmo Noel.
+function spawnSanta() {
+  santaNpc = null;
+  santaGiftGiven = false;
+  const kind = rollSanta(mr(), new Date(), natalForce);
+  if (!kind) return;
+  if (kind === 'mal') {
+    const skin = getSkin('noel_mal');
+    const parts = makeCharacter(skin.camisa, false, '', 1.62, skin);
+    if (parts.hpSprite) parts.hpSprite.visible = false;
+    if (parts.nameSprite) parts.nameSprite.visible = false;
+    parts.group.position.set(SANTA_POS.x, 0, SANTA_POS.z);
+    dynamicGroup.add(parts.group);
+    bosses.push({
+      name: '👹 PAPAI NOEL DO MAL', isBoss: true, isEvilSanta: true, minimapIcon: '👹',
+      isPlayer: false, weaponId: 'maldicao',
+      parts, pos: new THREE.Vector3(SANTA_POS.x, 0, SANTA_POS.z), velY: 0,
+      yaw: mrand(0, Math.PI * 2), hp: EVIL_HP, maxHp: EVIL_HP, shield: 0,
+      bossIndex: 3, netTarget: null,
+      alive: true, dropState: 'landed', crouch: false, crouchT: 0,
+      fireCd: rand(0.5, 1.5), meleeCd: 0, walkPhase: rand(0, 6),
+      damageDealt: 0, kills: 0, recoilT: 0, updateAcc: 0, roared: false,
+      dmgPlayer: EVIL_DMG_PLAYER, dmgBot: [22, 32], meleePlayer: EVIL_MELEE_PLAYER, meleeBot: 40,
+    });
+    return;
+  }
+  const skin = getSkin('noel');
+  const parts = makeCharacter(skin.camisa, false, '', 1.12, skin);
+  if (parts.hpSprite) parts.hpSprite.visible = false;
+  if (parts.nameSprite) parts.nameSprite.visible = false;
+  if (parts.gun) parts.gun.visible = false; // bonzinho não anda armado
+  parts.group.position.set(SANTA_POS.x, 0, SANTA_POS.z);
+  dynamicGroup.add(parts.group);
+  santaNpc = {
+    name: '🎅 Papai Noel', isSanta: true, alive: true, parts,
+    pos: new THREE.Vector3(SANTA_POS.x, 0, SANTA_POS.z), yaw: 2.6, wavePhase: 0,
+  };
+}
+// Noel bonzinho: acena, olha pro jogador e entrega o presente 1x/partida.
+function updateSanta(dt) {
+  if (!santaNpc || !santaNpc.alive || !player) return;
+  const d = distXZ(santaNpc.pos, player.pos);
+  santaNpc.parts.group.visible = d < 330;
+  santaNpc.wavePhase += dt * 3.2;
+  santaNpc.parts.armR.rotation.x = -2.6 + Math.sin(santaNpc.wavePhase) * 0.45; // acenando
+  santaNpc.parts.armL.rotation.x = Math.sin(santaNpc.wavePhase * 0.5) * 0.12;
+  if (d < 60) santaNpc.yaw = Math.atan2(-(player.pos.x - santaNpc.pos.x), -(player.pos.z - santaNpc.pos.z));
+  santaNpc.parts.group.rotation.y = santaNpc.yaw;
+  santaNpc.parts.group.position.y = Math.abs(Math.sin(santaNpc.wavePhase * 0.5)) * 0.05;
+  if (santaGiftGiven || !player.alive || player.dropState !== 'landed' || d > 4.6) return;
+  santaGiftGiven = true;
+  const gift = santaGift();
+  // Arma natalina lendária (substitui o slot mais fraco se preciso)
+  const w = mkWeapon(gift.weaponId, gift.rarity);
+  w.att = { grip: 'grip', carregador: 'carregador' };
+  w.mag = effWeapon(WEAPONS[gift.weaponId], w).pente;
+  const same = player.weapons.findIndex((x) => x.id === gift.weaponId);
+  if (same >= 0) { player.weapons[same] = w; player.current = same; }
+  else if (player.weapons.length < 2) { player.weapons.push(w); player.current = player.weapons.length - 1; }
+  else {
+    const weak = weaponValue(player.weapons[0]) <= weaponValue(player.weapons[1]) ? 0 : 1;
+    player.weapons[weak] = w; player.current = weak;
+  }
+  player.reserve[gift.weaponId] = (player.reserve[gift.weaponId] || 0) + WEAPONS[gift.weaponId].pente * 2;
+  player.bigHeals += addCapped(player, 'kit', player.bigHeals, gift.kits);
+  player.barrierCharges += addCapped(player, 'placa', player.barrierCharges, gift.placas);
+  player.cells = (player.cells || 0) + addCapped(player, 'celula', player.cells || 0, gift.celulas);
+  addPresents(natalState, gift.presentes);
+  saveNatal(natalState);
+  sfx.santaHo(); sfx.bell();
+  hud.centerMessage('🎅 Ho ho ho! Papai Noel te deu: 🔔 Sino de Natal LENDÁRIO + kits + placas + 3 presentes!', 3.6);
+  spawnParticles({ x: santaNpc.pos.x, y: 2.2, z: santaNpc.pos.z }, 0xffd23f, 22, 3.4, 0.7, 2.6);
+  updateNatalUI();
+}
+
 function dropGoldWeapon(boss) {
   const def = WEAPONS[boss.weaponId];
   const group = new THREE.Group();
@@ -942,7 +1047,7 @@ function dropGoldWeapon(boss) {
   };
   lootItems.push(item);
   addLootToGrid(item);
-  hud.centerMessage(`👑 ${def.nome} ULTRA MEGA RARA dropou do boss!`, 3.2);
+  hud.centerMessage(boss.isEvilSanta ? `👹 ${def.nome} LENDÁRIA dropou do Papai Noel do Mal!` : `👑 ${def.nome} ULTRA MEGA RARA dropou do boss!`, 3.2);
 }
 
 function killBoss(boss, attacker) {
@@ -958,6 +1063,22 @@ function killBoss(boss, attacker) {
     online.send({ t: 'botDeath', bot: 1000 + boss.bossIndex, killerName: attacker ? attacker.name : 'A zona' });
   }
   dropGoldWeapon(boss);
+  if (boss.isEvilSanta) {
+    // 3.5 pedido do usuário: 7 kits médicos + presentes bônus no chão
+    const drop = evilDrop();
+    sfx.evilLaugh();
+    hud.centerMessage('👹 Papai Noel do Mal derrotado! 7 kits médicos + presentes no chão!', 3.4);
+    for (let i = 0; i < drop.kits; i++) {
+      const a = (i / drop.kits) * Math.PI * 2;
+      spawnLootItem('kitmedico', boss.pos.x + Math.cos(a) * 2.6, boss.pos.y, boss.pos.z + Math.sin(a) * 2.6, {});
+    }
+    for (let i = 0; i < drop.presentes; i++) {
+      const a = (i / drop.presentes) * Math.PI * 2 + 0.5;
+      spawnLootItem('presente', boss.pos.x + Math.cos(a) * 3.6, boss.pos.y, boss.pos.z + Math.sin(a) * 3.6,
+        { rarity: 'epico', id: 'presente-mal' + i });
+    }
+    return;
+  }
   // Bônus de cura/placas junto do drop
   for (const type of ['kitmedico', 'placa']) {
     const mesh = new THREE.Mesh(LOOT_STYLE[type].geo, lootMats[type]);
@@ -990,15 +1111,20 @@ function updateBoss(boss, dt) {
   }
   if (target && dPlayer < 95 && !boss.roared) {
     boss.roared = true;
-    sfx.bossRoar();
-    hud.toast(`👑 ${boss.name} está perto! Derrote pra pegar a arma de OURO!`);
+    if (boss.isEvilSanta) {
+      sfx.evilLaugh();
+      hud.centerMessage('👹 É O PAPAI NOEL DO MAL! Muito forte — mate pra pegar 7 kits + Maldição de Natal!', 3.4);
+    } else {
+      sfx.bossRoar();
+      hud.toast(`👑 ${boss.name} está perto! Derrote pra pegar a arma de OURO!`);
+    }
   }
   let dirX = 0, dirZ = 0, speed = 0;
   if (target) {
     boss.yaw = Math.atan2(-(target.pos.x - boss.pos.x), -(target.pos.z - boss.pos.z));
     const toX = (target.pos.x - boss.pos.x) / (targetD || 1);
     const toZ = (target.pos.z - boss.pos.z) / (targetD || 1);
-    if (targetD > 30) { dirX = toX; dirZ = toZ; speed = 3.6; }
+    if (targetD > 30) { dirX = toX; dirZ = toZ; speed = boss.isEvilSanta ? 4.6 : 3.6; }
     else if (targetD < 13) { dirX = -toX * 0.5; dirZ = -toZ * 0.5; speed = 2.2; }
     else { dirX = -toZ * 0.7; dirZ = toX * 0.7; speed = 2.4; } // gira em volta
     // Tiro de canhão (dano alto, cadência lenta)
@@ -1011,7 +1137,7 @@ function updateBoss(boss, dt) {
         const hitChance = clamp(0.62 - targetD / 160 - (target.isPlayer && target.crouchT > 0.5 ? 0.12 : 0), 0.18, 0.58);
         if (Math.random() < hitChance) {
           spawnTracer(a, b, 0xffd23f);
-          damage(target, target.isPlayer ? rand(7, 11) : rand(13, 19), boss);
+          damage(target, target.isPlayer ? rand(...(boss.dmgPlayer || [7, 11])) : rand(...(boss.dmgBot || [13, 19])), boss);
         } else {
           const miss = b.clone();
           miss.x += rand(-2.2, 2.2); miss.y += rand(-0.4, 1.4); miss.z += rand(-2.2, 2.2);
@@ -1026,8 +1152,8 @@ function updateBoss(boss, dt) {
     // Pancada de perto
     if (targetD < 4.2 && boss.meleeCd <= 0) {
       boss.meleeCd = 1.4;
-      damage(target, target.isPlayer ? 14 : 24, boss);
-      if (target.isPlayer) hud.centerMessage('👊 O boss te acertou uma pancada!', 1.4);
+      damage(target, target.isPlayer ? (boss.meleePlayer || 14) : (boss.meleeBot || 24), boss);
+      if (target.isPlayer) hud.centerMessage(boss.isEvilSanta ? '👹 O Papai Noel do Mal te acertou uma pancada!' : '👊 O boss te acertou uma pancada!', 1.4);
     }
   } else {
     // Patrulha lenta / foge da zona
@@ -1086,6 +1212,7 @@ const LOOT_STYLE = {
   caixamorte: { color: 0x5d4037, geo: new THREE.BoxGeometry(1.5, 0.9, 1.1) },
   trampolim: { color: 0x00e5ff, geo: new THREE.CylinderGeometry(0.62, 0.72, 0.3, 12) }, // 3.4 launch pad
   celula: { color: 0x69f0ae, geo: new THREE.BoxGeometry(0.5, 0.78, 0.5) }, // 3.4 célula de escudo
+  presente: { color: 0xe53935, geo: new THREE.BoxGeometry(0.72, 0.72, 0.72) }, // 3.5 presente do evento
 };
 const lootMats = {};
 for (const [k, v] of Object.entries(LOOT_STYLE)) {
@@ -1199,8 +1326,8 @@ function spawnLoot() {
     spawnLootItem(type, p.x, p.y || 0, p.z, {
       rarity, inside: !!p.inside, cidade: !!p.cidade, id: lootId++, rotY: mrand(0, Math.PI),
       weaponId: type === 'arma' ? mchoice(p.cidade
-        ? ['rifle', 'rifle', 'pesado', 'dmr', 'dupla', 'plasma', 'sniper', 'giratoria', 'besta', 'granadas', 'leve', 'sub']
-        : ['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'dupla', 'dmr', 'pesado', 'besta', 'sniper', 'granadas', 'giratoria', 'plasma', 'leve', 'sub']) : null,
+        ? ['rifle', 'rifle', 'pesado', 'dmr', 'dupla', 'plasma', 'sniper', 'giratoria', 'besta', 'granadas', 'leve', 'sub', 'gelo', 'carabina', 'sino']
+        : ['leve', 'leve', 'sub', 'sub', 'rifle', 'rifle', 'escopeta', 'dupla', 'dmr', 'pesado', 'besta', 'sniper', 'granadas', 'giratoria', 'plasma', 'leve', 'sub', 'sino', 'carabina', 'gelo']) : null,
       attId: type === 'acessorio' ? mchoice(['reddot', 'reddot', 'mira2x', 'mira4x', 'carregador', 'carregador', 'grip', 'grip', 'supressor', 'coronha']) : null,
       backpackLevel: type === 'mochila' ? (mr() < 0.55 ? 1 : mr() < 0.71 ? 2 : 3) : 0,
     });
@@ -1208,7 +1335,7 @@ function spawnLoot() {
 }
 function resetMatch() {
   clearDynamicGroup(); // 2.5: libera GPU da partida anterior (sem vazamento)
-  bots = []; lootItems = []; barriers = []; bosses = []; targetList = [];
+  bots = []; lootItems = []; barriers = []; bosses = []; targetList = []; santaNpc = null; santaGiftGiven = false;
   lootVisible = [];
   refreshColliders();
   shotsOnMap = [];
@@ -1256,7 +1383,7 @@ function resetMatch() {
   const myName = net.active && online?.profile?.name ? online.profile.name : 'Você';
   player = makeCombatant(myName, true, skin.camisa, { x: 0, z: 0 }, skin);
   player.netId = net.myId;
-  const botSkins = SKINS.filter((sk) => !sk.passe);
+  const botSkins = SKINS.filter((sk) => !sk.passe && !sk.evento); // 3.5 skin do evento é só de quem resgata
   const santaSkin = getSkin('noel');
   // 3.0 online: humanos remotos entram no lugar de bots (total continua 100).
   const remotes = net.active ? net.roster.filter((r) => r.id !== net.myId) : [];
@@ -1285,6 +1412,8 @@ function resetMatch() {
 
   spawnLoot();
   spawnBosses(); // 2.2: 3 bosses com arma de ouro
+  spawnPresents(); // 3.5 presentes do evento de Natal
+  spawnSanta(); // 3.5 Papai Noel (bom ou do mal) a partir de 20/12
   targetList = bots.concat(bosses);
   if (drivingCar) { sfx.engineStop(); drivingCar = null; }
   nearCar = null;
@@ -2392,6 +2521,17 @@ function tryPickup(c, item) {
   const rarity = rarityOf(item);
   const rName = rarity !== 'comum' ? ` (${RARITIES[rarity].nome})` : '';
   if (item.type === 'caixamorte') return false; // só o conteúdo em volta pega
+  if (item.type === 'presente') { // 3.5 evento: só jogador, conta salvo
+    if (!c.isPlayer) return false;
+    const faltam = addPresents(natalState, item.amt || 1);
+    saveNatal(natalState);
+    sfx.present();
+    hud.toast(faltam > 0
+      ? `🎁 Presente coletado! ${Math.min(natalState.presentes, PRESENT_GOAL)}/${PRESENT_GOAL} — faltam ${faltam}`
+      : '🎁 100 presentes! Resgate a skin 🎅 no painel 🎄 Natal (libera dia 20/12)!');
+    updateNatalUI();
+    return true;
+  }
   if (item.type === 'armaouro') {
     // 👑 Ultra mega rara: sempre pega (substitui a atual se preciso).
     // 3.3: vem lendária e com grip + carregador estendido de fábrica.
@@ -2541,7 +2681,7 @@ function tryPickup(c, item) {
 }
 // 3.3: o item é upgrade de verdade p/ c? (auto-loot melhor/manual)
 function isUpgradeFor(c, item) {
-  if (item.type === 'armaouro') return true;
+  if (item.type === 'armaouro' || item.type === 'presente') return true;
   if (item.type === 'mochila') return (item.backpackLevel || 0) > (c.backpack || 0);
   if (item.type === 'acessorio') {
     const att = ATTACHMENTS[item.attId];
@@ -4000,6 +4140,7 @@ function animate() {
       }
       shotsOnMap = shotsOnMap.filter((s) => matchTime - s.t < 2.5);
       updatePings(dt); // 3.3
+      updateSanta(dt); // 3.5 Papai Noel bonzinho
       if (endTimer > 0) {
         endTimer -= dt;
         if (endTimer <= 0) {
@@ -4025,6 +4166,8 @@ function animate() {
         }
       }
       if (hudAcc >= 0.05) {
+      const pc = document.getElementById('presents-count');
+      if (pc) pc.textContent = `${Math.min(natalState.presentes, PRESENT_GOAL)}/${PRESENT_GOAL}`;
       const zt = zoneHudText();
       const w = currentWeapon(player);
       hud.update({
@@ -4091,7 +4234,7 @@ function animate() {
         x1: plane.startX, z1: plane.startZ, x2: plane.endX, z2: plane.endZ,
         x: plane.x, z: plane.z, active: player.dropState === 'plane',
       } : null,
-      vehicles.length ? vehicles : null, bosses, pings); // 3.3: pings no minimapa
+      vehicles.length ? vehicles : null, bosses, pings, santaNpc); // 3.5 🎅 no minimapa
       }
     }
   }
@@ -4156,7 +4299,7 @@ function updateShopUI(msg = '') {
       const afford = shopState.moedas >= skin.preco;
       const hex = (c) => '#' + c.toString(16).padStart(6, '0');
       const label = equipped ? '✅ Equipada' : owned ? 'Equipar'
-        : skin.passe ? '🎟️ Passe' : `🪙 ${fmtCoins(skin.preco)}`;
+        : skin.passe ? '🎟️ Passe' : skin.evento ? '🎁 Evento' : `🪙 ${fmtCoins(skin.preco)}`;
       return `<button class="shop-card${equipped ? ' equipped' : ''}${!owned && !afford ? ' cant-afford' : ''}" data-skin="${skin.id}">
         <div class="shop-swatch" style="background:linear-gradient(135deg, ${hex(skin.camisa)} 55%, ${hex(skin.calca)} 55%)">${skin.emoji}</div>
         <div class="shop-name">${skin.nome}</div>
@@ -4209,7 +4352,7 @@ function updatePassUI(msg = '') {
       const reached = lvl <= prog.level;
       const cls = claimed ? 'claimed' : reached && passState.owned ? 'claimable' : reached ? 'reached' : '';
       const tag = claimed ? '✅' : reached && passState.owned ? 'Resgatar' : `Nv. ${lvl}`;
-      html += `<button class="pass-card ${cls}" data-pass-level="${lvl}">
+      html += `<button class="pass-card ${cls}${r.marco ? ' marco' : ''}" data-pass-level="${lvl}">
         <div class="pass-lvl">${tag}</div><div class="pass-reward">${r.nome}</div></button>`;
     }
     grid.innerHTML = html;
@@ -4302,6 +4445,41 @@ document.getElementById('panel-missoes')?.addEventListener('click', (e) => {
   updateProgressUI(result.msg);
 });
 updateProgressUI();
+
+// ---------- 3.5 painel do evento de Natal (lobby) ----------
+function updateNatalUI(msg = '') {
+  const count = document.getElementById('natal-count');
+  if (count) count.textContent = `🎁 ${Math.min(natalState.presentes, PRESENT_GOAL)}/${PRESENT_GOAL} presentes`;
+  const bar = document.getElementById('natal-bar-fill');
+  if (bar) bar.style.width = `${Math.min(100, (natalState.presentes / PRESENT_GOAL) * 100)}%`;
+  const btn = document.getElementById('btn-claim-natal');
+  if (btn) {
+    const check = canClaimEventSkin(natalState, new Date(), natalForce);
+    btn.disabled = natalState.skinResgatada;
+    btn.textContent = natalState.skinResgatada ? '🎅 Skin de Natal resgatada!'
+      : check.ok ? '🎁 Resgatar skin Papai Noel Lendário!'
+      : natalState.presentes >= PRESENT_GOAL ? '🔒 Libera dia 20/12'
+      : `🎁 Faltam ${PRESENT_GOAL - natalState.presentes} presentes`;
+  }
+  const msgEl = document.getElementById('natal-msg');
+  if (msgEl && msg) msgEl.textContent = msg;
+  else if (msgEl && !msg) {
+    msgEl.textContent = isSantaDay(new Date(), natalForce)
+      ? '🎅 O Papai Noel já está na Praça da árvore gigante! (30% de chance de ser o do Mal 👹)'
+      : '🎅 Papai Noel aparece na Praça a partir de 20/12. Presentes já dá pra coletar!';
+  }
+}
+document.getElementById('btn-claim-natal')?.addEventListener('click', () => {
+  unlockAudio();
+  const result = claimEventSkin(natalState, shopState, new Date(), natalForce);
+  if (result.ok) {
+    saveNatal(natalState); saveShop(shopState);
+    sfx.bell(); sfx.legendary();
+    updateShopUI();
+  }
+  updateNatalUI(result.msg);
+});
+updateNatalUI();
 // 3.0: cliente online (conta/amigos/matchmaking/ilha de espera).
 online = new OnlineClient({
   getSkinId: () => shopState.equipada,
@@ -4372,6 +4550,11 @@ window.ILHA = {
   get weapons() { return WEAPONS; },
   get airdrops() { return airdrops; },
   get bosses() { return bosses; },
+  // 3.5 Natal p/ validação headless
+  get natal() { return natalState; },
+  get santa() { return santaNpc; },
+  get santaGiftGiven() { return santaGiftGiven; },
+  updateSanta, updateNatalUI, spawnSanta, spawnPresents,
   get lootItems() { return lootItems; },
   get crouch() { return player ? player.crouch : false; },
   get dropState() { return player ? player.dropState : null; },
