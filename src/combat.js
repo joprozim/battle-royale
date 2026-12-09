@@ -59,7 +59,7 @@ export function canSlide({ running, moving, grounded, cooldown = 0, crouching = 
 // por cima correndo, em vez de travar. Parede/casa/placa não entram.
 export function vaultable(top, bottom, feetY) {
   const h = top - Math.max(bottom || 0, feetY || 0);
-  return h >= 0.42 && h <= 1.52 && (bottom || 0) <= (feetY || 0) + 0.35;
+  return h >= 0.42 && h <= 1.30 && (bottom || 0) <= (feetY || 0) + 0.35; // 5.8: vault máx. p/ personagem de 1,80 m
 }
 
 // Indicador visual de som: ângulo relativo à câmera (0 = frente,

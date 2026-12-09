@@ -57,15 +57,15 @@ export const WEAPONS = {
 };
 
 // 2.2: agachar — altura efetiva do corpo/hitbox e bônus de precisão.
-export const CROUCH_HEIGHT = 1.27;   // m (de pé: ~2,10 m na 2.3)
-export const STAND_HEIGHT = 2.10; // 2.3: personagem +10% (presença na tela)
+export const CROUCH_HEIGHT = 1.10;   // 5.8: agachado (de pé: 1,80 m)
+export const STAND_HEIGHT = 1.80; // 5.8: referência Free Fire (porta 2,05 m); casa com CHAR_SCALE em character.js
 export const CROUCH_SPEED_MULT = 0.45;
 export const CROUCH_SPREAD_MULT = 0.65; // 35% menos dispersão agachado
 
 // 2.2: bosses (não contam nos 100 vivos; dropam arma de ouro).
 export const BOSS_COUNT = 3;
 export const BOSS_HP = 950;
-export const BOSS_HEIGHT = 3.9; // 2.3: boss continua bem maior que o personagem
+export const BOSS_HEIGHT = 3.9; // boss mantém o tamanho (bem maior que o personagem de 1,80 m)
 
 // Zona: espera -> encolhe até o raio, com dano por segundo fora dela.
 // 3.1: tempos da 3.0 mantidos, mas DPS revisado (era 2/4/7/11/14/17):

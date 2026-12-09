@@ -1,16 +1,17 @@
 // Personagem low-poly montado com caixas (visual próprio, sem assets externos).
 // 1.4: rosto com olhos/boca, cabelo ou boné variado, mochila, colete, tênis,
 // pernas e braços articulados (animação de correr/pular) e arma detalhada.
-// 2.3: altura total 2,10 m (modelo base de 2,00 m x escala 1,05, +10%);
-// hitbox/headshot não mudaram.
+// 5.8: escala tipo Free Fire — modelo base de 2,00 m x CHAR_SCALE.
+// Para aumentar/diminuir o personagem depois, ajuste SÓ CHAR_SCALE
+// (e STAND_HEIGHT/CROUCH_HEIGHT em config.js na mesma proporção).
 // 3.0: rosto/roupa refinados (brilho nos olhos, sobrancelha, nariz,
 // laterais do cabelo, gola, mangas, bolsos/zíper, cadarço/sola) com
 // geometrias compartilhadas e materiais já existentes — proporções,
 // altura e hitbox iguais.
-export const CHAR_HEIGHT = 2.10;
-export const CHAR_SCALE = 1.05;
+export const CHAR_SCALE = 0.90; // 5.8: 2,00 m x 0,90 = 1,80 m (constante fácil de ajustar)
+export const CHAR_HEIGHT = 2.0 * CHAR_SCALE;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=5.7';
+import { getTexture } from './textures.js?v=5.8';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.68, 0.78, 0.38); // 4.0 ombros heroicos
@@ -81,7 +82,7 @@ function makeNameSprite(name) {
   const tex = new THREE.CanvasTexture(cv);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
   sprite.scale.set(2.2, 0.55, 1);
-  sprite.position.y = 2.95;
+  sprite.position.y = 2.55; // 5.8: nome acima da cabeça de 1,80 m
   sprite.visible = false;
   return sprite;
 }
@@ -543,8 +544,8 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
   let hpSprite = null;
   if (!isPlayer) {
     hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x37d67a, depthTest: false }));
-    hpSprite.scale.set(1.1, 0.14, 1);
-    hpSprite.position.y = 2.35;
+    hpSprite.scale.set(0.95, 0.12, 1);
+    hpSprite.position.y = 2.28;
     hpSprite.visible = false;
     group.add(hpSprite);
   }
@@ -747,7 +748,7 @@ export function preloadDetailedCharacter() {
         import('three/addons/utils/SkeletonUtils.js'),
       ]);
       skeletonClone = skel.clone;
-      const url = new URL('../assets/personagem.glb.b64?v=5.7', import.meta.url);
+      const url = new URL('../assets/personagem.glb.b64?v=5.8', import.meta.url);
       const res = await fetch(url);
       if (!res.ok) throw new Error('asset ' + res.status);
       const b64 = (await res.text()).replace(/\s+/g, '');
@@ -871,7 +872,7 @@ export function updateDetailed(parts, dt, mode, speed = 0) {
     d.current = next;
   }
   if (next === 'run') {
-    d.actions.run.timeScale = Math.max(0.7, Math.min(1.55, speed / 5.2));
+    d.actions.run.timeScale = Math.max(0.7, Math.min(1.55, speed / 4.6)); // 5.8: passada da perna menor
   }
   d.mixer.update(dt);
 }

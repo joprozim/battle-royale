@@ -3,19 +3,20 @@
 // Só o jogador dirige; bots não dirigem.
 // Convenção de yaw igual à dos personagens: frente = (-sin(yaw), -cos(yaw)).
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=5.7';
+import { getTexture } from './textures.js?v=5.8';
 
 const CAR_COLORS = [0xff7b1c, 0x21e6ff, 0xff2bd6, 0xffd23f, 0x8dff9a, 0xff5252, 0x4ce4ff, 0xf4f6f8, 0x9b59b6, 0x2ecc71];
 
 // Tipos de veículo: velocidade, aceleração, câmera e tamanho próprios.
 export const VEHICLE_TYPES = {
-  buggy:  { nome: 'Buggy', emoji: '🚗', maxSpeed: 23, reverse: 7, accel: 15, brake: 26, turn: 1.65, camDist: 9.2, camH: 2.4, enterR: 5.0, exitOff: 3.0, radius: 2.05, halfW: 1.44, halfL: 2.75, top: 1.95, engine: 1, ram: 18 },
-  moto:   { nome: 'Moto', emoji: '🏍️', maxSpeed: 31, reverse: 5, accel: 21, brake: 30, turn: 2.15, camDist: 7.4, camH: 2.1, enterR: 3.7, exitOff: 2.0, radius: 0.95, halfW: 0.62, halfL: 1.51, top: 1.51, engine: 1.5, ram: 11 },
-  picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 10.4, camH: 2.8, enterR: 5.4, exitOff: 3.4, radius: 2.35, halfW: 1.62, halfL: 3.3, top: 2.3, engine: 0.8, ram: 26 },
+  // 5.8: veículos ~15% menores; halfW/halfL/top = visual real do modelo.
+  buggy:  { nome: 'Buggy', emoji: '🚗', maxSpeed: 23, reverse: 7, accel: 15, brake: 26, turn: 1.65, camDist: 8.3, camH: 2.2, enterR: 5.0, exitOff: 2.7, radius: 1.85, halfW: 1.26, halfL: 2.25, top: 2.20, engine: 1, ram: 18 },
+  moto:   { nome: 'Moto', emoji: '🏍️', maxSpeed: 31, reverse: 5, accel: 21, brake: 30, turn: 2.15, camDist: 6.7, camH: 1.9, enterR: 3.7, exitOff: 1.8, radius: 0.8, halfW: 0.40, halfL: 1.33, top: 1.31, engine: 1.5, ram: 11 },
+  picape: { nome: 'Picape', emoji: '🛻', maxSpeed: 20, reverse: 7, accel: 12, brake: 24, turn: 1.35, camDist: 9.4, camH: 2.5, enterR: 5.4, exitOff: 3.0, radius: 2.0, halfW: 1.24, halfL: 2.63, top: 2.12, engine: 0.8, ram: 26 },
   // 3.4: carros novos distintos (modelo/som/handling próprios).
-  esportivo: { nome: 'Esportivo Neon', emoji: '🏎️', maxSpeed: 38, reverse: 9, accel: 26, brake: 34, turn: 1.9, camDist: 9.6, camH: 2.2, enterR: 4.8, exitOff: 3.2, radius: 1.95, halfW: 1.5, halfL: 3.0, top: 1.35, engine: 1.6, ram: 9 },
-  caminhao: { nome: 'Caminhão Laranja', emoji: '🚚', maxSpeed: 17, reverse: 6, accel: 9, brake: 20, turn: 1.0, camDist: 13.5, camH: 3.6, enterR: 6.2, exitOff: 4.2, radius: 3.2, halfW: 1.95, halfL: 4.7, top: 3.5, engine: 0.62, ram: 48 },
-  quadriciclo: { nome: 'Quadriciclo', emoji: '🛞', maxSpeed: 27, reverse: 6, accel: 20, brake: 28, turn: 2.5, camDist: 8.0, camH: 2.2, enterR: 4.0, exitOff: 2.4, radius: 1.35, halfW: 1.0, halfL: 1.9, top: 1.5, engine: 1.35, ram: 13 },
+  esportivo: { nome: 'Esportivo Neon', emoji: '🏎️', maxSpeed: 38, reverse: 9, accel: 26, brake: 34, turn: 1.9, camDist: 8.6, camH: 2.0, enterR: 4.8, exitOff: 2.9, radius: 1.7, halfW: 1.25, halfL: 3.05, top: 1.24, engine: 1.6, ram: 9 },
+  caminhao: { nome: 'Caminhão Laranja', emoji: '🚚', maxSpeed: 17, reverse: 6, accel: 9, brake: 20, turn: 1.0, camDist: 12.2, camH: 3.2, enterR: 6.2, exitOff: 3.8, radius: 2.8, halfW: 1.76, halfL: 4.14, top: 3.57, engine: 0.62, ram: 48 },
+  quadriciclo: { nome: 'Quadriciclo', emoji: '🛞', maxSpeed: 27, reverse: 6, accel: 20, brake: 28, turn: 2.5, camDist: 7.2, camH: 2.0, enterR: 4.0, exitOff: 2.2, radius: 1.15, halfW: 0.72, halfL: 1.56, top: 1.25, engine: 1.35, ram: 13 },
 };
 
 // Pontos nas estradas do mapa 1700x1700 (2.5): {x, z, yaw, tipo}
@@ -73,8 +74,8 @@ export const VEHICLE_SPOTS = [
 ];
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.22, ...opts }); // 4.0 pintura com brilho
-// Buggy 12% maior na 1.3: ~4,7 m de comprimento, proporcional ao personagem de 1,90 m.
-export const BUGGY_SCALE = 1.25; // 2.3: +12% proporcional ao personagem maior
+// 5.8: buggy ~4,5 m de comprimento, proporcional ao personagem de 1,80 m.
+export const BUGGY_SCALE = 1.07;
 
 function makeWheel(r = 0.42, w = 0.32) {
   const pivot = new THREE.Group();
@@ -146,7 +147,7 @@ export function makeBuggyMesh(color) {
 
 export function makeMotoMesh(color) {
   const g = new THREE.Group();
-  g.scale.setScalar(1.12); // 2.3
+  g.scale.setScalar(0.94); // 5.8
   const bodyMat = mat(color, { map: getTexture('metal') }); // 2.2: metal texturizado
   const tank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 1.15), bodyMat);
   tank.position.set(0, 0.82, -0.15); tank.castShadow = true; g.add(tank);
@@ -173,7 +174,7 @@ export function makeMotoMesh(color) {
 
 export function makePicapeMesh(color) {
   const g = new THREE.Group();
-  g.scale.setScalar(1.12); // 2.3
+  g.scale.setScalar(0.94); // 5.8
   const bodyMat = mat(color, { map: getTexture('metal') }); // 2.2: metal texturizado
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 5.6), bodyMat);
   body.position.y = 0.85; body.castShadow = true; g.add(body);
@@ -232,6 +233,7 @@ const wheelsObj = (arr) => {
 // 3.4 🏎️ Esportivo Neon: baixo, largo, aerofólio e neon embaixo.
 function buildEsportivo(color) {
   const group = new THREE.Group();
+  group.scale.setScalar(0.83); // 5.8
   const wheels = [];
   const body = paintMat(color);
   const dark = new THREE.MeshStandardMaterial({ color: 0x14181d, map: getTexture('metal') });
@@ -262,6 +264,7 @@ function buildEsportivo(color) {
 // 3.4 🚚 Caminhão Laranja: cabine alta + baú enorme com faixa da ilha.
 function buildCaminhao(color) {
   const group = new THREE.Group();
+  group.scale.setScalar(0.87); // 5.8
   const wheels = [];
   const body = paintMat(color);
   const dark = new THREE.MeshStandardMaterial({ color: 0x263238, map: getTexture('metal') });
@@ -290,6 +293,7 @@ function buildCaminhao(color) {
 // 3.4 🛞 Quadriciclo: sem teto, pneus gordos, guidão e bagageiro.
 function buildQuadriciclo(color) {
   const group = new THREE.Group();
+  group.scale.setScalar(0.85); // 5.8
   const wheels = [];
   const body = paintMat(color);
   const dark = new THREE.MeshStandardMaterial({ color: 0x1c2126, map: getTexture('metal') });

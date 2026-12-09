@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=5.7';
-import { MAP_SIZE, CITY, inCity } from './config.js?v=5.7';
+import { seededRng } from './utils.js?v=5.8';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=5.8';
 
 // 4.0: Standard (rugosidade alta) = luz quente com brilho suave do sol.
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.03, ...opts });
@@ -454,13 +454,13 @@ export function buildWorld(scene, seed = 20261206) {
       }
       if (!ok) continue;
       placed.push({ x, z });
-      const w = 10.5 + rng() * 5.5, d = 10.5 + rng() * 5.5, h = 4.9 + rng() * 2.2; // 2.3: casas +12%
+      const w = 10.5 + rng() * 5.5, d = 10.5 + rng() * 5.5, h = 3.1 + rng() * 0.6; // 5.8: parede 3,1–3,7 m p/ personagem de 1,80 m
       houseRects.push({ cx: x, cz: z, minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, doorX: x + w / 2 + 1.6 });
       const palette = palettes[villageIdx % palettes.length];
       const color = palette[Math.floor(rng() * palette.length)];
       const roofsOfVillage = roofPalettes[villageIdx % roofPalettes.length];
       roofColors.push(roofsOfVillage[Math.floor(rng() * roofsOfVillage.length)]);
-      houseRoofs.push({ x, y: h + 1.7, z, ry: Math.PI / 4, sx: w * 0.82, sy: 3.4, sz: d * 0.82 });
+      houseRoofs.push({ x, y: h + 1.1, z, ry: Math.PI / 4, sx: w * 0.82, sy: 2.2, sz: d * 0.82 }); // 5.8: telhado +2,2 m
       houseFoundations.push({ x, y: 0.16, z, sx: w + 0.7, sy: 0.32, sz: d + 0.7 });
       houseFloors.push({ x, y: 0.34, z, sx: w - 0.4, sy: 0.1, sz: d - 0.4 });
       // Beiral/fascia sob o telhado + cantoneiras claras da fachada
@@ -469,55 +469,57 @@ export function buildWorld(scene, seed = 20261206) {
         houseTrim.push({ x: x + cx * (w / 2 - 0.05), y: h / 2, z: z + cz * (d / 2 - 0.05), sx: 0.34, sy: h, sz: 0.34 });
       }
       // Moldura da porta, varanda com cobertura/postes fora do vão e degrau
-      houseTrim.push({ x: x + w / 2 + 0.08, y: 1.48, z: z - 1.08, sx: 0.22, sy: 2.96, sz: 0.28 });
-      houseTrim.push({ x: x + w / 2 + 0.08, y: 1.48, z: z + 1.08, sx: 0.22, sy: 2.96, sz: 0.28 });
-      houseTrim.push({ x: x + w / 2 + 0.08, y: 3.02, z, sx: 0.22, sy: 0.3, sz: 2.44 });
-      housePorches.push({ x: x + w / 2 + 1.05, y: 0.18, z, sx: 2.1, sy: 0.36, sz: 3.7 });
-      housePorches.push({ x: x + w / 2 + 1.0, y: 3.28, z, sx: 2.25, sy: 0.2, sz: 4.0 });
-      for (const pz of [-1.72, 1.72]) {
-        housePorches.push({ x: x + w / 2 + 1.92, y: 1.72, z: z + pz, sx: 0.24, sy: 3.1, sz: 0.24 });
-        colliders.push({ minX: x + w / 2 + 1.8, maxX: x + w / 2 + 2.04, minZ: z + pz - 0.12, maxZ: z + pz + 0.12, top: 3.2 });
+      houseTrim.push({ x: x + w / 2 + 0.08, y: 1.06, z: z - 0.76, sx: 0.22, sy: 2.12, sz: 0.28 });
+      houseTrim.push({ x: x + w / 2 + 0.08, y: 1.06, z: z + 0.76, sx: 0.22, sy: 2.12, sz: 0.28 });
+      houseTrim.push({ x: x + w / 2 + 0.08, y: 2.2, z, sx: 0.22, sy: 0.3, sz: 1.8 });
+      housePorches.push({ x: x + w / 2 + 1.05, y: 0.18, z, sx: 2.1, sy: 0.36, sz: 3.0 });
+      housePorches.push({ x: x + w / 2 + 1.0, y: 2.48, z, sx: 2.25, sy: 0.2, sz: 3.2 });
+      for (const pz of [-1.42, 1.42]) {
+        housePorches.push({ x: x + w / 2 + 1.92, y: 1.24, z: z + pz, sx: 0.24, sy: 2.48, sz: 0.24 });
+        colliders.push({ minX: x + w / 2 + 1.8, maxX: x + w / 2 + 2.04, minZ: z + pz - 0.12, maxZ: z + pz + 0.12, top: 2.48 });
       }
-      colliders.push({ minX: x + w / 2, maxX: x + w / 2 + 2.1, minZ: z - 1.85, maxZ: z + 1.85, top: 0.36, floor: true });
-      if (rng() < 0.62) houseChimneys.push({ x: x - w / 4, y: h + 2.15, z: z - d / 5, sx: 0.85, sy: 2.3, sz: 0.85 });
+      colliders.push({ minX: x + w / 2, maxX: x + w / 2 + 2.1, minZ: z - 1.5, maxZ: z + 1.5, top: 0.36, floor: true });
+      if (rng() < 0.62) houseChimneys.push({ x: x - w / 4, y: h + 1.55, z: z - d / 5, sx: 0.7, sy: 1.8, sz: 0.7 });
       // Guirlanda natalina sobre a porta (torus + frutinhas instanciadas)
-      wreaths.push({ x: x + w / 2 + 0.28, y: 3.55, z, ry: Math.PI / 2, s: 0.58 });
+      wreaths.push({ x: x + w / 2 + 0.28, y: 2.62, z, ry: Math.PI / 2, s: 0.45 });
       for (let bi = 0; bi < 6; bi++) {
         const ba = (bi / 6) * Math.PI * 2;
-        wreathBerries.push({ x: x + w / 2 + 0.36, y: 3.55 + Math.sin(ba) * 0.58, z: z + Math.cos(ba) * 0.58, s: 0.11 });
+        wreathBerries.push({ x: x + w / 2 + 0.36, y: 2.62 + Math.sin(ba) * 0.45, z: z + Math.cos(ba) * 0.45, s: 0.09 });
       }
       // Parede dos fundos (-X) inteira
       wall(x - w / 2 + WT / 2, h / 2, z, WT, h, d, color);
-      // Parede da frente (+X) com vão de porta de 1,7 m no meio + lintel
-      const segLen = (d - 1.9) / 2; // 2.3: porta de 1,9 m
-      wall(x + w / 2 - WT / 2, h / 2, z - 0.95 - segLen / 2, WT, h, segLen, color);
-      wall(x + w / 2 - WT / 2, h / 2, z + 0.95 + segLen / 2, WT, h, segLen, color);
-      wall(x + w / 2 - WT / 2, (2.85 + h) / 2, z, WT, h - 2.85, 1.9, color, 2.85);
+      // Parede da frente (+X) com vão de porta 1,25 x 2,05 m + lintel (5.8)
+      const segLen = (d - 1.25) / 2;
+      wall(x + w / 2 - WT / 2, h / 2, z - 0.625 - segLen / 2, WT, h, segLen, color);
+      wall(x + w / 2 - WT / 2, h / 2, z + 0.625 + segLen / 2, WT, h, segLen, color);
+      wall(x + w / 2 - WT / 2, (2.05 + h) / 2, z, WT, h - 2.05, 1.25, color, 2.05);
       // Porta aberta encostada na parede (visual)
-      openDoors.push({ x: x + w / 2 + 0.6, y: 1.42, z: z - 1.5, ry: 0.5, sx: 0.09, sy: 2.75, sz: 1.75 });
+      openDoors.push({ x: x + w / 2 + 0.45, y: 1.02, z: z - 1.05, ry: 0.5, sx: 0.09, sy: 2.0, sz: 1.2 });
       doorColors.push([0xff7b1c, 0x0e9bb5, 0xe53935, 0x2e9e5b, 0x7b3fa0, 0xffd23f][Math.floor(rng() * 6)]);
       houseLamps.push({ x, y: h - 0.55, z, s: 0.42 }); // 4.0 luz quente interior
       houseDoors.push({ x: x + w / 2 + 1.6, z, ix: x, iz: z });
       // Laterais (±Z) com duas janelas: faixa baixa, faixa alta e pilares
       for (const side of [-1, 1]) {
         const wz = z + side * (d / 2 - WT / 2);
-        wall(x, 0.58, wz, w, 1.15, WT, color);                       // embaixo da janela
-        wall(x, (2.55 + h) / 2, wz, w, h - 2.55, WT, color, 2.55);      // acima da janela
-        const pillar = (px, pw) => wall(px, (1.15 + 2.55) / 2, wz, pw, 1.4, WT, color, 1.15);
-        pillar(x - w / 2 + 0.7, 1.4);
-        pillar(x, 1.6);
-        pillar(x + w / 2 - 0.7, 1.4);
+        wall(x, 0.475, wz, w, 0.95, WT, color);                       // embaixo da janela (peitoril 0,95)
+        wall(x, (2.15 + h) / 2, wz, w, h - 2.15, WT, color, 2.15);      // acima da janela (topo 2,15)
+        // Pilares entre janelas de 1,9 m centradas em ±w/4
+        const winW = 1.9;
+        const pillar = (px, pw) => wall(px, (0.95 + 2.15) / 2, wz, pw, 1.2, WT, color, 0.95);
+        pillar(x - w / 2 + (w / 4 - winW / 2) / 2, w / 4 - winW / 2);
+        pillar(x, w / 2 - winW);
+        pillar(x + w / 2 - (w / 4 - winW / 2) / 2, w / 4 - winW / 2);
         for (const off of [-0.25, 0.25]) {
           const wx = x + off * w;
-          houseGlass.push({ x: wx, y: 1.85, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
-          houseAwnings.push({ x: wx, y: 2.78, z: wz + side * 0.42, rx: side * 0.42, sx: w * 0.42, sy: 0.12, sz: 0.95 });
+          houseGlass.push({ x: wx, y: 1.55, z: wz, sx: winW, sy: 1.15, sz: 0.06 });
+          houseAwnings.push({ x: wx, y: 2.32, z: wz + side * 0.42, rx: side * 0.42, sx: winW + 0.5, sy: 0.12, sz: 0.8 });
           houseAwningColors.push([0xff7b1c, 0x0e9bb5, 0xe53935, 0xffd23f][Math.floor(rng() * 4)]);
           const fz = wz + side * 0.24;
-          houseTrim.push({ x: wx, y: 2.58, z: fz, sx: w * 0.38, sy: 0.2, sz: 0.18 });
-          houseTrim.push({ x: wx, y: 1.08, z: fz, sx: w * 0.42, sy: 0.18, sz: 0.3 }); // peitoril
-          houseTrim.push({ x: wx - w * 0.19, y: 1.85, z: fz, sx: 0.2, sy: 1.55, sz: 0.18 });
-          houseTrim.push({ x: wx + w * 0.19, y: 1.85, z: fz, sx: 0.2, sy: 1.55, sz: 0.18 });
-          houseTrim.push({ x: wx, y: 1.85, z: fz, sx: 0.12, sy: 1.35, sz: 0.14 }); // cruzeta
+          houseTrim.push({ x: wx, y: 2.18, z: fz, sx: winW + 0.25, sy: 0.18, sz: 0.18 });
+          houseTrim.push({ x: wx, y: 0.9, z: fz, sx: winW + 0.35, sy: 0.16, sz: 0.3 }); // peitoril
+          houseTrim.push({ x: wx - winW / 2, y: 1.55, z: fz, sx: 0.18, sy: 1.3, sz: 0.18 });
+          houseTrim.push({ x: wx + winW / 2, y: 1.55, z: fz, sx: 0.18, sy: 1.3, sz: 0.18 });
+          houseTrim.push({ x: wx, y: 1.55, z: fz, sx: 0.12, sy: 1.15, sz: 0.14 }); // cruzeta
         }
       }
       // Móveis simples dentro: mesa, caixas e cama (com colisor baixo)
@@ -597,7 +599,7 @@ export function buildWorld(scene, seed = 20261206) {
     if (tooClose(bx, bz, 28) || Math.hypot(bx, bz) > 752) continue;
     placed.push({ x: bx, z: bz });
     buildingCount++;
-    const w = 16.5 + rng() * 4.5, d = 15.5 + rng() * 4.5, fh = 3.9; // 2.3: prédios maiores, pé-direito 3,9 m
+    const w = 16.5 + rng() * 4.5, d = 15.5 + rng() * 4.5, fh = 3.0; // 5.8: pé-direito 3,0 m
     houseRects.push({ cx: bx, cz: bz, minX: bx - w / 2, maxX: bx + w / 2, minZ: bz - d / 2, maxZ: bz + d / 2, doorX: bx + w / 2 + 1.8 });
     const color = buildingPalette[Math.floor(rng() * buildingPalette.length)];
     const bwall = (x, y, z, sx, sy, sz, bottom = 0) => {
@@ -611,45 +613,47 @@ export function buildWorld(scene, seed = 20261206) {
       bTrim.push({ x: bx + side * (w / 2 + 0.12), y: fh, z: bz, sx: 0.3, sy: 0.34, sz: d + 0.55 });
     }
     bTrim.push({ x: bx, y: fh * 2 + 0.48, z: bz, sx: w + 1.0, sy: 0.42, sz: d + 1.0 });
-    bTrim.push({ x: bx + w / 2 + 1.15, y: 3.28, z: bz, sx: 2.5, sy: 0.22, sz: 4.4 });
-    bTrim.push({ x: bx + w / 2 + 1.1, y: 0.18, z: bz, sx: 2.3, sy: 0.36, sz: 4.0 });
-    for (const pz of [-1.9, 1.9]) {
-      bTrim.push({ x: bx + w / 2 + 2.15, y: 1.7, z: bz + pz, sx: 0.26, sy: 3.15, sz: 0.26 });
-      colliders.push({ minX: bx + w / 2 + 2.02, maxX: bx + w / 2 + 2.28, minZ: bz + pz - 0.13, maxZ: bz + pz + 0.13, top: 3.25 });
+    bTrim.push({ x: bx + w / 2 + 1.15, y: 2.52, z: bz, sx: 2.5, sy: 0.22, sz: 3.4 });
+    bTrim.push({ x: bx + w / 2 + 1.1, y: 0.18, z: bz, sx: 2.3, sy: 0.36, sz: 3.2 });
+    for (const pz of [-1.5, 1.5]) {
+      bTrim.push({ x: bx + w / 2 + 2.15, y: 1.26, z: bz + pz, sx: 0.26, sy: 2.52, sz: 0.26 });
+      colliders.push({ minX: bx + w / 2 + 2.02, maxX: bx + w / 2 + 2.28, minZ: bz + pz - 0.13, maxZ: bz + pz + 0.13, top: 2.52 });
     }
-    colliders.push({ minX: bx + w / 2, maxX: bx + w / 2 + 2.25, minZ: bz - 2.0, maxZ: bz + 2.0, top: 0.36, floor: true });
+    colliders.push({ minX: bx + w / 2, maxX: bx + w / 2 + 2.25, minZ: bz - 1.6, maxZ: bz + 1.6, top: 0.36, floor: true });
     bTrim.push({ x: bx - w / 4, y: fh * 2 + 0.85, z: bz + d / 5, sx: 1.8, sy: 1.05, sz: 1.3 });
     bTrim.push({ x: bx + w / 5, y: fh * 2 + 0.72, z: bz - d / 5, sx: 1.35, sy: 0.8, sz: 1.1 });
     for (let floor = 0; floor < 2; floor++) {
       const y0 = floor * fh;
       bwall(bx - w / 2 + WT / 2, y0 + fh / 2, bz, WT, fh, d, y0);
       if (floor === 0) {
-        const seg = (d - 2.2) / 2;
-        bwall(bx + w / 2 - WT / 2, fh / 2, bz - 1.1 - seg / 2, WT, fh, seg);
-        bwall(bx + w / 2 - WT / 2, fh / 2, bz + 1.1 + seg / 2, WT, fh, seg);
-        bwall(bx + w / 2 - WT / 2, (2.9 + fh) / 2, bz, WT, fh - 2.9, 2.2, 2.9);
+        const seg = (d - 1.4) / 2; // 5.8: porta do prédio 1,4 x 2,15 m
+        bwall(bx + w / 2 - WT / 2, fh / 2, bz - 0.7 - seg / 2, WT, fh, seg);
+        bwall(bx + w / 2 - WT / 2, fh / 2, bz + 0.7 + seg / 2, WT, fh, seg);
+        bwall(bx + w / 2 - WT / 2, (2.15 + fh) / 2, bz, WT, fh - 2.15, 1.4, 2.15);
         houseDoors.push({ x: bx + w / 2 + 1.8, z: bz, ix: bx, iz: bz });
       } else {
-        bwall(bx + w / 2 - WT / 2, y0 + 0.55, bz, WT, 1.1, d, y0);
-        bwall(bx + w / 2 - WT / 2, y0 + (2.5 + fh) / 2, bz, WT, fh - 2.5, d, y0 + 2.5);
-        bwall(bx + w / 2 - WT / 2, y0 + 1.8, bz, WT, 1.4, 1.8, y0 + 1.1);
-        bGlass.push({ x: bx + w / 2 - WT / 2, y: y0 + 1.8, z: bz - d / 4, sx: 0.06, sy: 1.35, sz: d * 0.36 });
-        bGlass.push({ x: bx + w / 2 - WT / 2, y: y0 + 1.8, z: bz + d / 4, sx: 0.06, sy: 1.35, sz: d * 0.36 });
+        bwall(bx + w / 2 - WT / 2, y0 + 0.475, bz, WT, 0.95, d, y0);
+        bwall(bx + w / 2 - WT / 2, y0 + (2.15 + fh) / 2, bz, WT, fh - 2.15, d, y0 + 2.15);
+        bwall(bx + w / 2 - WT / 2, y0 + 1.55, bz, WT, 1.2, d / 2 - 2.0, y0 + 0.95);
+        bwall(bx + w / 2 - WT / 2, y0 + 1.55, bz - (3 * d / 8 + 0.5), WT, 1.2, d / 4 - 1.0, y0 + 0.95);
+        bwall(bx + w / 2 - WT / 2, y0 + 1.55, bz + (3 * d / 8 + 0.5), WT, 1.2, d / 4 - 1.0, y0 + 0.95);
+        bGlass.push({ x: bx + w / 2 - WT / 2, y: y0 + 1.55, z: bz - d / 4, sx: 0.06, sy: 1.15, sz: 2.0 });
+        bGlass.push({ x: bx + w / 2 - WT / 2, y: y0 + 1.55, z: bz + d / 4, sx: 0.06, sy: 1.15, sz: 2.0 });
       }
       for (const side of [-1, 1]) {
         const wz = bz + side * (d / 2 - WT / 2);
-        bwall(bx, y0 + 0.55, wz, w, 1.1, WT, y0);
-        bwall(bx, y0 + (2.5 + fh) / 2, wz, w, fh - 2.5, WT, y0 + 2.5);
-        bwall(bx - w / 2 + 0.9, y0 + 1.8, wz, 1.8, 1.4, WT, y0 + 1.1);
-        bwall(bx, y0 + 1.8, wz, 2.0, 1.4, WT, y0 + 1.1);
-        bwall(bx + w / 2 - 0.9, y0 + 1.8, wz, 1.8, 1.4, WT, y0 + 1.1);
-        bGlass.push({ x: bx - w / 4, y: y0 + 1.8, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
-        bGlass.push({ x: bx + w / 4, y: y0 + 1.8, z: wz, sx: w * 0.34, sy: 1.35, sz: 0.06 });
+        bwall(bx, y0 + 0.475, wz, w, 0.95, WT, y0);
+        bwall(bx, y0 + (2.15 + fh) / 2, wz, w, fh - 2.15, WT, y0 + 2.15);
+        bwall(bx - w / 2 + (w / 4 - 1.0) / 2, y0 + 1.55, wz, w / 4 - 1.0, 1.2, WT, y0 + 0.95);
+        bwall(bx, y0 + 1.55, wz, w / 2 - 2.0, 1.2, WT, y0 + 0.95);
+        bwall(bx + w / 2 - (w / 4 - 1.0) / 2, y0 + 1.55, wz, w / 4 - 1.0, 1.2, WT, y0 + 0.95);
+        bGlass.push({ x: bx - w / 4, y: y0 + 1.55, z: wz, sx: 2.0, sy: 1.15, sz: 0.06 });
+        bGlass.push({ x: bx + w / 4, y: y0 + 1.55, z: wz, sx: 2.0, sy: 1.15, sz: 0.06 });
         for (const wx of [bx - w / 4, bx + w / 4]) {
           const fz = wz + side * 0.24;
-          bTrim.push({ x: wx, y: y0 + 2.54, z: fz, sx: w * 0.38, sy: 0.2, sz: 0.18 });
-          bTrim.push({ x: wx, y: y0 + 1.04, z: fz, sx: w * 0.42, sy: 0.18, sz: 0.3 });
-          bTrim.push({ x: wx, y: y0 + 1.8, z: fz, sx: 0.13, sy: 1.4, sz: 0.14 });
+          bTrim.push({ x: wx, y: y0 + 2.18, z: fz, sx: 2.25, sy: 0.18, sz: 0.18 });
+          bTrim.push({ x: wx, y: y0 + 0.9, z: fz, sx: 2.35, sy: 0.16, sz: 0.3 });
+          bTrim.push({ x: wx, y: y0 + 1.55, z: fz, sx: 0.13, sy: 1.15, sz: 0.14 });
         }
       }
     }
@@ -825,7 +829,7 @@ export function buildWorld(scene, seed = 20261206) {
         // Prédio enterável: térreo aberto (porta +X p/ rua), mezanino com
         // escada e torre de fachada por cima. Bots entram pela porta.
         const w = Math.min(30, x1 - x0 - 12), d = Math.min(28, z1 - z0 - 12);
-        const fh = 4.2;
+        const fh = 3.2; // 5.8: pé-direito da cidade 3,2 m
         const hTower = 20 + rng() * 22;
         const color = towerPalette[Math.floor(rng() * towerPalette.length)];
         houseRects.push({ cx: bcx, cz: bcz, minX: bcx - w / 2, maxX: bcx + w / 2, minZ: bcz - d / 2, maxZ: bcz + d / 2, doorX: bcx + w / 2 + 1.8 });
@@ -838,20 +842,20 @@ export function buildWorld(scene, seed = 20261206) {
           cwall(bcx - w / 2 + WT / 2, y0 + fh / 2, bcz, WT, fh, d, y0);
           for (const side of [-1, 1]) {
             cwall(bcx, y0 + fh / 2, bcz + side * (d / 2 - WT / 2), w, fh, WT, y0);
-            bGlass.push({ x: bcx - w / 4, y: y0 + 2.3, z: bcz + side * (d / 2 - WT / 2), sx: w * 0.36, sy: 1.7, sz: 0.08 });
-            bGlass.push({ x: bcx + w / 4, y: y0 + 2.3, z: bcz + side * (d / 2 - WT / 2), sx: w * 0.36, sy: 1.7, sz: 0.08 });
+            bGlass.push({ x: bcx - w / 4, y: y0 + 1.75, z: bcz + side * (d / 2 - WT / 2), sx: 2.2, sy: 1.6, sz: 0.08 });
+            bGlass.push({ x: bcx + w / 4, y: y0 + 1.75, z: bcz + side * (d / 2 - WT / 2), sx: 2.2, sy: 1.6, sz: 0.08 });
           }
           if (floor === 0) {
-            const seg = (d - 3.0) / 2;
-            cwall(bcx + w / 2 - WT / 2, fh / 2, bcz - 1.5 - seg / 2, WT, fh, seg);
-            cwall(bcx + w / 2 - WT / 2, fh / 2, bcz + 1.5 + seg / 2, WT, fh, seg);
-            cwall(bcx + w / 2 - WT / 2, (3.1 + fh) / 2, bcz, WT, fh - 3.1, 3.0, 3.1);
+            const seg = (d - 1.8) / 2; // 5.8: porta da cidade 1,8 x 2,3 m
+            cwall(bcx + w / 2 - WT / 2, fh / 2, bcz - 0.9 - seg / 2, WT, fh, seg);
+            cwall(bcx + w / 2 - WT / 2, fh / 2, bcz + 0.9 + seg / 2, WT, fh, seg);
+            cwall(bcx + w / 2 - WT / 2, (2.3 + fh) / 2, bcz, WT, fh - 2.3, 1.8, 2.3);
             houseDoors.push({ x: bcx + w / 2 + 1.8, z: bcz, ix: bcx, iz: bcz });
-            cityAwnings.push({ x: bcx + w / 2 + 1.6, y: 3.45, z: bcz, sx: 3.4, sy: 0.28, sz: 6.4 });
+            cityAwnings.push({ x: bcx + w / 2 + 1.6, y: 2.62, z: bcz, sx: 3.4, sy: 0.28, sz: 4.6 });
             cityAwningColors.push(cityAwningPalette[Math.floor(rng() * cityAwningPalette.length)]);
           } else {
             cwall(bcx + w / 2 - WT / 2, y0 + fh / 2, bcz, WT, fh, d, y0);
-            bGlass.push({ x: bcx + w / 2 - WT / 2, y: y0 + 2.3, z: bcz, sx: 0.08, sy: 1.9, sz: d * 0.6 });
+            bGlass.push({ x: bcx + w / 2 - WT / 2, y: y0 + 1.75, z: bcz, sx: 0.08, sy: 1.6, sz: 2.2 });
           }
         }
         const slabZ = bcz + 2.2, slabD = d - 4.4;
@@ -874,7 +878,7 @@ export function buildWorld(scene, seed = 20261206) {
         cfurn(bcx + w / 5, 0.2, bcz + d / 2 - 1.4, 4.5, 2.1, 0.8, 0x6b4a2b); // prateleira
         cfurn(bcx - w / 4, fh, bcz + d / 4, 4.2, 0.85, 2.0, 0x7a4a6b); // sofá mezanino
         addTower(bcx, bcz, w - 3, d - 3, hTower, fh * 2);
-        citySignSpots.push({ x: bcx + w / 2 + 0.35, y: 6.4, z: bcz, ry: Math.PI / 2 });
+        citySignSpots.push({ x: bcx + w / 2 + 0.35, y: 5.2, z: bcz, ry: Math.PI / 2 });
         cityLootPoint(bcx - w / 4, bcz + d / 4, { inside: true });
         cityLootPoint(bcx + w / 4, bcz - d / 6, { inside: true });
         cityLootPoint(bcx, bcz + d / 5, { inside: true });
@@ -937,12 +941,12 @@ export function buildWorld(scene, seed = 20261206) {
     const z = sz + (rng() - 0.5) * 90;
     if (!inCity(x, z) || blocksHouseOrDoor(x, z, 1.6)) continue;
     if (rng() < 0.6) {
-      const s = 1.7 + rng() * 0.9;
+      const s = 1.1 + rng() * 0.6; // 5.8: caixas 1,1–1,7 m
       cityCrates.push({ x, y: s / 2, z, ry: rng() * 0.6, s });
       colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, top: s });
     } else {
-      cityBarrels.push({ x, y: 0.9, z, sx: 0.85, sy: 1.8, sz: 0.85 });
-      colliders.push({ minX: x - 0.63, maxX: x + 0.63, minZ: z - 0.63, maxZ: z + 0.63, top: 1.8 });
+      cityBarrels.push({ x, y: 0.575, z, sx: 0.56, sy: 1.15, sz: 0.56 }); // 5.8: barril 1,15 x Ø0,8
+      colliders.push({ minX: x - 0.4, maxX: x + 0.4, minZ: z - 0.4, maxZ: z + 0.4, top: 1.15 });
     }
   }
   // Letreiros neon nas fachadas (canvas, sem asset externo)
@@ -1074,7 +1078,7 @@ export function buildWorld(scene, seed = 20261206) {
     const x = near ? near.x + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     const z = near ? near.z + (rng() - 0.5) * 26 : (rng() - 0.5) * 2 * (half - 22);
     if (Math.hypot(x, z) > 775 || blocksHouseOrDoor(x, z, 1.4) || inCity(x, z, 1)) continue;
-    const s = 1.55 + rng() * 0.98; // 2.3: caixas maiores
+    const s = 1.1 + rng() * 0.6; // 5.8: caixas 1,1–1,7 m
     const stack = rng() < 0.3 ? 2 : 1;
     for (let k = 0; k < stack; k++) {
       crates.push({ x, y: s / 2 + k * s, z, ry: rng() * 0.6, s });
@@ -1085,8 +1089,8 @@ export function buildWorld(scene, seed = 20261206) {
   for (let i = 0; i < 210; i++) {
     const x = (rng() - 0.5) * 2 * (half - 26), z = (rng() - 0.5) * 2 * (half - 26);
     if (Math.hypot(x, z) > 772 || blocksHouseOrDoor(x, z, 1) || inCity(x, z, 1)) continue;
-    barrels.push({ x, y: 0.9, z, sx: 0.85, sy: 1.8, sz: 0.85 });
-    colliders.push({ minX: x - 0.63, maxX: x + 0.63, minZ: z - 0.63, maxZ: z + 0.63, top: 1.8 });
+    barrels.push({ x, y: 0.575, z, sx: 0.56, sy: 1.15, sz: 0.56 }); // 5.8: barril 1,15 x Ø0,8
+    colliders.push({ minX: x - 0.4, maxX: x + 0.4, minZ: z - 0.4, maxZ: z + 0.4, top: 1.15 });
   }
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), crates));
   scene.add(instanced(new THREE.CylinderGeometry(0.72, 0.72, 1, 10), mat(0x3f6d8e, { map: TEX.metal }), barrels));
@@ -1327,11 +1331,11 @@ export function buildWorld(scene, seed = 20261206) {
       const px = horizontal ? fx0 + t : fx0;
       const pz = horizontal ? fz0 : fz0 + t;
       if (blocksHouseOrDoor(px, pz, 1.2) || inCity(px, pz, 1)) continue;
-      fencePanels.push({ x: px, y: 0.64, z: pz, ry: horizontal ? 0 : Math.PI / 2, sx: 3.9, sy: 1.28, sz: 0.16 });
+      fencePanels.push({ x: px, y: 0.55, z: pz, ry: horizontal ? 0 : Math.PI / 2, sx: 3.9, sy: 1.1, sz: 0.16 }); // 5.8: cerca 1,1 m
       colliders.push(horizontal
         ? { minX: px - 1.95, maxX: px + 1.95, minZ: pz - 0.12, maxZ: pz + 0.12, top: 1.1 }
-        : { minX: px - 0.12, maxX: px + 0.12, minZ: pz - 1.95, maxZ: pz + 1.95, top: 1.28 });
-      fencePosts.push({ x: px + (horizontal ? 1.95 : 0), y: 0.8, z: pz + (horizontal ? 0 : 1.95), sx: 0.28, sy: 1.6, sz: 0.28 });
+        : { minX: px - 0.12, maxX: px + 0.12, minZ: pz - 1.95, maxZ: pz + 1.95, top: 1.1 });
+      fencePosts.push({ x: px + (horizontal ? 1.95 : 0), y: 0.7, z: pz + (horizontal ? 0 : 1.95), sx: 0.28, sy: 1.4, sz: 0.28 });
     }
   }
   scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { map: TEX.wood }), fencePanels));
@@ -1397,7 +1401,7 @@ export function buildWorld(scene, seed = 20261206) {
   const decalT = [], decalColors = [];
   houseRects.forEach((r, i) => {
     if (i % 3 !== 0) return;
-    decalT.push({ x: r.maxX + 0.06, y: 2.1, z: r.cz + ((i * 37) % 5 - 2) * 1.1, ry: Math.PI / 2, sx: 1.7, sy: 1.15, sz: 1 });
+    decalT.push({ x: r.maxX + 0.06, y: 1.9, z: r.cz + ((i * 37) % 5 - 2) * 1.1, ry: Math.PI / 2, sx: 1.7, sy: 1.15, sz: 1 });
     decalColors.push([0xff7b1c, 0x21e6ff, 0xffd23f, 0xff2bd6, 0x37d67a][i % 5]);
   });
   const decalMesh = instanced(new THREE.PlaneGeometry(1, 1),
