@@ -144,14 +144,36 @@ export function shouldEngage({
   return 'engage';
 }
 
+// 5.6 (feedback do gamerzim: bots "com sede ao pote", barulho de tiro o
+// tempo todo): respiro ENTRE brigas bot-vs-bot. Depois que uma luta
+// bot-vs-bot termina (alvo trocou/morreu/desengajou), o bot fica um tempo
+// lootando/rotacionando/curando antes de aceitar OUTRA briga contra bot.
+// Jogador e boss nunca esperam esse respiro. PURO e testável.
+// - perto do jogador (<=90 m): respiro curto (a luta visível continua);
+// - meio (90-160 m): respiro médio;
+// - longe (>160 m): respiro longo (ninguém vê; espaça o tiroteio fora
+//   de tela sem mexer no dano — botVsBot segue decidindo morte/ritmo);
+// - reta final (vivos <= FINAL_ALIVE): respiro mínimo (1,5 s), o fim de
+//   jogo precisa acelerar, não arrastar.
+// Agressivo volta um pouco antes; cauteloso demora mais.
+export function botFightCooldown({ aggression = 0.5, distToPlayer = Infinity, alive = 100 } = {}) {
+  if (alive <= FINAL_ALIVE) return 1.5;
+  const dist = distToPlayer == null ? Infinity : distToPlayer;
+  const aggr = clamp(aggression, 0, 1);
+  const base = dist <= NEAR_PLAYER_DIST ? 5 : dist <= FAR_PLAYER_DIST ? 9 : 14;
+  return base * (1.25 - aggr * 0.5);
+}
+
 // 3.1 (feedback do gamerzim 2026-12-07): fim do tiroteio sem fim fora de
 // tela. Plano de rajada por contexto, PURO e testável:
 // - contra o jogador ou boss: rajada normal (a luta que ele vê importa);
-// - bot vs bot PERTO do jogador (<90 m): rajada curta, pausa maior;
+// - bot vs bot PERTO do jogador (<90 m): rajada normal, pausa maior (5.6);
 // - bot vs bot LONGE (>160 m): rajada curtíssima, pausa longa, SEM som e
 //   sem tracer (ninguém vê; só o dano escalado por botVsBot conta);
 // - no meio (90-160 m): rajada curta, pausa longa, som baixo e espaçado.
-// Retorna { burst:[min,max] tiros, pause:[min,max] s, audible, tracer, soundGain }.
+// 5.6: pausas bot-vs-bot ~50% maiores e som mais baixo no meio/perto —
+// com dezenas de pares dentro de 160 m, era isso que mantinha o barulho
+// constante. Dano por tiro, TTK e botVsBot NÃO mudam.
 export function firePlan({ distToPlayer = Infinity, enemyIsPlayer = false, isBoss = false, aggression = 0.5 } = {}) {
   const dist = distToPlayer == null ? Infinity : distToPlayer;
   const aggr = clamp(aggression, 0, 1);
@@ -160,12 +182,12 @@ export function firePlan({ distToPlayer = Infinity, enemyIsPlayer = false, isBos
   }
   const calm = 1.35 - aggr * 0.55; // agressivo volta a atirar um pouco antes
   if (dist > FAR_PLAYER_DIST) {
-    return { burst: [2, 4], pause: [2.8 * calm, 6.0 * calm], audible: false, tracer: false, soundGain: 0 };
+    return { burst: [2, 3], pause: [4.0 * calm, 8.0 * calm], audible: false, tracer: false, soundGain: 0 };
   }
   if (dist > NEAR_PLAYER_DIST) {
-    return { burst: [3, 6], pause: [1.6 * calm, 3.4 * calm], audible: true, tracer: true, soundGain: 0.45 };
+    return { burst: [2, 4], pause: [2.6 * calm, 5.0 * calm], audible: true, tracer: true, soundGain: 0.30 };
   }
-  return { burst: [5, 9], pause: [0.9 * calm, 2.0 * calm], audible: true, tracer: true, soundGain: 0.8 };
+  return { burst: [5, 9], pause: [1.4 * calm, 2.8 * calm], audible: true, tracer: true, soundGain: 0.65 };
 }
 
 // 5.3 anti-preso/anti-aglomerado (feedback: bots juntos andando contra

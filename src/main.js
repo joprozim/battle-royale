@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.5';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.5';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.5';
-import { OnlineClient } from './online.js?v=5.5';
-import { AdminPanel } from './admin.js?v=5.5';
-import { WaitIsland } from './waitisland.js?v=5.5';
-import { getTexture } from './textures.js?v=5.5';
-import { buildWorld } from './world.js?v=5.5';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.5';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.5';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.5';
-import { Input } from './input.js?v=5.5';
-import { Hud } from './hud.js?v=5.5';
-import { unlockAudio, sfx } from './audio.js?v=5.5';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.5';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.5';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.5';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.5';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.5';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.5';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.6';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.6';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.6';
+import { OnlineClient } from './online.js?v=5.6';
+import { AdminPanel } from './admin.js?v=5.6';
+import { WaitIsland } from './waitisland.js?v=5.6';
+import { getTexture } from './textures.js?v=5.6';
+import { buildWorld } from './world.js?v=5.6';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.6';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.6';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.6';
+import { Input } from './input.js?v=5.6';
+import { Hud } from './hud.js?v=5.6';
+import { unlockAudio, sfx } from './audio.js?v=5.6';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.6';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.6';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.6';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.6';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.6';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.6';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -452,6 +452,7 @@ function makeCombatant(name, isPlayer, color, spawn, skin = null) {
     burstPause: 0, walkPhase: rand(0, 6), stuckT: 0, lastPos: null, detour: null, detourSide: Math.random() < 0.5 ? -1 : 1, progT: 0, progDist: null, progTarget: null,
     skill: skillFromRoll(Math.random()), state: 'loot', reactT: 0, enemySince: 0,
     burstLeft: 0, barrierCd: 0, smokeCd: 0, peekT: rand(0, 1), coverPoint: null,
+    nextBotEngageAt: 0, // 5.6: respiro entre brigas bot-vs-bot (pacing.botFightCooldown)
     lastSeen: null, lastSeenT: -99, lootPicked: 0, weaponUpgrades: 0, itemsUsed: 0,
     // 3.0 online
     isRemote: false, netId: null, botIndex: -1, netTarget: null, netSpeed: 0, vehIdx: -1,
@@ -3412,6 +3413,21 @@ function botThink(bot) {
     // espaçados/estratégicos); na reta final vale tudo de novo.
     if (decision === 'engage' && !best.isPlayer && !best.isBoss && aliveCount() > 12 &&
         distXZ(bot.pos, player.pos) > 160 && bestD > 55) {
+      decision = 'avoid';
+    }
+    // 5.6 respiro entre brigas bot-vs-bot: quando a briga anterior contra
+    // bot acabou (alvo trocou/morreu/desengajou), o bot loota/rotaciona/
+    // cura por alguns segundos antes de aceitar outra briga contra bot.
+    // A MESMA briga em andamento não é interrompida (prevEnemy === best);
+    // jogador/boss nunca esperam (decisão acima intacta).
+    if (prevEnemy && prevEnemy !== best && !prevEnemy.isPlayer && !prevEnemy.isBoss && !prevEnemy.isRemote) {
+      bot.nextBotEngageAt = matchTime + botFightCooldown({
+        aggression: bot.skill?.aggression ?? 0.5,
+        distToPlayer: distXZ(bot.pos, player.pos), alive: aliveCount(),
+      });
+    }
+    if (decision === 'engage' && !best.isPlayer && !best.isBoss && !best.isRemote &&
+        prevEnemy !== best && matchTime < (bot.nextBotEngageAt || 0)) {
       decision = 'avoid';
     }
     bot.lastSeen = { x: best.pos.x, z: best.pos.z };
