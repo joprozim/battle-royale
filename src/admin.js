@@ -30,6 +30,16 @@ export class AdminPanel {
     document.body.appendChild(btn);
     this.btn = btn;
 
+    // 5.5: camada atrás do painel — toque fora fecha e nada atrás recebe.
+    const backdrop = document.createElement('div');
+    backdrop.id = 'admin-backdrop';
+    backdrop.setAttribute('aria-hidden', 'true');
+    backdrop.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); this.close();
+    });
+    document.body.appendChild(backdrop);
+    this.backdrop = backdrop;
+
     const panel = document.createElement('div');
     panel.id = 'admin-panel';
     panel.className = 'hidden';

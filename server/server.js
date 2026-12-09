@@ -2108,7 +2108,7 @@ function createGameServer(options = {}) {
       res.end(JSON.stringify({
         ok: true,
         game: 'ilha-laranja',
-        version: '5.4',
+        version: '5.5',
         rooms: rooms.size,
         players: online.size,
       }));

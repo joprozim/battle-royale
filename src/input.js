@@ -5,10 +5,20 @@
 // window — não no botão — então segurar o botão de atirar e arrastar o dedo
 // para fora dele continua atirando e girando a mira, ao mesmo tempo em que
 // outro dedo usa o joystick e um terceiro ajusta a mira arrastando a tela.
-import { clamp } from './utils.js?v=5.4.1';
+import { clamp } from './utils.js?v=5.5';
 
-const LOOK_FACTOR = 2.4;  // multiplicador do arrasto de olhar no celular
-const FIRE_FACTOR = 2.3;  // idem arrastando com o dedo no botão de atirar
+const LOOK_FACTOR = 2.0;  // multiplicador do arrasto de olhar no celular
+const FIRE_FACTOR = 2.0;  // idem arrastando com o dedo no botão de atirar
+// 5.5: qualquer coisa dentro destes contêineres é UI de verdade — o toque
+// é dela (rolar painel, digitar, clicar), nunca da câmera nem do jogo atrás.
+const UI_SELECTOR = [
+  '#admin-panel', '#admin-backdrop', '#lobby-panel', '#panel-backdrop',
+  '#inventory-panel', '#big-map', '#end-screen', '#conn-lost', '#menu',
+  '#online-wait', '#online-invite-banner', '#spectate-bar', '#wait-hud',
+  'button', 'input', 'select', 'textarea', 'a', 'label',
+  '#minimap', '#joystick', '.tbtn',
+].join(',');
+const isUiTarget = (el) => !!(el && el.closest && el.closest(UI_SELECTOR));
 
 export class Input {
   constructor(canvas, onAction) {
@@ -69,6 +79,13 @@ export class Input {
 
   bindKeyboard() {
     window.addEventListener('keydown', (e) => {
+      // 5.5: digitando num campo, a tecla é do campo — nada de pular,
+      // trocar arma ou perder o espaço enquanto escreve nome/anúncio.
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
+        if (e.code === 'Escape') t.blur();
+        return;
+      }
       if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
@@ -144,10 +161,16 @@ export class Input {
       this.updateJoystick(e);
     });
 
-    // Arrastar na tela (canvas) gira a câmera/mira. Vários dedos podem
-    // olhar ao mesmo tempo; nenhum cancela tiro ou joystick.
-    this.canvas.addEventListener('pointerdown', (e) => {
+    // Arrastar na tela gira a câmera/mira. 5.5: ouvido no WINDOW, não só
+    // no canvas — HUD decorativa (vida, arma, avisos) e qualquer área
+    // livre viram arrasto de câmera; só UI de verdade (botão, painel,
+    // input, minimapa, joystick) fica de fora. Antes, dedo que começava
+    // sobre elemento da HUD simplesmente não pegava ("às vezes pega").
+    // Vários dedos podem olhar ao mesmo tempo; nenhum cancela tiro ou
+    // joystick (papel por pointerId, botões registram antes no bubble).
+    window.addEventListener('pointerdown', (e) => {
       if (!this.active || e.pointerType === 'mouse') return;
+      if (this.pointers.has(e.pointerId) || isUiTarget(e.target)) return;
       e.preventDefault();
       this.pointers.set(e.pointerId, { role: 'look', lastX: e.clientX, lastY: e.clientY, el: this.canvas });
       capture(this.canvas, e.pointerId);
@@ -201,10 +224,16 @@ export class Input {
       const p = this.pointers.get(e.pointerId);
       if (!p) return;
       if (e.pointerType !== 'mouse') e.preventDefault();
-      const dx = e.clientX - p.lastX;
-      const dy = e.clientY - p.lastY;
-      p.lastX = e.clientX;
-      p.lastY = e.clientY;
+      // 5.5: eventos agrupados do navegador (coalesced) somados — arrasto
+      // rápido não perde pedaço do movimento entre um frame e outro.
+      let dx = 0, dy = 0;
+      const events = (e.getCoalescedEvents && e.getCoalescedEvents()) || [e];
+      for (const ev of events.length ? events : [e]) {
+        dx += ev.clientX - p.lastX;
+        dy += ev.clientY - p.lastY;
+        p.lastX = ev.clientX;
+        p.lastY = ev.clientY;
+      }
       if (p.role === 'joystick') {
         this.updateJoystick(e);
       } else if (p.role === 'look') {
@@ -245,9 +274,14 @@ export class Input {
     window.addEventListener('pointercancel', endPointer);
 
     // Cinto e suspensório contra o navegador roubar o gesto (rolagem/zoom)
-    // no meio da partida, o que cancelaria os ponteiros.
+    // no meio da partida, o que cancelaria os ponteiros. 5.5: SÓ para
+    // gesto do jogo (canvas/controles/dedo com papel ativo) — dentro de
+    // painel/modal/input o touchmove é livre pra rolar e digitar. Antes
+    // o preventDefault global travava o scroll do admin/inventário na
+    // partida (input.active continuava true com o painel aberto).
     document.addEventListener('touchmove', (e) => {
-      if (this.active) e.preventDefault();
+      if (!this.active || isUiTarget(e.target)) return;
+      e.preventDefault();
     }, { passive: false });
     document.addEventListener('gesturestart', (e) => e.preventDefault());
   }

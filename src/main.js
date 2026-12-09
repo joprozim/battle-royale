@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.4.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.4.1';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.4.1';
-import { OnlineClient } from './online.js?v=5.4.1';
-import { AdminPanel } from './admin.js?v=5.4.1';
-import { WaitIsland } from './waitisland.js?v=5.4.1';
-import { getTexture } from './textures.js?v=5.4.1';
-import { buildWorld } from './world.js?v=5.4.1';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.4.1';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.4.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.4.1';
-import { Input } from './input.js?v=5.4.1';
-import { Hud } from './hud.js?v=5.4.1';
-import { unlockAudio, sfx } from './audio.js?v=5.4.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.4.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.4.1';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.4.1';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.4.1';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.4.1';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.4.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.5';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.5';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.5';
+import { OnlineClient } from './online.js?v=5.5';
+import { AdminPanel } from './admin.js?v=5.5';
+import { WaitIsland } from './waitisland.js?v=5.5';
+import { getTexture } from './textures.js?v=5.5';
+import { buildWorld } from './world.js?v=5.5';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.5';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.5';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.5';
+import { Input } from './input.js?v=5.5';
+import { Hud } from './hud.js?v=5.5';
+import { unlockAudio, sfx } from './audio.js?v=5.5';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.5';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.5';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.5';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.5';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.5';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.5';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -4711,9 +4711,15 @@ for (const btn of document.querySelectorAll('[data-panel]')) {
     for (const b of document.querySelectorAll('[data-panel]')) b.classList.toggle('active', !wasOpen && b === btn);
   });
 }
-document.getElementById('panel-close')?.addEventListener('click', () => {
+const closeLobbyPanel = () => {
   lobbyPanel.classList.remove('open');
   for (const b of document.querySelectorAll('[data-panel]')) b.classList.remove('active');
+};
+document.getElementById('panel-close')?.addEventListener('click', closeLobbyPanel);
+// 5.5: tocar fora do painel fecha — e a camada bloqueia o toque de
+// atravessar pros botões do lobby atrás dele.
+document.getElementById('panel-backdrop')?.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation(); closeLobbyPanel();
 });
 document.getElementById('btn-again').addEventListener('click', () => {
   if (net.active && online) {
@@ -4834,6 +4840,8 @@ document.getElementById('big-map')?.addEventListener('pointerdown', (e) => {
   if (e.target.id === 'big-map') closeBigMap(); // tocar fora fecha
 });
 window.addEventListener('keydown', (e) => {
+  const t = e.target; // 5.5: digitando, tecla é do campo
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
   if (e.code === 'KeyM') { if (bigMapOpen) closeBigMap(); else openBigMap(); }
   if (e.code === 'Escape' && bigMapOpen) closeBigMap();
 });
