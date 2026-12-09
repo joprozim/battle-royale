@@ -5,8 +5,8 @@
 // sem armas, sem tiro — só esperar o avião. Cena separada e leve;
 // avatares detalhados limitados (humanos primeiro, bots completam).
 import * as THREE from 'three';
-import { makeCharacter } from './character.js?v=5.8';
-import { getSkin } from './shop.js?v=5.8';
+import { makeCharacter, enableDetailed, updateDetailed } from './character.js?v=5.8.1.1.1.1.1';
+import { getSkin } from './shop.js?v=5.8.1.1.1.1.1';
 
 const MAX_AVATARS = 56;
 const BOT_COLORS = [0xe74c3c, 0x3498db, 0x9b59b6, 0x1abc9c, 0xf1c40f, 0xe67e22, 0xec87bf, 0x2ecc71];
@@ -195,6 +195,11 @@ export class WaitIsland {
       const bob = av.moving ? Math.abs(Math.sin(av.walkPhase)) * 0.07 : Math.sin(this.t * 2 + av.walkPhase) * 0.015;
       av.parts.group.position.set(av.x, bob, av.z);
       av.parts.group.rotation.y = av.yaw;
+      if (av.parts.skinDetailed) {
+        enableDetailed(av.parts);
+        updateDetailed(av.parts, dt, av.moving ? 'run' : 'idle', av.moving ? 5 : 0);
+        if (av.parts.gun) av.parts.gun.visible = false;
+      }
       av.parts.legL.rotation.x = swing * 0.75;
       av.parts.legR.rotation.x = -swing * 0.75;
       av.parts.armL.rotation.x = -swing * 0.6;

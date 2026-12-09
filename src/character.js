@@ -8,10 +8,10 @@
 // laterais do cabelo, gola, mangas, bolsos/zíper, cadarço/sola) com
 // geometrias compartilhadas e materiais já existentes — proporções,
 // altura e hitbox iguais.
-export const CHAR_SCALE = 0.90; // 5.8: 2,00 m x 0,90 = 1,80 m (constante fácil de ajustar)
+export const CHAR_SCALE = 0.97; // 5.8.1: 2,00 m x 0,97 = 1,94 m — presença maior na tela (porta de 2,05 m ainda passa)
 export const CHAR_HEIGHT = 2.0 * CHAR_SCALE;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=5.8';
+import { getTexture } from './textures.js?v=5.8.1.1.1.1.1';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.68, 0.78, 0.38); // 4.0 ombros heroicos
@@ -594,7 +594,7 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     while (p) { if (p === gun) { inGun = true; break; } p = p.parent; }
     if (!inGun) boxMeshes.push(o);
   });
-  const parts = { group, legL, legR, torso, head, armL, armR, gun, gunParts, gunAccentMat, weaponId: null, mats, estilos, santaParts, charParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale, boxMeshes, detailed: null, wantDetailed: false };
+  const parts = { group, legL, legR, torso, head, armL, armR, gun, gunParts, gunAccentMat, weaponId: null, mats, estilos, santaParts, charParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale, boxMeshes, detailed: null, wantDetailed: false, skinId: skin ? skin.id : null, skinDetailed: !!(skin && skin.detalhado) };
   setWeaponModel(parts, 'pistola');
   if (skin) applySkinToCharacter(parts, skin);
   return parts;
@@ -659,6 +659,8 @@ export function setWeaponModel(parts, weaponId) {
 // Recolore o personagem com uma skin da loja (lobby e partida).
 export function applySkinToCharacter(parts, skin) {
   if (!parts || !skin) return;
+  parts.skinId = skin.id;
+  parts.skinDetailed = !!skin.detalhado;
   const m = parts.mats;
   m.camisa.color.setHex(skin.camisa);
   m.calca.color.setHex(skin.calca);
@@ -684,6 +686,15 @@ export function applySkinToCharacter(parts, skin) {
   }
   if (parts.glasses) {
     parts.glasses.visible = !isSanta && !['cavaleiro', 'mech', 'ninja', 'boneco', 'rena'].includes(skin.estilo);
+  }
+  // 5.8.1: trocar de skin com o modelo novo ativo NÃO pode religar peça
+  // das caixas por cima dele (bloco branco no lobby). Guarda a intenção
+  // em _boxVisible e mantém tudo escondido enquanto o GLB assume.
+  if (parts.detailed && parts.detailed.active) {
+    for (const o of parts.boxMeshes) {
+      o.userData._boxVisible = o.visible;
+      o.visible = false;
+    }
   }
 }
 
@@ -748,7 +759,7 @@ export function preloadDetailedCharacter() {
         import('three/addons/utils/SkeletonUtils.js'),
       ]);
       skeletonClone = skel.clone;
-      const url = new URL('../assets/personagem.glb.b64?v=5.8', import.meta.url);
+      const url = new URL('../assets/personagem.glb.b64?v=5.8.1.1.1.1.1', import.meta.url);
       const res = await fetch(url);
       if (!res.ok) throw new Error('asset ' + res.status);
       const b64 = (await res.text()).replace(/\s+/g, '');

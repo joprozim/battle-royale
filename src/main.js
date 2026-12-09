@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.8';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.8';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.8';
-import { OnlineClient } from './online.js?v=5.8';
-import { AdminPanel } from './admin.js?v=5.8';
-import { WaitIsland } from './waitisland.js?v=5.8';
-import { getTexture } from './textures.js?v=5.8';
-import { buildWorld } from './world.js?v=5.8';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.8';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.8';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.8';
-import { Input } from './input.js?v=5.8';
-import { Hud } from './hud.js?v=5.8';
-import { unlockAudio, sfx } from './audio.js?v=5.8';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.8';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.8';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.8';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.8';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.8';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.8';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.8.1.1.1.1.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.8.1.1.1.1.1';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.8.1.1.1.1.1';
+import { OnlineClient } from './online.js?v=5.8.1.1.1.1.1';
+import { AdminPanel } from './admin.js?v=5.8.1.1.1.1.1';
+import { WaitIsland } from './waitisland.js?v=5.8.1.1.1.1.1';
+import { getTexture } from './textures.js?v=5.8.1.1.1.1.1';
+import { buildWorld } from './world.js?v=5.8.1.1.1.1.1';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.8.1.1.1.1.1';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.8.1.1.1.1.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.8.1.1.1.1.1';
+import { Input } from './input.js?v=5.8.1.1.1.1.1';
+import { Hud } from './hud.js?v=5.8.1.1.1.1.1';
+import { unlockAudio, sfx } from './audio.js?v=5.8.1.1.1.1.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.8.1.1.1.1.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.8.1.1.1.1.1';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.8.1.1.1.1.1';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.8.1.1.1.1.1';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.8.1.1.1.1.1';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.8.1.1.1.1.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -429,7 +429,7 @@ function collidersAlongSegment(a, b) {
 }
 
 function makeCombatant(name, isPlayer, color, spawn, skin = null) {
-  const parts = makeCharacter(color, isPlayer, name, isPlayer ? 1 : rand(0.978, 1.022), skin); // 5.8: bots 1,76–1,84 m
+  const parts = makeCharacter(color, isPlayer, name, isPlayer ? 1 : rand(0.978, 1.022), skin); // 5.8.1: bots 1,90–1,98 m (mesma base do jogador)
   parts.group.position.set(spawn.x, 0, spawn.z);
   dynamicGroup.add(parts.group);
   return {
@@ -1034,7 +1034,7 @@ function spawnSanta() {
   if (!kind) return;
   if (kind === 'mal') {
     const skin = getSkin('noel_mal');
-    const parts = makeCharacter(skin.camisa, false, '', 1.89, skin); // 5.8: Noel do Mal mantém o tamanho visual
+    const parts = makeCharacter(skin.camisa, false, '', 1.75, skin); // 5.8.1: Noel do Mal mantém o tamanho visual
     if (parts.hpSprite) parts.hpSprite.visible = false;
     if (parts.nameSprite) parts.nameSprite.visible = false;
     parts.group.position.set(SANTA_POS.x, 0, SANTA_POS.z);
@@ -1053,7 +1053,7 @@ function spawnSanta() {
     return;
   }
   const skin = getSkin('noel');
-  const parts = makeCharacter(skin.camisa, false, '', 1.31, skin); // 5.8: Noel mantém o tamanho visual
+  const parts = makeCharacter(skin.camisa, false, '', 1.22, skin); // 5.8.1: Noel mantém o tamanho visual
   if (parts.hpSprite) parts.hpSprite.visible = false;
   if (parts.nameSprite) parts.nameSprite.visible = false;
   if (parts.gun) parts.gun.visible = false; // bonzinho não anda armado
@@ -1504,6 +1504,7 @@ function resetMatch() {
     // independente de quantos humanos entraram.
     const brng = net.active ? seededRng((net.seed ^ (i * 7919 + 13)) >>> 0) : Math.random;
     const skin = i % 23 === 7 ? santaSkin
+      : brng() < 0.28 ? getSkin('techwear') // 5.8.1: parte dos bots com o personagem novo
       : brng() < 0.34 ? botSkins[Math.floor(brng() * botSkins.length)] : null;
     const name = net.botNames[i] || BOT_NAMES[(i + (net.active ? Math.abs(net.seed) % 37 : 0)) % BOT_NAMES.length];
     const c = makeCombatant(name, false, BOT_COLORS[i % BOT_COLORS.length], { x: 0, z: 0 }, skin);
@@ -2050,7 +2051,7 @@ function throwGrenade(c, target = null) {
   c.grenadeType = type;
   c.grenades[type]--;
   c.grenadeCd = 2.6;
-  const from = new THREE.Vector3(c.pos.x, c.pos.y + 1.33, c.pos.z); // 5.8
+  const from = new THREE.Vector3(c.pos.x, c.pos.y + 1.43, c.pos.z); // 5.8.1
   let vel;
   if (c.isPlayer) {
     const dir = new THREE.Vector3();
@@ -2154,7 +2155,7 @@ function detonateGrenade(g) {
       if (!c.alive || c.dropState !== 'landed') continue;
       const d = Math.hypot(c.pos.x - at.x, c.pos.z - at.z);
       if (d > def.raio) continue;
-      const eye = { x: c.pos.x, y: c.pos.y + 1.37, z: c.pos.z }; // 5.8 olho
+      const eye = { x: c.pos.x, y: c.pos.y + 1.48, z: c.pos.z }; // 5.8.1 olho
       if (!hasLineOfSight(eye, at, collidersAlongSegment(eye, at))) continue;
       // Olhando pra flash cega mais; de costas quase nada.
       const fx = c.isPlayer ? -Math.sin(camYaw) : -Math.sin(c.yaw);
@@ -2457,7 +2458,7 @@ function playerPing() {
   for (const bot of targetList) {
     if (!bot.alive || bot.dropState !== 'landed') continue;
     const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.18, bot.pos.z);
-    const head = new THREE.Vector3(bot.pos.x, bot.pos.y + (bot.isBoss ? 3.6 : 1.60), bot.pos.z); // 5.8
+    const head = new THREE.Vector3(bot.pos.x, bot.pos.y + (bot.isBoss ? 3.6 : 1.72), bot.pos.z); // 5.8.1
     const hit = segmentSegmentClosest(origin, rayEnd, feet, head);
     if (hit.dist < 1.15 && hit.t * MAXD < bestT + 2) {
       placePing('inimigo', bot.pos.x, bot.pos.y, bot.pos.z, player.name);
@@ -2565,7 +2566,7 @@ function dropItem(kind) {
 // ---------- Tiros ----------
 function gunTip(c) {
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-  return new THREE.Vector3(c.pos.x + fx * 0.6, c.pos.y + 1.10 - 0.36 * (c.crouchT || 0), c.pos.z + fz * 0.6); // 5.8
+  return new THREE.Vector3(c.pos.x + fx * 0.6, c.pos.y + 1.19 - 0.39 * (c.crouchT || 0), c.pos.z + fz * 0.6); // 5.8.1
 }
 
 // Explosão do lança-granadas: dano em área com queda por distância,
@@ -2644,17 +2645,17 @@ function playerShoot() {
     // 2.2: acerto no corpo INTEIRO (cápsula pés->cabeça), bots e bosses.
     for (const bot of targetList) {
       if (!bot.alive || bot.dropState !== 'landed') continue;
-      const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.60 - 0.47 * (bot.crouchT || 0); // 5.8: cápsula p/ 1,80 m
+      const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.72 - 0.51 * (bot.crouchT || 0); // 5.8.1: cápsula p/ 1,94 m
       const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.15, bot.pos.z);
       const head = new THREE.Vector3(bot.pos.x, bot.pos.y + topY, bot.pos.z);
       const hit = segmentSegmentClosest(origin, rayEnd, feet, head);
-      const radius = bot.isBoss ? 1.23 : 0.50; // 5.8: raio da hitbox
+      const radius = bot.isBoss ? 1.23 : 0.54; // 5.8.1: raio da hitbox
       const tDist = hit.t * def.alcance;
       if (hit.dist < radius && tDist < bestT && tDist > 0.5) {
         bestT = tDist;
         hitBot = bot;
         hitBarrier = null;
-        hitHead = !bot.isBoss && hit.pointB.y > bot.pos.y + 1.28 - 0.47 * (bot.crouchT || 0); // 5.8: headshot
+        hitHead = !bot.isBoss && hit.pointB.y > bot.pos.y + 1.38 - 0.51 * (bot.crouchT || 0); // 5.8.1: headshot
       }
     }
     const hitPoint = origin.clone().addScaledVector(dir, bestT);
@@ -2741,7 +2742,7 @@ function botShoot(bot, enemy) {
   }
   if (plan.tracer && d < 90) spawnMuzzle(gunTip(bot), def.cor);
 
-  const chest = new THREE.Vector3(enemy.pos.x, enemy.pos.y + (enemy.isBoss ? 2.2 : 0.93 - 0.34 * (enemy.crouchT || 0)), enemy.pos.z); // 5.8
+  const chest = new THREE.Vector3(enemy.pos.x, enemy.pos.y + (enemy.isBoss ? 2.2 : 1.00 - 0.37 * (enemy.crouchT || 0)), enemy.pos.z); // 5.8.1
   // 3.1: mira de pro (reação/consistência), teto anti-aimbot por distância.
   let hitChance = (0.60 - d / 165) * (bot.skill?.aimMult || 1);
   if (enemy.isPlayer && input.moveVector().magnitude > 0.4) hitChance -= 0.14;
@@ -3269,7 +3270,7 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   // 2.2: agachar suaviza (crouchT) e reduz a altura efetiva do corpo
   c.crouchT = clamp((c.crouchT || 0) + ((c.crouch ? 1 : 0) - (c.crouchT || 0)) * Math.min(1, dt * 9), 0, 1);
   const bodyH = STAND_HEIGHT - (STAND_HEIGHT - CROUCH_HEIGHT) * c.crouchT;
-  resolveCollisions(c.pos, 0.36, c.pos.y, nearColliders, bodyH - 0.2); // 5.8: raio de colisão
+  resolveCollisions(c.pos, 0.39, c.pos.y, nearColliders, bodyH - 0.2); // 5.8.1: raio de colisão
   // Gravidade / chão
   const g = groundHeight(c.pos, c.pos.y, nearColliders);
   c.velY -= 23 * dt;
@@ -3398,13 +3399,13 @@ function botThink(bot) {
   // perto; decisão estratégica via pacing.shouldEngage; estados loot/rotate/
   // cover/heal/engage/retreat.
   let best = null, bestScore = Infinity, bestD = Infinity, nearby = 0;
-  const eye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.29, bot.pos.z); // 5.8 olho do bot
+  const eye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.39, bot.pos.z); // 5.8.1 olho do bot
   const consider = (c) => {
     if (!c.alive || c === bot || c.dropState !== 'landed') return;
     const d = distXZ(bot.pos, c.pos);
     if (d < 48 && !c.isBoss) nearby++;
     if (d > 98) return; // 3.1: bot pro percebe a luta mais longe
-    const chest = new THREE.Vector3(c.pos.x, c.pos.y + (c.isBoss ? 2.2 : 0.98), c.pos.z); // 5.8
+    const chest = new THREE.Vector3(c.pos.x, c.pos.y + (c.isBoss ? 2.2 : 1.06), c.pos.z); // 5.8.1
     if (!hasLineOfSight(eye, chest, collidersAlongSegment(eye, chest)) || smokeBlocks(eye, chest)) return;
     const score = d - (100 - Math.min(100, c.hp)) * 0.28 + (c.isBoss ? 46 : 0) + (c.isPlayer || c.isRemote ? -4 : 0);
     if (score < bestScore) { bestScore = score; best = c; bestD = d; }
@@ -3673,7 +3674,7 @@ function updateBot(bot, dt) {
       startSlide(bot, -toZ * bot.strafeDir, toX * bot.strafeDir);
     }
     if (bot.reactT <= 0 && bot.fireCd <= 0 && bot.burstPause <= 0 && bot.reloadT <= 0 && d < Math.min(92, weaponDef(bot).alcance)) {
-      const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.29, bot.pos.z); // 5.8
+      const a = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.39, bot.pos.z); // 5.8.1
       const b = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 0.98, enemy.pos.z);
       if (hasLineOfSight(a, b, collidersAlongSegment(a, b)) && !smokeBlocks(a, b)) botShoot(bot, enemy);
     }
@@ -3787,11 +3788,11 @@ function updateBot(bot, dt) {
 // devagar para o tronco do bot mais próximo do centro da tela. Não trava,
 // não mira na cabeça e some se o jogador arrastar para longe.
 function applyAimAssist(dt) {
-  const head = { x: player.pos.x, y: player.pos.y + 1.48, z: player.pos.z }; // 5.8: olho
+  const head = { x: player.pos.x, y: player.pos.y + 1.60, z: player.pos.z }; // 5.8.1: olho
   let best = null;
   for (const bot of targetList) {
     if (!bot.alive || bot.dropState !== 'landed') continue;
-    const chest = { x: bot.pos.x, y: bot.pos.y + (bot.isBoss ? 2.2 : 0.99), z: bot.pos.z }; // 5.8
+    const chest = { x: bot.pos.x, y: bot.pos.y + (bot.isBoss ? 2.2 : 1.07), z: bot.pos.z }; // 5.8.1
     const dx = chest.x - head.x, dy = chest.y - head.y, dz = chest.z - head.z;
     const horiz = Math.hypot(dx, dz);
     if (horiz < 3 || horiz > 75) continue;
@@ -3842,7 +3843,7 @@ function toggleVehicle() {
       0,
       car.z - Math.sin(car.yaw) * car.stats.exitOff,
     );
-    resolveCollisions(player.pos, 0.36, 0, collidersNear(player.pos.x, player.pos.z, 3)); // 5.8
+    resolveCollisions(player.pos, 0.39, 0, collidersNear(player.pos.x, player.pos.z, 3)); // 5.8.1
     player.yaw = car.yaw;
     player.parts.group.visible = true;
     sfx.land();
@@ -3953,15 +3954,15 @@ function enemyUnderCrosshair() {
   }
   for (const bot of targetList) {
     if (!bot.alive || bot.dropState !== 'landed') continue;
-    const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.63 - 0.47 * (bot.crouchT || 0); // 5.8
+    const topY = bot.isBoss ? BOSS_HEIGHT - 0.25 : 1.76 - 0.51 * (bot.crouchT || 0); // 5.8.1
     const feet = new THREE.Vector3(bot.pos.x, bot.pos.y + 0.10, bot.pos.z);
     const head = new THREE.Vector3(bot.pos.x, bot.pos.y + topY, bot.pos.z);
     const hit = segmentSegmentClosest(origin, rayEnd, feet, head);
-    const margin = bot.isBoss ? 1.4 : 0.64; // 5.8: margem proporcional
+    const margin = bot.isBoss ? 1.4 : 0.69; // 5.8.1: margem proporcional
     const tDist = hit.t * def.alcance;
     if (hit.dist < margin && tDist > 0.5 && tDist < wallT) {
-      const chest = { x: bot.pos.x, y: bot.pos.y + (bot.isBoss ? 2.45 : 1.05), z: bot.pos.z }; // 5.8
-      const eye = { x: player.pos.x, y: player.pos.y + 1.48 - 0.43 * player.crouchT, z: player.pos.z }; // 5.8
+      const chest = { x: bot.pos.x, y: bot.pos.y + (bot.isBoss ? 2.45 : 1.13), z: bot.pos.z }; // 5.8.1
+      const eye = { x: player.pos.x, y: player.pos.y + 1.60 - 0.46 * player.crouchT, z: player.pos.z }; // 5.8.1
       if (!smokeBlocks(eye, chest)) return true;
     }
   }
@@ -4011,7 +4012,7 @@ function updatePlayer(dt) {
   }
 
   // Câmera atrás do ombro, com colisão simples
-  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.55 - 0.47 * player.crouchT), player.pos.z); // 5.8: âncora da câmera
+  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.25 - 0.51 * player.crouchT), player.pos.z); // 5.8.1: âncora baixa = corpo inteiro na tela
   const back = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
@@ -4023,13 +4024,13 @@ function updatePlayer(dt) {
   leanT += clamp(wantLean - leanT, -dt * 7, dt * 7);
   player.leanT = leanT;
   recoilKick = Math.max(0, recoilKick - dt * 0.22);
-  const camBack = drivingCar ? drivingCar.stats.camDist : 2.85 - 0.90 * adsT; // 5.8: recuo 2,85 / ADS 1,95
+  const camBack = drivingCar ? drivingCar.stats.camDist : 2.70 - 0.75 * adsT; // 5.8.1: recuo 2,70 / ADS 1,95 — personagem maior, pés visíveis
   const desired = head.clone()
     .addScaledVector(back, camBack)
-    .addScaledVector(right, drivingCar ? 0 : 0.62 + 0.38 * adsT + leanT * 0.53) // 5.8: ombro 0,62 / ADS 1,0
-    .add(new THREE.Vector3(0, 0.34 + 0.16 * adsT, 0)); // 5.8: sobe 0,34 / ADS 0,5
+    .addScaledVector(right, drivingCar ? 0 : 0.55 + 0.40 * adsT + leanT * 0.53) // 5.8.1: ombro 0,55 / ADS 0,95
+    .add(new THREE.Vector3(0, 0.40 + 0.10 * adsT, 0)); // 5.8.1: sobe 0,40 / ADS 0,5
   // Zoom da mira (luneta da sniper é a maior)
-  const baseFov = camera.aspect < 0.8 ? 76 : 68; // 2.3: FOV menor = personagem maior na tela
+  const baseFov = camera.aspect < 0.8 ? 71 : 64; // 5.8.1: FOV menor = personagem maior na tela
   const zoom = effDef(player).mira || 1.5; // 3.3: mira red dot/2x/4x
   camera.fov = baseFov / (1 + (zoom - 1) * adsT);
   camera.updateProjectionMatrix();
@@ -4046,8 +4047,8 @@ function updatePlayer(dt) {
   if (camera.position.distanceTo(camTarget) > 9 || drivingCar) camera.position.copy(camTarget);
   else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 14));
   if (camera.position.y < 0.45) camera.position.y = 0.45;
-  const pitchEff = camPitch - recoilKick; // coice sobe a mira de leve
-  const lookAt = head.clone().add(new THREE.Vector3(-Math.sin(camYaw) * Math.cos(pitchEff), -Math.sin(pitchEff) + 0.12, -Math.cos(camYaw) * Math.cos(pitchEff)).multiplyScalar(12));
+  const pitchEff = camPitch - recoilKick; // coice sobe a mira de leve; 5.8.1: lookAt -0,40 = pés fora da HUD
+  const lookAt = head.clone().add(new THREE.Vector3(-Math.sin(camYaw) * Math.cos(pitchEff), -Math.sin(pitchEff) - 0.40, -Math.cos(camYaw) * Math.cos(pitchEff)).multiplyScalar(12));
   camera.lookAt(lookAt);
   if (leanT) camera.rotateZ(-leanT * 0.055);
 
@@ -4434,7 +4435,9 @@ function syncNetVisual(c, dt) {
 let detailedPoolAcc = 1;
 function updateDetailedPool(dt) {
   if (!detailedReady() || !player) return;
-  if (player.alive) enableDetailed(player.parts);
+  // 5.8.1: modelo novo SÓ na skin Techwear Novo; skin antiga = caixas.
+  if (player.alive && player.parts.skinDetailed) enableDetailed(player.parts);
+  else if (player.parts.detailed && player.parts.detailed.active) disableDetailed(player.parts);
   // Queda de paraquedas/morte: moveCombatant não roda, avança aqui.
   if (player.parts.detailed && player.parts.detailed.active
       && (player.dropState !== 'landed' || !player.alive)) {
@@ -4446,7 +4449,7 @@ function updateDetailedPool(dt) {
   const limit = qualityLevel >= 2 ? 6 : 10;
   const near = [];
   for (const b of bots) {
-    if (!b.alive || b.dropState === 'plane') continue;
+    if (!b.alive || b.dropState === 'plane' || !b.parts.skinDetailed) continue;
     const d = distXZ(b.pos, viewPos());
     if (d < 70) near.push([d, b]);
   }
@@ -4760,7 +4763,7 @@ function animate() {
 
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
-  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 76 : 68;
+  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 71 : 64;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
@@ -5236,7 +5239,7 @@ function adminSpawnBoss(evil = false) {
   const at = adminFrontPos(9);
   if (evil) {
     const skin = getSkin('noel_mal');
-    const parts = makeCharacter(skin.camisa, false, '', 1.89, skin); // 5.8: Noel do Mal mantém o tamanho visual
+    const parts = makeCharacter(skin.camisa, false, '', 1.75, skin); // 5.8.1: Noel do Mal mantém o tamanho visual
     if (parts.hpSprite) parts.hpSprite.visible = false;
     if (parts.nameSprite) parts.nameSprite.visible = false;
     parts.group.position.set(at.x, 0, at.z);

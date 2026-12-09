@@ -2,8 +2,8 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter, applySkinToCharacter, enableDetailed, updateDetailed } from './character.js?v=5.8';
-import { makeBuggyMesh } from './vehicles.js?v=5.8';
+import { makeCharacter, applySkinToCharacter, enableDetailed, disableDetailed, updateDetailed } from './character.js?v=5.8.1.1.1.1.1';
+import { makeBuggyMesh } from './vehicles.js?v=5.8.1.1.1.1.1';
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05, ...opts });
 export const LOBBY_POS = { x: 0, z: 742 }; // praia sul do mapa 1700 (2.5)
@@ -137,7 +137,7 @@ export function buildLobby(scene, skin = null) {
 
   // Personagem do jogador em destaque (idle: balança e acena)
   const hero = makeCharacter(skin ? skin.camisa : 0xff7b1c, true, '', 1, skin);
-  hero.group.scale.setScalar(1.55); // 5.8: vitrine (~3,1 m) proporcional ao buggy menor
+  hero.group.scale.setScalar(1.8); // 5.8.1: vitrine maior (~3,6 m), presença no lobby
   hero.group.position.y = 0.5;
   hero.group.rotation.y = Math.PI; // de frente para a câmera (+Z)
   g.add(hero.group);
@@ -257,14 +257,23 @@ export function buildLobby(scene, skin = null) {
     hero,
     setEmote(id) { emote = id || 'aceno'; },
     // Skin equipada na loja aparece na hora no personagem do lobby.
-    setSkin(newSkin) { applySkinToCharacter(hero, newSkin); },
+    setSkin(newSkin) {
+      applySkinToCharacter(hero, newSkin);
+      // 5.8.1: só a skin Techwear Novo usa o modelo GLB; skin antiga
+      // volta pro boneco de caixas dela (nada um em cima do outro).
+      if (newSkin && newSkin.detalhado) enableDetailed(hero);
+      else disableDetailed(hero);
+    },
     setVisible(v) { g.visible = v; },
     update(dt) {
       t += dt;
       // 5.7: herói detalhado idle no lobby (liga quando o asset chega;
       // emotes de braço das caixas ficam escondidos, giro/pulo do grupo ficam).
-      enableDetailed(hero);
+      if (hero.skinDetailed) enableDetailed(hero);
       updateDetailed(hero, dt, emote === 'pulo' ? 'jump' : 'idle', 0);
+      // 5.8.1: sem arma de caixas pendurada no modelo novo no lobby
+      // (era o bloco branco no torso da foto).
+      if (hero.gun) hero.gun.visible = !(hero.detailed && hero.detailed.active);
       // Emotes do passe: aceno, dança, giro e pulo
       if (emote === 'danca') {
         hero.group.position.y = 0.5 + Math.abs(Math.sin(t * 6)) * 0.16;

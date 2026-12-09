@@ -11,6 +11,15 @@ export const MIGRATION_BONUS = 6000; // só p/ save pré-2.0 sem economia2
 
 export const SKINS = [
   {
+    // 5.8.1: personagem NOVO de verdade (modelo GLB animado), como skin
+    // própria — não substitui nenhuma antiga. Grátis e equipada uma vez
+    // na migração; quem trocar volta pras caixas da skin escolhida.
+    id: 'techwear', nome: 'Techwear Novo', emoji: '🧥', preco: 0, tier: 'Novo', detalhado: true,
+    camisa: 0x1c2733, calca: 0x14181f, bone: 0x1c2733, cabelo: 0x3a2a1a,
+    estilo: 'bone', mochila: 0x22303f, colete: 0x10151c, tenis: 0x2b2b30,
+    arma: 0x2b2b30, brilho: 0x21e6ff,
+  },
+  {
     id: 'laranja', nome: 'Laranja Clássico', emoji: '🟧', preco: 0, tier: 'Comum',
     camisa: 0xff7b1c, calca: 0x33566b, bone: 0xff7b1c, cabelo: 0x3a2a1a,
     estilo: 'bone', mochila: 0x8a5a2b, colete: 0x4a4a52, tenis: 0xffffff,
@@ -193,7 +202,7 @@ export function getSkin(id) {
 }
 
 function defaultState() {
-  return { moedas: START_COINS, owned: ['laranja'], equipada: 'laranja', economia2: true, economia34: true };
+  return { moedas: START_COINS, owned: ['laranja', 'techwear'], equipada: 'techwear', economia2: true, economia34: true, techwear581: true };
 }
 
 export function loadShop(storage = globalThis.localStorage) {
@@ -205,12 +214,19 @@ export function loadShop(storage = globalThis.localStorage) {
       ? [...new Set(data.owned.filter((id) => SKINS.some((s) => s.id === id)))]
       : [];
     if (!owned.includes('laranja')) owned.unshift('laranja');
+    if (!owned.includes('techwear')) owned.push('techwear'); // 5.8.1: personagem novo grátis p/ todos
     // Migração 1.4 -> 2.0: bônus único para acompanhar a economia nova.
     const bonus = data.economia2 ? 0 : MIGRATION_BONUS;
     return {
       moedas: Math.max(0, Math.floor(Number(data.moedas) || 0)) + bonus,
       owned,
-      equipada: owned.includes(data.equipada) ? data.equipada : 'laranja',
+      // 5.8.1: equipa o Techwear Novo UMA vez (migração) p/ ver de
+      // imediato; depois a escolha do jogador é respeitada. Moedas e
+      // skins existentes ficam intactas.
+      equipada: data.techwear581
+        ? (owned.includes(data.equipada) ? data.equipada : 'techwear')
+        : 'techwear',
+      techwear581: true,
       economia2: true,
       // 3.4: saldo antigo é mantido integralmente (sem reescala/confisco).
       economia34: true,
