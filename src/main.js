@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.8.1.1.1.1.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.8.1.1.1.1.1';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.8.1.1.1.1.1';
-import { OnlineClient } from './online.js?v=5.8.1.1.1.1.1';
-import { AdminPanel } from './admin.js?v=5.8.1.1.1.1.1';
-import { WaitIsland } from './waitisland.js?v=5.8.1.1.1.1.1';
-import { getTexture } from './textures.js?v=5.8.1.1.1.1.1';
-import { buildWorld } from './world.js?v=5.8.1.1.1.1.1';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.8.1.1.1.1.1';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.8.1.1.1.1.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.8.1.1.1.1.1';
-import { Input } from './input.js?v=5.8.1.1.1.1.1';
-import { Hud } from './hud.js?v=5.8.1.1.1.1.1';
-import { unlockAudio, sfx } from './audio.js?v=5.8.1.1.1.1.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.8.1.1.1.1.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.8.1.1.1.1.1';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.8.1.1.1.1.1';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.8.1.1.1.1.1';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.8.1.1.1.1.1';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.8.1.1.1.1.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.8.2';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.8.2';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.8.2';
+import { OnlineClient } from './online.js?v=5.8.2';
+import { AdminPanel } from './admin.js?v=5.8.2';
+import { WaitIsland } from './waitisland.js?v=5.8.2';
+import { getTexture } from './textures.js?v=5.8.2';
+import { buildWorld } from './world.js?v=5.8.2';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.8.2';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.8.2';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.8.2';
+import { Input } from './input.js?v=5.8.2';
+import { Hud } from './hud.js?v=5.8.2';
+import { unlockAudio, sfx } from './audio.js?v=5.8.2';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.8.2';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.8.2';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.8.2';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.8.2';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.8.2';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.8.2';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -263,7 +263,7 @@ let shotsOnMap = [];
 let airdrops = [];
 let airdropSchedule = [100, 290, 480]; // 2.5: mapa maior
 let airdropPoints = []; // 3.0: pontos semeados do airdrop online
-let camYaw = 0, camPitch = 0.32;
+let camYaw = 0, camPitch = 0.14; // 5.8.2: pitch inicial leve (horizonte reto)
 let prevFiring = false;
 let menuAngle = 0;
 let plane = null; // rota/estado do avião da abertura
@@ -675,7 +675,7 @@ function setupDrop() {
   player.parts.group.visible = player.dropState !== 'plane';
   if (player.dropState !== 'plane') player.parts.group.position.copy(player.pos);
   camYaw = Math.atan2(-dirX, -dirZ);
-  camPitch = 0.42;
+  camPitch = 0.14; // 5.8.2: ao pousar, enquadramento TPS padrão
   planeCamYaw = Math.atan2(-dirX, -dirZ); // câmera ATRÁS do avião (2.5: sinal corrigido; arrastar orbita)
   planeCamPitch = 0.35;
   if (player.dropState === 'plane') player.yaw = camYaw; else camYaw = player.yaw;
@@ -758,6 +758,7 @@ function landCombatant(c) {
     sfx.land();
     camera.near = 0.1; camera.far = 1280; // pousado: near baixo p/ arma/parede perto
     camera.updateProjectionMatrix();
+    camPitch = clamp(camPitch, -0.05, 0.20); // 5.8.2: pouso sem mergulhar a câmera
     prevFiring = input.firing;
   }
 }
@@ -4012,7 +4013,7 @@ function updatePlayer(dt) {
   }
 
   // Câmera atrás do ombro, com colisão simples
-  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.25 - 0.51 * player.crouchT), player.pos.z); // 5.8.1: âncora baixa = corpo inteiro na tela
+  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.60 - 0.45 * player.crouchT), player.pos.z); // 5.8.2: pivô na altura dos olhos/ombros
   const back = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
@@ -4024,13 +4025,13 @@ function updatePlayer(dt) {
   leanT += clamp(wantLean - leanT, -dt * 7, dt * 7);
   player.leanT = leanT;
   recoilKick = Math.max(0, recoilKick - dt * 0.22);
-  const camBack = drivingCar ? drivingCar.stats.camDist : 2.70 - 0.75 * adsT; // 5.8.1: recuo 2,70 / ADS 1,95 — personagem maior, pés visíveis
+  const camBack = drivingCar ? drivingCar.stats.camDist : 2.90 - 0.70 * adsT; // 5.8.2: recuo 2,90 / ADS 2,20
   const desired = head.clone()
     .addScaledVector(back, camBack)
-    .addScaledVector(right, drivingCar ? 0 : 0.55 + 0.40 * adsT + leanT * 0.53) // 5.8.1: ombro 0,55 / ADS 0,95
-    .add(new THREE.Vector3(0, 0.40 + 0.10 * adsT, 0)); // 5.8.1: sobe 0,40 / ADS 0,5
+    .addScaledVector(right, drivingCar ? 0 : 0.65 + 0.30 * adsT + leanT * 0.53) // 5.8.2: ombro 0,65 / ADS 0,95 (personagem à esquerda da mira)
+    .add(new THREE.Vector3(0, 0.35 + 0.15 * adsT, 0)); // 5.8.2: sobe 0,35 / ADS 0,50 (câmera acima da cabeça no ADS)
   // Zoom da mira (luneta da sniper é a maior)
-  const baseFov = camera.aspect < 0.8 ? 71 : 64; // 5.8.1: FOV menor = personagem maior na tela
+  const baseFov = camera.aspect < 0.8 ? 74 : 68; // 5.8.2: FOV TPS padrão
   const zoom = effDef(player).mira || 1.5; // 3.3: mira red dot/2x/4x
   camera.fov = baseFov / (1 + (zoom - 1) * adsT);
   camera.updateProjectionMatrix();
@@ -4047,8 +4048,8 @@ function updatePlayer(dt) {
   if (camera.position.distanceTo(camTarget) > 9 || drivingCar) camera.position.copy(camTarget);
   else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 14));
   if (camera.position.y < 0.45) camera.position.y = 0.45;
-  const pitchEff = camPitch - recoilKick; // coice sobe a mira de leve; 5.8.1: lookAt -0,40 = pés fora da HUD
-  const lookAt = head.clone().add(new THREE.Vector3(-Math.sin(camYaw) * Math.cos(pitchEff), -Math.sin(pitchEff) - 0.40, -Math.cos(camYaw) * Math.cos(pitchEff)).multiplyScalar(12));
+  const pitchEff = camPitch - recoilKick; // coice sobe a mira de leve; 5.8.2: lookAt neutro (sem mergulho)
+  const lookAt = head.clone().add(new THREE.Vector3(-Math.sin(camYaw) * Math.cos(pitchEff), -Math.sin(pitchEff), -Math.cos(camYaw) * Math.cos(pitchEff)).multiplyScalar(12));
   camera.lookAt(lookAt);
   if (leanT) camera.rotateZ(-leanT * 0.055);
 
@@ -4763,7 +4764,7 @@ function animate() {
 
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
-  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 71 : 64;
+  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 74 : 68; // 5.8.2
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
