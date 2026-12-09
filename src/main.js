@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.6';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.6';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.6';
-import { OnlineClient } from './online.js?v=5.6';
-import { AdminPanel } from './admin.js?v=5.6';
-import { WaitIsland } from './waitisland.js?v=5.6';
-import { getTexture } from './textures.js?v=5.6';
-import { buildWorld } from './world.js?v=5.6';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel } from './character.js?v=5.6';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.6';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.6';
-import { Input } from './input.js?v=5.6';
-import { Hud } from './hud.js?v=5.6';
-import { unlockAudio, sfx } from './audio.js?v=5.6';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.6';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.6';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.6';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.6';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.6';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.6';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.7';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.7';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.7';
+import { OnlineClient } from './online.js?v=5.7';
+import { AdminPanel } from './admin.js?v=5.7';
+import { WaitIsland } from './waitisland.js?v=5.7';
+import { getTexture } from './textures.js?v=5.7';
+import { buildWorld } from './world.js?v=5.7';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.7';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.7';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.7';
+import { Input } from './input.js?v=5.7';
+import { Hud } from './hud.js?v=5.7';
+import { unlockAudio, sfx } from './audio.js?v=5.7';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.7';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.7';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.7';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.7';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.7';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.7';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -55,6 +55,7 @@ saveProgress(progressState);
 let matchTrack = { lootRaro: 0, lootCidade: 0, dirigirSeg: 0, boss: 0 };
 let cityAmbAcc = 0;
 const lobby = buildLobby(scene, getSkin(shopState.equipada)); // lobby 3D com a skin equipada
+preloadDetailedCharacter(); // 5.7: modelo animado carrega em 2º plano (fallback = caixas)
 lobby.setEmote(passState.emote);
 const hud = new Hud();
 
@@ -396,6 +397,7 @@ function nearestHouseDoor(x, z) {
 // da GPU e são recriadas no próximo desenho — sem vazamento entre partidas.
 function disposeObject(root) {
   root.traverse((obj) => {
+    if (obj.userData && obj.userData.detailedShared) return; // 5.7: geometria/textura do template detalhado são reutilizadas
     if (obj.geometry) obj.geometry.dispose();
     const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
     for (const m of mats) {
@@ -3275,7 +3277,8 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   if (c.pos.y <= g) { c.pos.y = g; c.velY = 0; }
   // Visual
   c.walkPhase += dt * (moving > 0 ? moving * 1.7 : 0);
-  const bob = moving > 0 ? Math.abs(Math.sin(c.walkPhase)) * 0.09 : 0; // 2.3: balanço de corrida
+  const detailedOn = !!(c.parts.detailed && c.parts.detailed.active); // 5.7
+  const bob = !detailedOn && moving > 0 ? Math.abs(Math.sin(c.walkPhase)) * 0.09 : 0; // 2.3: balanço de corrida (animação já balança)
   c.parts.group.position.set(c.pos.x, c.pos.y + bob, c.pos.z);
   c.parts.group.rotation.y = c.yaw;
   // Animação 1.4: pernas/braço alternando ao correr, pose no ar ao pular
@@ -3300,7 +3303,8 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   // 2.2: pose de agachar (corpo abaixa, pernas dobram) e de mirar (ADS:
   // arma sobe para o centro). Escala Y do modelo acompanha a hitbox.
   if (c.parts.baseScale) {
-    c.parts.group.scale.y = c.parts.baseScale * (1 - 0.34 * c.crouchT);
+    // 5.7: com modelo detalhado quem abaixa é a animação crouch, sem esmagar.
+    c.parts.group.scale.y = c.parts.baseScale * (detailedOn ? 1 : 1 - 0.34 * c.crouchT);
   }
   if (c.slideT > 0 && !airborne) {
     // Pose de slide: pernas pra frente, tronco inclinado pra trás.
@@ -3315,10 +3319,20 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
     c.parts.torso.rotation.x = 0;
   }
   if (c.parts.torso) c.parts.torso.rotation.z = -(c.leanT || 0) * 0.20; // lean
-  if (c.isPlayer && c.parts.gun) {
+  if (c.isPlayer && c.parts.gun && !detailedOn) {
     const aimK = adsT;
     c.parts.gun.position.set(0.42 - 0.3 * aimK, 1.36 + 0.16 * aimK, -0.58 - 0.12 * aimK);
     c.parts.armL.rotation.x = c.parts.armL.rotation.x * (1 - aimK) + (-1.15) * aimK;
+  }
+  // 5.7: animação do modelo detalhado conforme o estado.
+  if (detailedOn) {
+    let mode = 'idle';
+    if (airborne || c.dropState === 'falling' || c.dropState === 'chute') mode = 'jump';
+    else if (c.slideT > 0 || c.crouchT > 0.5) mode = 'crouch';
+    else if (c.recoilT > 0.02) mode = 'fire';
+    else if (c.isPlayer && adsT > 0.35) mode = 'aim';
+    else if (moving > 0.5) mode = 'run';
+    updateDetailed(c.parts, dt, mode, moving);
   }
   if (!c.isPlayer) {
     // Longe demais nem desenha o boneco (49 bots x 7 peças = muito draw call);
@@ -3327,7 +3341,7 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
     c.parts.group.visible = c.alive && dPlayer < 210;
     // 3.2 LOD: detalhe do personagem só até 48 m.
     const wantDetail = dPlayer < 48;
-    if (c.parts.detailOn !== wantDetail && c.parts.detailParts) {
+    if (!detailedOn && c.parts.detailOn !== wantDetail && c.parts.detailParts) {
       c.parts.detailOn = wantDetail;
       for (const part of c.parts.detailParts) part.visible = wantDetail;
     }
@@ -4357,7 +4371,8 @@ function syncNetVisual(c, dt) {
     syncVehicle(car);
   }
   c.walkPhase += dt * (speed > 0.4 ? Math.min(speed, 8) * 1.7 : 0);
-  const bob = speed > 0.4 && c.dropState === 'landed' ? Math.abs(Math.sin(c.walkPhase)) * 0.09 : 0;
+  const detailedOn = !!(c.parts.detailed && c.parts.detailed.active); // 5.7
+  const bob = !detailedOn && speed > 0.4 && c.dropState === 'landed' ? Math.abs(Math.sin(c.walkPhase)) * 0.09 : 0;
   c.parts.group.position.set(c.pos.x, c.pos.y + bob, c.pos.z);
   c.parts.group.rotation.y = c.yaw;
   c.parts.group.rotation.x = c.dropState === 'falling' ? -0.95 : c.dropState === 'chute' ? -0.12 : 0;
@@ -4379,13 +4394,21 @@ function syncNetVisual(c, dt) {
     }
     if (c.recoilT > 0) c.recoilT -= dt;
     c.parts.armR.rotation.x = -1.25 + (c.recoilT > 0 ? c.recoilT * 1.6 : 0);
-    if (c.parts.baseScale) c.parts.group.scale.y = c.parts.baseScale * (1 - 0.34 * c.crouchT);
+    if (c.parts.baseScale) c.parts.group.scale.y = c.parts.baseScale * (detailedOn ? 1 : 1 - 0.34 * c.crouchT);
     if (c.parts.torso) c.parts.torso.rotation.x = 0.38 * c.crouchT;
   }
   const dPlayer = distXZ(c.pos, player.pos);
   c.parts.group.visible = c.alive && !driving && c.dropState !== 'plane' && dPlayer < 260;
+  if (detailedOn) {
+    let mode = 'idle';
+    if (c.dropState !== 'landed') mode = 'jump';
+    else if (c.crouchT > 0.5) mode = 'crouch';
+    else if (c.recoilT > 0.02) mode = 'fire';
+    else if (speed > 0.5) mode = 'run';
+    updateDetailed(c.parts, dt, mode, speed);
+  }
   const wantDetail = dPlayer < 48;
-  if (c.parts.detailOn !== wantDetail && c.parts.detailParts) {
+  if (!detailedOn && c.parts.detailOn !== wantDetail && c.parts.detailParts) {
     c.parts.detailOn = wantDetail;
     for (const part of c.parts.detailParts) part.visible = wantDetail;
   }
@@ -4402,6 +4425,36 @@ function syncNetVisual(c, dt) {
       c.parts.hpSprite.scale.x = 1.1 * clamp(c.hp / PLAYER_HP, 0, 1);
       c.parts.hpSprite.material.color.setHex(c.hp > 45 ? 0x37d67a : 0xe03c31);
     }
+  }
+}
+
+// 5.7: pool do modelo detalhado — jogador sempre; até 10 bots mais
+// próximos num raio de 70 m (6 se a qualidade adaptativa caiu). Longe
+// continua caixas. Reavalia a cada 0,4 s; clones são reutilizados.
+let detailedPoolAcc = 1;
+function updateDetailedPool(dt) {
+  if (!detailedReady() || !player) return;
+  if (player.alive) enableDetailed(player.parts);
+  // Queda de paraquedas/morte: moveCombatant não roda, avança aqui.
+  if (player.parts.detailed && player.parts.detailed.active
+      && (player.dropState !== 'landed' || !player.alive)) {
+    updateDetailed(player.parts, dt, player.alive ? 'jump' : 'idle', 0);
+  }
+  detailedPoolAcc += dt;
+  if (detailedPoolAcc < 0.4) return;
+  detailedPoolAcc = 0;
+  const limit = qualityLevel >= 2 ? 6 : 10;
+  const near = [];
+  for (const b of bots) {
+    if (!b.alive || b.dropState === 'plane') continue;
+    const d = distXZ(b.pos, viewPos());
+    if (d < 70) near.push([d, b]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  const chosen = new Set(near.slice(0, limit).map(([, b]) => b));
+  for (const b of bots) {
+    if (chosen.has(b)) enableDetailed(b.parts);
+    else if (b.parts.detailed && b.parts.detailed.active) disableDetailed(b.parts);
   }
 }
 
@@ -4608,6 +4661,7 @@ function animate() {
       }
     }
     if (player) {
+      updateDetailedPool(dt); // 5.7
       if (gameState === 'spectate') updateSpectate(dt);
       else if (gameState === 'playing' && player.alive && player.dropState !== 'landed') updatePlayerDrop(dt);
       else if (gameState === 'playing' && player.alive) updatePlayer(dt);
@@ -5527,6 +5581,9 @@ window.ILHA = {
   get adminFx() { return adminFx; },
   onAdminMsg, syncGunModel,
   get waitIsland() { return waitIsland; },
+  get lobby() { return lobby; }, // 5.7 validação headless
+  get detailedPoolAcc() { return detailedPoolAcc; },
+  updateDetailedPool, // 5.7 validação headless
   get netFrozen() { return netFrozen; },
   get spectateTarget() { return spectateTarget; },
   get bigMapOpen() { return bigMapOpen; }, openBigMap, closeBigMap, drawBigMap, returnToLobby, startOnlineMatch,

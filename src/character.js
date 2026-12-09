@@ -10,7 +10,7 @@
 export const CHAR_HEIGHT = 2.10;
 export const CHAR_SCALE = 1.05;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=5.6';
+import { getTexture } from './textures.js?v=5.7';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.68, 0.78, 0.38); // 4.0 ombros heroicos
@@ -583,7 +583,17 @@ export function makeCharacter(shirtColor, isPlayer = false, name = '', visualSca
     while (p) { if (estiloSet.has(p)) { inEstilo = true; break; } p = p.parent; }
     if (!inEstilo && o !== glasses) detailParts.push(o);
   });
-  const parts = { group, legL, legR, torso, head, armL, armR, gun, gunParts, gunAccentMat, weaponId: null, mats, estilos, santaParts, charParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale };
+  // 5.7: malhas do boneco de caixas (tudo menos arma, sombra de contato
+  // e sprites) — escondidas quando o modelo detalhado assume, e
+  // restauradas exatamente como estavam se ele sair (fallback).
+  const boxMeshes = [];
+  group.traverse((o) => {
+    if (!o.isMesh || o === blob) return;
+    let p = o.parent, inGun = false;
+    while (p) { if (p === gun) { inGun = true; break; } p = p.parent; }
+    if (!inGun) boxMeshes.push(o);
+  });
+  const parts = { group, legL, legR, torso, head, armL, armR, gun, gunParts, gunAccentMat, weaponId: null, mats, estilos, santaParts, charParts, glasses, hpSprite, nameSprite, detailParts, detailOn: true, baseScale: CHAR_SCALE * visualScale, boxMeshes, detailed: null, wantDetailed: false };
   setWeaponModel(parts, 'pistola');
   if (skin) applySkinToCharacter(parts, skin);
   return parts;
@@ -642,7 +652,7 @@ export function setWeaponModel(parts, weaponId) {
   g.bell.visible = extra === 'bell';
   g.crystal.visible = extra === 'crystal';
   if (g.crystal.visible) g.crystal.material.color.setHex(accent);
-  parts.gun.position.z = -0.42 - 0.16 * bodyZ;
+  if (!(parts.detailed && parts.detailed.active)) parts.gun.position.z = -0.42 - 0.16 * bodyZ; // 5.7: no osso da mão a posição é fixa
 }
 
 // Recolore o personagem com uma skin da loja (lobby e partida).
@@ -681,6 +691,17 @@ export function applySkinToCharacter(parts, skin) {
 // só no jogador, na primeira chamada; bots nunca chamam isto.
 export function setCharacterAdsFade(parts, adsT) {
   if (!parts) return;
+  // 5.7: modelo detalhado some inteiro no ADS (material próprio da
+  // instância) — cabeça/capuz nunca tampam a mira.
+  if (parts.detailed && parts.detailed.active) {
+    const op = 1 - 0.88 * Math.max(0, Math.min(1, adsT));
+    for (const m of parts.detailed.materials) {
+      m.transparent = true;
+      m.opacity = op;
+      m.depthWrite = op > 0.6;
+    }
+    return;
+  }
   if (!parts._adsFade) {
     const meshes = [];
     const collect = (root) => root && root.traverse((o) => { if (o.isMesh) meshes.push(o); });
@@ -699,4 +720,158 @@ export function setCharacterAdsFade(parts, adsT) {
     o.material.opacity = op;
     o.material.depthWrite = op > 0.6;
   }
+}
+
+// ---------- 5.7: personagem detalhado animado (GLB do Mixamo) ----------
+// Carrega em segundo plano sem travar o jogo: até ficar pronto (ou se
+// falhar) vale o boneco de caixas. O asset vai em base64
+// (assets/personagem.glb.b64) porque a publicação pelo conector do
+// GitHub só aceita arquivos de texto — decodifica aqui e usa
+// GLTFLoader.parse. Clones skinned via SkeletonUtils compartilham
+// geometria/textura; material é clonado por instância (fade do ADS).
+let detailedState = 'idle'; // idle | loading | ready | failed
+let detailedTemplate = null;
+let detailedClips = null;
+let skeletonClone = null;
+const detailedQueue = new Set();
+
+export function detailedReady() { return detailedState === 'ready'; }
+
+export function preloadDetailedCharacter() {
+  if (detailedState !== 'idle') return;
+  detailedState = 'loading';
+  (async () => {
+    try {
+      const [{ GLTFLoader }, skel] = await Promise.all([
+        import('three/addons/loaders/GLTFLoader.js'),
+        import('three/addons/utils/SkeletonUtils.js'),
+      ]);
+      skeletonClone = skel.clone;
+      const url = new URL('../assets/personagem.glb.b64?v=5.7', import.meta.url);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('asset ' + res.status);
+      const b64 = (await res.text()).replace(/\s+/g, '');
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const gltf = await new Promise((resolve, reject) => {
+        new GLTFLoader().parse(bytes.buffer, '', resolve, reject);
+      });
+      detailedTemplate = gltf.scene;
+      detailedClips = gltf.animations;
+      detailedState = 'ready';
+      for (const parts of [...detailedQueue]) {
+        detailedQueue.delete(parts);
+        if (parts.wantDetailed) enableDetailed(parts);
+      }
+    } catch (err) {
+      detailedState = 'failed'; // fallback total: caixas para sempre
+      detailedQueue.clear();
+      console.warn('[5.7] personagem detalhado indisponível, usando caixas:', err);
+    }
+  })();
+}
+
+function buildDetailed(parts) {
+  const root = skeletonClone(detailedTemplate);
+  root.rotation.y = Math.PI; // modelo olha +Z; frente do jogo é -Z local
+  const materials = [];
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.frustumCulled = false; // skinned: bounding sphere do bind pose engana
+      o.material = o.material.clone();
+      o.userData.detailedShared = true; // geometria/textura do template: não descartar
+      materials.push(o.material);
+    }
+  });
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = {};
+  for (const clip of detailedClips) {
+    const action = mixer.clipAction(clip);
+    action.enabled = true;
+    actions[clip.name] = action;
+  }
+  if (actions.jump) { actions.jump.setLoop(THREE.LoopOnce); actions.jump.clampWhenFinished = true; }
+  if (actions.fire) { actions.fire.setLoop(THREE.LoopOnce); actions.fire.clampWhenFinished = true; }
+  const handBone = root.getObjectByName('mixamorigRightHand') || null;
+  return { root, mixer, actions, materials, handBone, current: null, active: false };
+}
+
+// Liga o modelo detalhado neste personagem (cria o clone na 1ª vez e
+// reutiliza depois). Se o asset ainda não chegou, entra na fila e liga
+// sozinho quando ficar pronto — enquanto isso, caixas.
+export function enableDetailed(parts) {
+  if (!parts) return false;
+  parts.wantDetailed = true;
+  if (detailedState !== 'ready') {
+    if (detailedState === 'idle') preloadDetailedCharacter();
+    if (detailedState === 'loading') detailedQueue.add(parts);
+    return false;
+  }
+  if (!parts.detailed) parts.detailed = buildDetailed(parts);
+  const d = parts.detailed;
+  if (d.active) return true;
+  d.active = true;
+  for (const o of parts.boxMeshes) {
+    o.userData._boxVisible = o.visible;
+    o.visible = false;
+  }
+  parts.group.add(d.root);
+  d.root.visible = true;
+  // Arma no osso da mão direita: orientação calibrada na pose de mira
+  // (cano para a frente do personagem); nas outras poses segue a mão.
+  if (parts.gun && d.handBone) {
+    const q = new THREE.Quaternion(0.3629, 0.6597, -0.5398, 0.3764);
+    parts.gun.quaternion.copy(q);
+    parts.gun.position.copy(new THREE.Vector3(0, -0.04, 0.08).applyQuaternion(q));
+    parts.gun.scale.setScalar(1);
+    d.handBone.add(parts.gun);
+  }
+  if (!d.current && d.actions.idle) {
+    d.current = 'idle';
+    d.actions.idle.reset().play();
+  }
+  return true;
+}
+
+export function disableDetailed(parts) {
+  if (!parts) return;
+  parts.wantDetailed = false;
+  detailedQueue.delete(parts);
+  const d = parts.detailed;
+  if (!d || !d.active) return;
+  d.active = false;
+  d.root.visible = false;
+  for (const o of parts.boxMeshes) o.visible = o.userData._boxVisible !== false;
+  // Arma volta para o grupo, na posição clássica das caixas.
+  if (parts.gun && parts.gun.parent !== parts.group) {
+    parts.group.add(parts.gun);
+    parts.gun.quaternion.identity();
+    parts.gun.position.set(0.42, 1.36, -0.58);
+    parts.gun.scale.setScalar(1);
+    parts.weaponId = null; // força setWeaponModel a reaplicar o z
+  }
+  for (const m of d.materials) { m.opacity = 1; m.transparent = false; m.depthWrite = true; }
+}
+
+// Avança o mixer e troca de animação com crossFade curto.
+// mode: idle | run | jump | crouch | aim | fire. speed = m/s (run).
+export function updateDetailed(parts, dt, mode, speed = 0) {
+  const d = parts && parts.detailed;
+  if (!d || !d.active) return;
+  const next = d.actions[mode] ? mode : 'idle';
+  if (next !== d.current) {
+    const from = d.current ? d.actions[d.current] : null;
+    const to = d.actions[next];
+    to.reset();
+    to.setEffectiveWeight(1);
+    to.play();
+    if (from && from !== to) from.crossFadeTo(to, next === 'fire' ? 0.05 : 0.16, false);
+    d.current = next;
+  }
+  if (next === 'run') {
+    d.actions.run.timeScale = Math.max(0.7, Math.min(1.55, speed / 5.2));
+  }
+  d.mixer.update(dt);
 }

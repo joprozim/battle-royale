@@ -2,8 +2,8 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter, applySkinToCharacter } from './character.js?v=5.6';
-import { makeBuggyMesh } from './vehicles.js?v=5.6';
+import { makeCharacter, applySkinToCharacter, enableDetailed, updateDetailed } from './character.js?v=5.7';
+import { makeBuggyMesh } from './vehicles.js?v=5.7';
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05, ...opts });
 export const LOBBY_POS = { x: 0, z: 742 }; // praia sul do mapa 1700 (2.5)
@@ -261,6 +261,10 @@ export function buildLobby(scene, skin = null) {
     setVisible(v) { g.visible = v; },
     update(dt) {
       t += dt;
+      // 5.7: herói detalhado idle no lobby (liga quando o asset chega;
+      // emotes de braço das caixas ficam escondidos, giro/pulo do grupo ficam).
+      enableDetailed(hero);
+      updateDetailed(hero, dt, emote === 'pulo' ? 'jump' : 'idle', 0);
       // Emotes do passe: aceno, dança, giro e pulo
       if (emote === 'danca') {
         hero.group.position.y = 0.5 + Math.abs(Math.sin(t * 6)) * 0.16;
