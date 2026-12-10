@@ -5,8 +5,8 @@
 // sem armas, sem tiro — só esperar o avião. Cena separada e leve;
 // avatares detalhados limitados (humanos primeiro, bots completam).
 import * as THREE from 'three';
-import { makeCharacter, enableDetailed, updateDetailed } from './character.js?v=5.9.1';
-import { getSkin } from './shop.js?v=5.9.1';
+import { makeCharacter, enableDetailed, updateDetailed } from './character.js?v=5.9.2';
+import { getSkin } from './shop.js?v=5.9.2';
 
 const MAX_AVATARS = 56;
 const BOT_COLORS = [0xe74c3c, 0x3498db, 0x9b59b6, 0x1abc9c, 0xf1c40f, 0xe67e22, 0xec87bf, 0x2ecc71];

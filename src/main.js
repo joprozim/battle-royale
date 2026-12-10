@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.9.1';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.9.1';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.9.1';
-import { OnlineClient } from './online.js?v=5.9.1';
-import { AdminPanel } from './admin.js?v=5.9.1';
-import { WaitIsland } from './waitisland.js?v=5.9.1';
-import { getTexture } from './textures.js?v=5.9.1';
-import { buildWorld } from './world.js?v=5.9.1';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.9.1';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.9.1';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.9.1';
-import { Input } from './input.js?v=5.9.1';
-import { Hud } from './hud.js?v=5.9.1';
-import { unlockAudio, sfx } from './audio.js?v=5.9.1';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.9.1';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.9.1';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.9.1';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.9.1';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.9.1';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.9.1';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.9.2';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.9.2';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.9.2';
+import { OnlineClient } from './online.js?v=5.9.2';
+import { AdminPanel } from './admin.js?v=5.9.2';
+import { WaitIsland } from './waitisland.js?v=5.9.2';
+import { getTexture } from './textures.js?v=5.9.2';
+import { buildWorld } from './world.js?v=5.9.2';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.9.2';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.9.2';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.9.2';
+import { Input } from './input.js?v=5.9.2';
+import { Hud } from './hud.js?v=5.9.2';
+import { unlockAudio, sfx } from './audio.js?v=5.9.2';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.9.2';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.9.2';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.9.2';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.9.2';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.9.2';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.9.2';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -145,7 +145,7 @@ function loadDesertKits() {
       const templates = {};
       // 5.9.1: dois assets (kits CC0 + Shuriken), carregados em paralelo.
       await Promise.all(['deserto-kits', 'deserto-shuriken'].map(async (asset) => {
-        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=5.9.1`, import.meta.url));
+        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=5.9.2`, import.meta.url));
         if (!res.ok) throw new Error('asset ' + res.status);
         const bin = atob((await res.text()).replace(/\s+/g, ''));
         const bytes = new Uint8Array(bin.length);
@@ -3948,32 +3948,49 @@ function updateBot(bot, dt) {
   }
 }
 
-// Assistência de mira suave (só celular, só enquanto atira): puxa a mira
-// devagar para o tronco do bot mais próximo do centro da tela. Não trava,
-// não mira na cabeça e some se o jogador arrastar para longe.
-function applyAimAssist(dt) {
-  const head = { x: player.pos.x, y: player.pos.y + 1.60, z: player.pos.z }; // 5.8.1: olho
+// Assistência de mira suave (só celular, só enquanto atira/mira): puxa a
+// mira devagar para o tronco do bot mais próximo do centro da tela. Não
+// trava duro, não mira na cabeça e some se o jogador arrastar para longe.
+// 5.9.2: o alvo é calculado para o RAIO DA MIRA (câmera deslocada no
+// ombro, convergindo a 12 m à frente do olho), não para o eixo do
+// personagem. Antes (eixo + 0,10 rad de pitch fixo) a mira era empurrada
+// para fora do bot: erro de 4,4° a 10 m e 7,5° a 50 m (2,6 m pro lado e
+// 6,4 m abaixo do peito), pior quanto mais longe — relato do usuário.
+function applyAimAssist(dt, lookMag = 0) {
+  const eyeY = 1.60 - 0.45 * player.crouchT;
+  const head = { x: player.pos.x, y: player.pos.y + eyeY, z: player.pos.z };
+  // Mesma geometria da câmera em updatePlayer (ombro/recuo/elevação).
+  const camBack = 2.90 - 0.70 * adsT;
+  const shoulder = 0.65 + 0.30 * adsT + leanT * 0.53;
+  const elev = 0.35 + 0.15 * adsT;
+  const CONV = 12; // distância de convergência do lookAt
   let best = null;
   for (const bot of targetList) {
     if (!bot.alive || bot.dropState !== 'landed') continue;
-    const chest = { x: bot.pos.x, y: bot.pos.y + (bot.isBoss ? 2.2 : 1.07), z: bot.pos.z }; // 5.8.1
+    const chestY = bot.isBoss ? 2.2 : 1.07 - 0.35 * (bot.crouchT || 0);
+    const chest = { x: bot.pos.x, y: bot.pos.y + chestY, z: bot.pos.z };
     const dx = chest.x - head.x, dy = chest.y - head.y, dz = chest.z - head.z;
     const horiz = Math.hypot(dx, dz);
     if (horiz < 3 || horiz > 75) continue;
-    const wantYaw = Math.atan2(-dx, -dz);
+    // Yaw/pitch que colocam o crosshair (raio da câmera) no peito:
+    // compensa o ombro lateral e a elevação da câmera na convergência.
+    const wantYaw = Math.atan2(-dx, -dz)
+      - shoulder * (horiz - CONV) / (horiz * (CONV + camBack));
     let yawDiff = wantYaw - camYaw;
     while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
     while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-    // +0.10 compensa o deslocamento vertical da câmera sobre o ombro.
-    const wantPitch = Math.atan2(-dy, horiz) + 0.10;
+    const sinPitch = (elev * (CONV - horiz) / (CONV + camBack) - dy) / horiz;
+    const wantPitch = Math.asin(clamp(sinPitch, -0.9, 0.9));
     const pitchDiff = wantPitch - camPitch;
     const angle = Math.hypot(yawDiff, pitchDiff);
-    if (angle > 0.16 || angle < 0.008) continue;
+    if (angle > 0.16 || angle < 0.002) continue;
     if (!hasLineOfSight(head, chest, collidersAlongSegment(head, chest))) continue;
     if (!best || angle < best.angle) best = { angle, yawDiff, pitchDiff };
   }
   if (!best) return;
-  const step = Math.min(best.angle, best.angle * 5 * dt, 1.0 * dt);
+  // Arrastando forte = jogador no comando: assist afrouxa em vez de brigar.
+  const grip = clamp(1 - lookMag / 26, 0.2, 1);
+  const step = Math.min(best.angle, best.angle * 7 * dt, 1.3 * dt) * grip;
   const k = step / best.angle;
   camYaw += best.yawDiff * k;
   camPitch = clamp(camPitch + best.pitchDiff * k, -0.85, 1.05);
@@ -4142,7 +4159,7 @@ function updatePlayer(dt) {
   const sens = (input.isTouch ? 0.0039 : 0.0023) * (1 - 0.45 * adsT);
   camYaw -= look.dx * sens;
   camPitch = clamp(camPitch + look.dy * sens, -0.85, 1.05);
-  if (input.isTouch && (input.firing || (autoFireAim && adsT > 0.35)) && player.alive) applyAimAssist(dt);
+  if (input.isTouch && (input.firing || (autoFireAim && adsT > 0.35)) && player.alive) applyAimAssist(dt, Math.hypot(look.dx, look.dy));
 
   const mv = input.moveVector();
   const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
