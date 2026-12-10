@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=5.8.2">
+<link rel="stylesheet" href="styles.css?v=5.9">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
@@ -227,6 +227,10 @@
   </div>
 
   <div id="lobby-bottom">
+    <div id="map-select" role="group" aria-label="Escolher mapa">
+      <button type="button" class="map-btn" data-map="ilha">🏝️ Ilha Laranja</button>
+      <button type="button" class="map-btn" data-map="deserto">🏜️ Deserto Laranja</button>
+    </div>
     <div id="mode-card">
       <div id="mode-name">🏆 BATTLE ROYALE</div>
       <div id="mode-detail">Ilha 1700×1700 · 100 jogadores · bots pros 🤖</div>
@@ -235,7 +239,7 @@
     <button id="btn-play">▶ JOGAR SOLO</button>
     <button id="btn-online">🌐 ONLINE</button>
   </div>
-  <div id="lobby-version">Versão 5.8.2 · câmera nova</div>
+  <div id="lobby-version">Versão 5.9 · mapa Deserto Laranja</div>
 </div>
 
 
@@ -292,6 +296,6 @@
 <div id="loading" class="hidden">Carregando a ilha…</div>
 <div id="fade" aria-hidden="true"></div>
 
-<script type="module" src="src/main.js?v=5.8.2"></script>
+<script type="module" src="src/main.js?v=5.9"></script>
 </body>
 </html>

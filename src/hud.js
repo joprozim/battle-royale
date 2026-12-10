@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS, CITY } from './config.js?v=5.8.2';
+import { MAP_RADIUS, CITY } from './config.js?v=5.9';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -295,8 +295,9 @@ export class Hud {
     const scale = S / (MAP_RADIUS * 2.15);
     const toMap = (x, z) => [S / 2 + x * scale, S / 2 + z * scale];
     ctx.clearRect(0, 0, S, S);
-    // Ilha
-    ctx.fillStyle = '#67b34d';
+    // Ilha / Deserto (5.9)
+    const desertMap = this.mapId === 'deserto';
+    ctx.fillStyle = desertMap ? '#eec98e' : '#67b34d';
     ctx.beginPath();
     ctx.arc(S / 2, S / 2, MAP_RADIUS * scale, 0, Math.PI * 2);
     ctx.fill();
@@ -304,7 +305,7 @@ export class Hud {
     {
       const [cx0, cy0] = toMap(CITY.minX, CITY.minZ);
       const [cx1, cy1] = toMap(CITY.maxX, CITY.maxZ);
-      ctx.fillStyle = 'rgba(120,130,140,.85)';
+      ctx.fillStyle = desertMap ? 'rgba(150,110,80,.9)' : 'rgba(120,130,140,.85)';
       ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
       ctx.strokeStyle = 'rgba(255,255,255,.35)';
       ctx.lineWidth = 1;
@@ -319,8 +320,9 @@ export class Hud {
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('🏙️ NOVA', (cx0 + cx1) / 2, cy0 + 11);
-      ctx.fillText('LARANJA', (cx0 + cx1) / 2, cy0 + 22);
+      ctx.fillText(desertMap ? '🏭 REFI-' : '🏙️ NOVA', (cx0 + cx1) / 2, cy0 + 11);
+      ctx.fillText(desertMap ? 'NARIA' : 'LARANJA', (cx0 + cx1) / 2, cy0 + 22);
+      if (desertMap) { ctx.font = '900 9px system-ui, sans-serif'; const [ox, oy] = toMap(36, 36); ctx.fillText('🌴 OÁSIS', ox, oy); }
     }
     // Zona atual
     const [zx, zy] = toMap(zone.x, zone.z);

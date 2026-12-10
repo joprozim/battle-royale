@@ -85,3 +85,9 @@ O workflow [`.github/workflows/ios-ipa.yml`](.github/workflows/ios-ipa.yml) empa
 - Mais armas, granadas e veículos
 - Modelos/animação mais caprichados
 - Multiplayer real (exige servidor; hoje é solo contra bots)
+
+## Créditos de assets (mapa Deserto Laranja, 5.9)
+
+- **KayKit: City Builder Bits** — Kay Lousberg (kaylousberg.com), licença CC0.
+- **Low Poly City Kit** — github.com/kayquer/kit-cidade-lowpoly, licença CC0.
+- Personagem detalhado: gerado via Triverse (CC BY) + animações Mixamo.

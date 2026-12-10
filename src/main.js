@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.8.2';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.8.2';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.8.2';
-import { OnlineClient } from './online.js?v=5.8.2';
-import { AdminPanel } from './admin.js?v=5.8.2';
-import { WaitIsland } from './waitisland.js?v=5.8.2';
-import { getTexture } from './textures.js?v=5.8.2';
-import { buildWorld } from './world.js?v=5.8.2';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.8.2';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.8.2';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.8.2';
-import { Input } from './input.js?v=5.8.2';
-import { Hud } from './hud.js?v=5.8.2';
-import { unlockAudio, sfx } from './audio.js?v=5.8.2';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.8.2';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.8.2';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.8.2';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.8.2';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.8.2';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.8.2';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.9';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.9';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.9';
+import { OnlineClient } from './online.js?v=5.9';
+import { AdminPanel } from './admin.js?v=5.9';
+import { WaitIsland } from './waitisland.js?v=5.9';
+import { getTexture } from './textures.js?v=5.9';
+import { buildWorld } from './world.js?v=5.9';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.9';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.9';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.9';
+import { Input } from './input.js?v=5.9';
+import { Hud } from './hud.js?v=5.9';
+import { unlockAudio, sfx } from './audio.js?v=5.9';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.9';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.9';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.9';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.9';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.9';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.9';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -38,7 +38,127 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1500);
-const world = buildWorld(scene);
+// 5.9: dois mapas em grupos — só o escolhido renderiza; layout/colisores
+// idênticos (mesma seed), então online sincroniza sem tocar no servidor.
+let selectedMap = 'ilha';
+try { if (localStorage.getItem('ilha-mapa') === 'deserto') selectedMap = 'deserto'; } catch { /* padrão ilha */ }
+let currentMap = selectedMap;
+const worlds = {};
+for (const id of ['ilha', 'deserto']) {
+  const group = new THREE.Group();
+  group.visible = id === currentMap;
+  scene.add(group);
+  worlds[id] = buildWorld(group, undefined, id);
+  worlds[id].group = group;
+}
+let world = worlds[currentMap];
+const MAP_SKY = { ilha: 0xcfe9f4, deserto: 0xf2cf9e };
+function applyMapSky() {
+  scene.background = new THREE.Color(MAP_SKY[currentMap]);
+  scene.fog = new THREE.Fog(MAP_SKY[currentMap], currentMap === 'deserto' ? 420 : 460, 1650);
+}
+applyMapSky();
+// 5.9 peças baixadas (CC0): KayKit City Builder Bits (Kay Lousberg) +
+// Low Poly City Kit (kayquer/kit-cidade-lowpoly), mescladas num GLB leve
+// (assets/deserto-kits.glb.b64, ~1,4 MB). Visual carrega sob demanda ao
+// escolher o deserto; colisores/loot entram já (online igual p/ todos).
+const KIT_PLACEMENTS = [
+  // Vila Adobe (-140,140): prédios KayKit em volta da praça seca
+  ['kaykit_building_A_withoutBase', -162, 122, 0.4, 6], ['kaykit_building_B_withoutBase', -140, 116, 0, 6],
+  ['kaykit_building_C_withoutBase', -118, 122, -0.4, 6], ['kaykit_building_D_withoutBase', -164, 148, 1.2, 6],
+  ['kaykit_building_E_withoutBase', -116, 148, -1.2, 6], ['kaykit_building_F_withoutBase', -152, 166, 2.6, 6],
+  ['kaykit_building_G_withoutBase', -128, 166, -2.6, 6], ['kaykit_building_H_withoutBase', -140, 140, 0.8, 5],
+  ['kaykit_watertower', -104, 132, 0, 14], ['kaykit_streetlight', -150, 132, 0, 6],
+  ['kaykit_streetlight', -130, 132, 0, 6], ['kaykit_dumpster', -124, 156, 0.5, 5],
+  ['kaykit_bench', -146, 152, 0, 6], ['kaykit_box_A', -134, 150, 0.3, 6], ['kaykit_box_B', -132, 152, 1, 6],
+  // Refinaria anexa (520,-300) + posto na estrada (300,60)
+  ['cidade_silos_graos', 500, -316, 0.3, 6], ['cidade_estacao_gas', 532, -292, -0.5, 6],
+  ['cidade_galpao', 512, -272, 0, 7], ['cidade_oficina', 544, -318, 0.9, 6],
+  ['cidade_caixa_dagua', 486, -288, 0, 7], ['cidade_posto_combustivel', 300, 84, 0, 8],
+  ['cidade_loja_simples', 322, 62, -1.57, 8], ['cidade_mercado', 282, 58, 1.57, 8],
+  // Fazenda (-520,-140), pedreira + solar (140,-520), igreja (-300,-60)
+  ['cidade_sede_sitio', -532, -152, 0.4, 6], ['cidade_curral_leiteria', -500, -124, -0.3, 6],
+  ['cidade_telheiro_madeira', -548, -120, 1.1, 7], ['cidade_poco_artesiano', -514, -162, 0, 6],
+  ['cidade_pedreira', 124, -532, 0.2, 6], ['cidade_usina_solar', 162, -502, -0.4, 6],
+  ['cidade_igreja_matriz', -312, -72, 0.5, 6], ['cidade_cemiterio', -282, -44, -0.2, 6],
+  ['cidade_olaria', -470, 470, 0.7, 6], ['cidade_hotel', 140, 140, -0.6, 7],
+  ['kaykit_watertower', 60, -140, 0, 14], ['cidade_caixa_dagua', -60, 300, 0, 7],
+];
+const KIT_SIZE = { // footprint x altura aprox. na escala 1 (medido nos kits)
+  kaykit_building_A_withoutBase: [1.5, 1.55], kaykit_building_B_withoutBase: [1.6, 1.55],
+  kaykit_building_C_withoutBase: [1.3, 2.25], kaykit_building_D_withoutBase: [1.6, 2.25],
+  kaykit_building_E_withoutBase: [2, 2.25], kaykit_building_F_withoutBase: [2, 2.25],
+  kaykit_building_G_withoutBase: [2, 2.25], kaykit_building_H_withoutBase: [2, 2.95],
+  kaykit_watertower: [0.5, 0.67], kaykit_streetlight: [0.3, 0.96], kaykit_dumpster: [0.6, 0.32],
+  kaykit_bench: [0.4, 0.1], kaykit_box_A: [0.2, 0.18], kaykit_box_B: [0.15, 0.17],
+  cidade_silos_graos: [4, 2.97], cidade_estacao_gas: [4, 1.83], cidade_galpao: [2, 1.11],
+  cidade_oficina: [2, 1.13], cidade_caixa_dagua: [2, 2.8], cidade_posto_combustivel: [1.9, 1.14],
+  cidade_loja_simples: [1.9, 1], cidade_mercado: [1.9, 0.93], cidade_sede_sitio: [4, 1.12],
+  cidade_curral_leiteria: [4, 0.89], cidade_telheiro_madeira: [1.45, 0.81], cidade_poco_artesiano: [2, 1.76],
+  cidade_pedreira: [6, 2], cidade_usina_solar: [6, 1.5], cidade_igreja_matriz: [4, 2.64],
+  cidade_cemiterio: [4, 1.37], cidade_olaria: [4, 2.17], cidade_hotel: [1.9, 3.48],
+};
+for (const [id, x, z, , sc] of KIT_PLACEMENTS) {
+  const [fw, fh] = KIT_SIZE[id] || [2, 2];
+  const half = fw * sc * 0.42;
+  if (fh * sc > 1.2) worlds.deserto.colliders.push({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, top: fh * sc });
+  worlds.deserto.lootPoints.push({ x: x + half + 2.2, z, cidade: id.startsWith('kaykit_building') });
+}
+let kitsState = 'idle';
+function loadDesertKits() {
+  if (kitsState !== 'idle') return;
+  kitsState = 'loading';
+  (async () => {
+    try {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const res = await fetch(new URL('../assets/deserto-kits.glb.b64?v=5.9', import.meta.url));
+      if (!res.ok) throw new Error('asset ' + res.status);
+      const bin = atob((await res.text()).replace(/\s+/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const gltf = await new Promise((resolve, reject) => new GLTFLoader().parse(bytes.buffer, '', resolve, reject));
+      const templates = {};
+      gltf.scene.traverse((o) => { if (o.isMesh) templates[o.name] = o; });
+      for (const [id, x, z, ry, sc] of KIT_PLACEMENTS) {
+        const t = templates[id];
+        if (!t) continue;
+        const mesh = new THREE.Mesh(t.geometry, t.material);
+        mesh.position.set(x, id.startsWith('kaykit_building') ? -0.55 : 0, z);
+        mesh.rotation.y = ry;
+        mesh.scale.setScalar(sc);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        worlds.deserto.group.add(mesh);
+      }
+      kitsState = 'ready';
+    } catch (e) { kitsState = 'failed'; console.warn('kits do deserto não carregaram', e); }
+  })();
+}
+if (currentMap === 'deserto') loadDesertKits();
+function setMap(id, save = true) {
+  if (!worlds[id]) return;
+  currentMap = id;
+  if (save) {
+    selectedMap = id;
+    try { localStorage.setItem('ilha-mapa', id); } catch { /* sem salvar */ }
+  }
+  for (const k of Object.keys(worlds)) worlds[k].group.visible = k === id;
+  world = worlds[id];
+  applyMapSky();
+  if (id === 'deserto') loadDesertKits();
+  if (typeof hud !== 'undefined') hud.mapId = id;
+  document.querySelectorAll('.map-btn').forEach((b) => b.classList.toggle('active', b.dataset.map === id));
+  const detail = document.getElementById('mode-detail');
+  if (detail) detail.textContent = id === 'deserto'
+    ? 'Deserto 1700×1700 · refinaria, oásis e cânion · 100 jogadores 🤖'
+    : 'Ilha 1700×1700 · 100 jogadores · bots pros 🤖';
+  const title = document.getElementById('big-map-head')?.querySelector('b');
+  if (title) title.textContent = id === 'deserto' ? '🗺️ Mapa do Deserto Laranja' : '🗺️ Mapa da Ilha Laranja';
+  const legend = document.getElementById('big-map-legend');
+  if (legend) legend.textContent = id === 'deserto'
+    ? '🟧 você · ⚪ zona · 🟡 próxima zona · 🏭 Refinaria · 🌴 Oásis · 📍 marcadores · 👑 boss'
+    : '🟧 você · ⚪ zona · 🟡 próxima zona · 🏙️ Nova Laranja · 📍 marcadores · 👑 boss';
+  try { refreshColliders(); } catch { /* boot: colisores ainda montando */ }
+}
 const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
 saveShop(shopState); // trava a migração 1.4->2.0 (bônus de 60.000 uma vez só)
 const passState = loadPass(); // passe de batalha + estatísticas
@@ -58,6 +178,12 @@ const lobby = buildLobby(scene, getSkin(shopState.equipada)); // lobby 3D com a 
 preloadDetailedCharacter(); // 5.7: modelo animado carrega em 2º plano (fallback = caixas)
 lobby.setEmote(passState.emote);
 const hud = new Hud();
+hud.mapId = currentMap;
+document.querySelectorAll('.map-btn').forEach((b) => {
+  b.classList.toggle('active', b.dataset.map === currentMap);
+  b.addEventListener('click', () => { setMap(b.dataset.map); hud.toast(b.dataset.map === 'deserto' ? '🏜️ Mapa: Deserto Laranja' : '🏝️ Mapa: Ilha Laranja'); });
+});
+setMap(currentMap); // sincroniza seletor/detalhe/legenda com o salvo
 
 const dynamicGroup = new THREE.Group();
 scene.add(dynamicGroup);
@@ -263,7 +389,7 @@ let shotsOnMap = [];
 let airdrops = [];
 let airdropSchedule = [100, 290, 480]; // 2.5: mapa maior
 let airdropPoints = []; // 3.0: pontos semeados do airdrop online
-let camYaw = 0, camPitch = 0.14; // 5.8.2: pitch inicial leve (horizonte reto)
+let camYaw = 0, camPitch = 0.14; // 5.9: pitch inicial leve (horizonte reto)
 let prevFiring = false;
 let menuAngle = 0;
 let plane = null; // rota/estado do avião da abertura
@@ -675,7 +801,7 @@ function setupDrop() {
   player.parts.group.visible = player.dropState !== 'plane';
   if (player.dropState !== 'plane') player.parts.group.position.copy(player.pos);
   camYaw = Math.atan2(-dirX, -dirZ);
-  camPitch = 0.14; // 5.8.2: ao pousar, enquadramento TPS padrão
+  camPitch = 0.14; // 5.9: ao pousar, enquadramento TPS padrão
   planeCamYaw = Math.atan2(-dirX, -dirZ); // câmera ATRÁS do avião (2.5: sinal corrigido; arrastar orbita)
   planeCamPitch = 0.35;
   if (player.dropState === 'plane') player.yaw = camYaw; else camYaw = player.yaw;
@@ -758,7 +884,7 @@ function landCombatant(c) {
     sfx.land();
     camera.near = 0.1; camera.far = 1280; // pousado: near baixo p/ arma/parede perto
     camera.updateProjectionMatrix();
-    camPitch = clamp(camPitch, -0.05, 0.20); // 5.8.2: pouso sem mergulhar a câmera
+    camPitch = clamp(camPitch, -0.05, 0.20); // 5.9: pouso sem mergulhar a câmera
     prevFiring = input.firing;
   }
 }
@@ -1569,6 +1695,7 @@ function startMatch() {
 // 2.5: transição suave lobby->avião (fade rápido + trava clique duplo).
 // O reset pesado roda depois do fade, sem travar no clique.
 function startMatchWithTransition() {
+  setMap(selectedMap); // 5.9 solo no mapa escolhido no lobby
   // Botão solo: garante que nenhuma partida online vaze para o solo.
   if (net.active) { online?.leaveRoom(); net.active = false; net.roster = []; }
   if (startingMatch) return;
@@ -4013,7 +4140,7 @@ function updatePlayer(dt) {
   }
 
   // Câmera atrás do ombro, com colisão simples
-  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.60 - 0.45 * player.crouchT), player.pos.z); // 5.8.2: pivô na altura dos olhos/ombros
+  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.60 - 0.45 * player.crouchT), player.pos.z); // 5.9: pivô na altura dos olhos/ombros
   const back = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
@@ -4025,13 +4152,13 @@ function updatePlayer(dt) {
   leanT += clamp(wantLean - leanT, -dt * 7, dt * 7);
   player.leanT = leanT;
   recoilKick = Math.max(0, recoilKick - dt * 0.22);
-  const camBack = drivingCar ? drivingCar.stats.camDist : 2.90 - 0.70 * adsT; // 5.8.2: recuo 2,90 / ADS 2,20
+  const camBack = drivingCar ? drivingCar.stats.camDist : 2.90 - 0.70 * adsT; // 5.9: recuo 2,90 / ADS 2,20
   const desired = head.clone()
     .addScaledVector(back, camBack)
-    .addScaledVector(right, drivingCar ? 0 : 0.65 + 0.30 * adsT + leanT * 0.53) // 5.8.2: ombro 0,65 / ADS 0,95 (personagem à esquerda da mira)
-    .add(new THREE.Vector3(0, 0.35 + 0.15 * adsT, 0)); // 5.8.2: sobe 0,35 / ADS 0,50 (câmera acima da cabeça no ADS)
+    .addScaledVector(right, drivingCar ? 0 : 0.65 + 0.30 * adsT + leanT * 0.53) // 5.9: ombro 0,65 / ADS 0,95 (personagem à esquerda da mira)
+    .add(new THREE.Vector3(0, 0.35 + 0.15 * adsT, 0)); // 5.9: sobe 0,35 / ADS 0,50 (câmera acima da cabeça no ADS)
   // Zoom da mira (luneta da sniper é a maior)
-  const baseFov = camera.aspect < 0.8 ? 74 : 68; // 5.8.2: FOV TPS padrão
+  const baseFov = camera.aspect < 0.8 ? 74 : 68; // 5.9: FOV TPS padrão
   const zoom = effDef(player).mira || 1.5; // 3.3: mira red dot/2x/4x
   camera.fov = baseFov / (1 + (zoom - 1) * adsT);
   camera.updateProjectionMatrix();
@@ -4048,7 +4175,7 @@ function updatePlayer(dt) {
   if (camera.position.distanceTo(camTarget) > 9 || drivingCar) camera.position.copy(camTarget);
   else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 14));
   if (camera.position.y < 0.45) camera.position.y = 0.45;
-  const pitchEff = camPitch - recoilKick; // coice sobe a mira de leve; 5.8.2: lookAt neutro (sem mergulho)
+  const pitchEff = camPitch - recoilKick; // coice sobe a mira de leve; 5.9: lookAt neutro (sem mergulho)
   const lookAt = head.clone().add(new THREE.Vector3(-Math.sin(camYaw) * Math.cos(pitchEff), -Math.sin(pitchEff), -Math.cos(camYaw) * Math.cos(pitchEff)).multiplyScalar(12));
   camera.lookAt(lookAt);
   if (leanT) camera.rotateZ(-leanT * 0.055);
@@ -4119,6 +4246,7 @@ function startOnlineMatch(data) {
   }
   exitWaitUI();
   net.active = true;
+  if (data.hostId === (data.myId || online?.profile?.id)) setMap(selectedMap); // 5.9 mapa do host vale pra sala
   net.restoreYou = data.you || null; // 5.3 posição guardada no servidor
   net.seed = (data.seed >>> 0) || 1;
   net.myId = data.myId || online?.profile?.id || null;
@@ -4174,7 +4302,7 @@ function netSendBotSnapshot() {
   }
   online.send({
     t: 'botState', bots: arr, matchTime: Math.round(matchTime * 10) / 10,
-    zone: { x: r1(zone.x), z: r1(zone.z), r: r1(zone.r), phase: zone.phase, mode: zone.mode, timer: Math.round(zone.timer * 10) / 10, dano: zone.dano },
+    zone: { x: r1(zone.x), z: r1(zone.z), r: r1(zone.r), phase: zone.phase, mode: zone.mode, timer: Math.round(zone.timer * 10) / 10, dano: zone.dano, map: currentMap }, // 5.9 mapa do host (servidor relaya zone intacto)
     bosses: bosses.map((b) => [r1(b.pos.x), r1(b.pos.z), Math.round(b.yaw * 100) / 100, Math.max(0, Math.round(b.hp)), b.alive ? 1 : 0]),
   });
 }
@@ -4280,6 +4408,7 @@ function onNetEvent(msg) {
         });
       }
       if (msg.zone && zone) {
+        if (msg.zone.map && msg.zone.map !== currentMap) setMap(msg.zone.map, false); // 5.9 segue o mapa do host
         Object.assign(zone, msg.zone);
         zoneMesh.position.x = zone.x; zoneMesh.position.z = zone.z;
         zoneMesh.scale.set(zone.r, 1, zone.r);
@@ -4764,7 +4893,7 @@ function animate() {
 
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
-  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 74 : 68; // 5.8.2
+  if (gameState !== 'playing') camera.fov = camera.aspect < 0.8 ? 74 : 68; // 5.9
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
@@ -4844,16 +4973,18 @@ function drawBigMap() {
   const scale = S / (MAP_RADIUS * 2.15);
   const toMap = (x, z) => [S / 2 + x * scale, S / 2 + z * scale];
   ctx.clearRect(0, 0, S, S);
-  ctx.fillStyle = '#1d5f7a'; ctx.fillRect(0, 0, S, S); // mar
-  ctx.fillStyle = '#67b34d';
+  const desertMap = currentMap === 'deserto';
+  ctx.fillStyle = desertMap ? '#c98a4e' : '#1d5f7a'; ctx.fillRect(0, 0, S, S); // mar / cânion
+  ctx.fillStyle = desertMap ? '#eec98e' : '#67b34d';
   ctx.beginPath(); ctx.arc(S / 2, S / 2, MAP_RADIUS * scale, 0, Math.PI * 2); ctx.fill();
   const [cx0, cy0] = toMap(CITY.minX, CITY.minZ);
   const [cx1, cy1] = toMap(CITY.maxX, CITY.maxZ);
-  ctx.fillStyle = 'rgba(120,130,140,.9)'; ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+  ctx.fillStyle = desertMap ? 'rgba(150,110,80,.95)' : 'rgba(120,130,140,.9)'; ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
   ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('🏙️ NOVA LARANJA', (cx0 + cx1) / 2, (cy0 + cy1) / 2 + 7);
+  ctx.fillText(desertMap ? '🏭 REFINARIA' : '🏙️ NOVA LARANJA', (cx0 + cx1) / 2, (cy0 + cy1) / 2 + 7);
   ctx.font = '900 20px system-ui, sans-serif';
-  ctx.fillText('🎄 Praça', ...toMap(0, 120));
+  ctx.fillText(desertMap ? '🌴 Oásis' : '🎄 Praça', ...toMap(0, 120));
+  if (desertMap) { ctx.fillText('🏜️ Cânion', ...toMap(-560, -560)); ctx.fillText('🏠 Vila Adobe', ...toMap(-372, -296)); ctx.fillText('🌵 Dunas', ...toMap(430, 470)); }
   const [zx, zy] = toMap(zone.x, zone.z);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(zx, zy, zone.r * scale, 0, Math.PI * 2); ctx.stroke();
@@ -5590,7 +5721,7 @@ window.ILHA = {
   updateDetailedPool, // 5.7 validação headless
   get netFrozen() { return netFrozen; },
   get spectateTarget() { return spectateTarget; },
-  get bigMapOpen() { return bigMapOpen; }, openBigMap, closeBigMap, drawBigMap, returnToLobby, startOnlineMatch,
+  get bigMapOpen() { return bigMapOpen; }, get currentMap() { return currentMap; }, setMap, worlds, openBigMap, closeBigMap, drawBigMap, returnToLobby, startOnlineMatch,
   startSpectate, damagePlayer: (amt, atk) => damage(player, amt, atk),
   forceDisconnect: () => { try { online?.ws?.close(); } catch { /* ignora */ } },
   get renderer() { return renderer; },

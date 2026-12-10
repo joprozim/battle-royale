@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=5.8.2';
-import { MAP_SIZE, CITY, inCity } from './config.js?v=5.8.2';
+import { seededRng } from './utils.js?v=5.9';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=5.9';
 
 // 4.0: Standard (rugosidade alta) = luz quente com brilho suave do sol.
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.03, ...opts });
@@ -181,7 +181,12 @@ function instanced(geo, material, transforms, colors = null) {
 
 // 3.0: seed parametrizável (padrão = mapa atual, igual em toda partida;
 // outra seed gera outra disposição com o mesmo layout/regras).
-export function buildWorld(scene, seed = 20261206) {
+// 5.9: segundo mapa "Deserto Laranja" — mesmo layout/colisores/loot da
+// ilha (online sincroniza sem servidor novo), tema trocado: areia, céu
+// quente, adobe, refinaria no lugar da cidade, oásis, cactos e cânion.
+// Branches de tema NÃO mudam a sequência do rng (paridade total).
+export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
+  const desert = mapId === 'deserto';
   const rng = seededRng(seed);
   const colliders = [];
   const lootPoints = [];
@@ -190,15 +195,17 @@ export function buildWorld(scene, seed = 20261206) {
   // Céu, névoa e luzes (3.0: dome com degradê + brilho do sol, névoa
   // combinando com o horizonte e luz um pouco mais quente/viva).
   // Fundo = cor do horizonte, para casar com a névoa se o dome sair de vista.
-  scene.background = new THREE.Color(0xcfe9f4);
-  scene.fog = new THREE.Fog(0xcfe9f4, 460, 1650); // 4.0.1: névoa azul-clara natural, mais longe
+  scene.background = new THREE.Color(desert ? 0xf7d9a8 : 0xcfe9f4);
+  scene.fog = new THREE.Fog(desert ? 0xf2cf9e : 0xcfe9f4, desert ? 420 : 460, 1650); // 4.0.1: névoa azul-clara natural, mais longe
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(1200, 24, 14),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       depthFunc: THREE.LessEqualDepth,
       vertexShader: 'varying vec3 vP;void main(){vP=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
-      fragmentShader: 'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.5+.10,0.,1.);vec3 c=mix(vec3(.82,.90,.94),vec3(.45,.80,.97),smoothstep(0.,.30,h));c=mix(c,vec3(.13,.45,.86),smoothstep(.3,1.,h));vec3 sd=normalize(vec3(.55,.58,.36));float s=max(dot(d,sd),0.);c+=vec3(1.,.66,.30)*pow(s,26.)*.34;c+=vec3(1.,.86,.55)*pow(s,220.)*1.5;c+=vec3(1.,.95,.82)*smoothstep(.9993,.9998,s)*2.2;gl_FragColor=vec4(c,1.);}',
+      fragmentShader: desert
+        ? 'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.5+.10,0.,1.);vec3 c=mix(vec3(.99,.83,.58),vec3(.98,.66,.38),smoothstep(0.,.30,h));c=mix(c,vec3(.55,.62,.92),smoothstep(.3,1.,h));vec3 sd=normalize(vec3(.55,.58,.36));float s=max(dot(d,sd),0.);c+=vec3(1.,.55,.22)*pow(s,18.)*.5;c+=vec3(1.,.80,.45)*pow(s,180.)*1.8;c+=vec3(1.,.95,.82)*smoothstep(.9993,.9998,s)*2.2;gl_FragColor=vec4(c,1.);}'
+        : 'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.5+.10,0.,1.);vec3 c=mix(vec3(.82,.90,.94),vec3(.45,.80,.97),smoothstep(0.,.30,h));c=mix(c,vec3(.13,.45,.86),smoothstep(.3,1.,h));vec3 sd=normalize(vec3(.55,.58,.36));float s=max(dot(d,sd),0.);c+=vec3(1.,.66,.30)*pow(s,26.)*.34;c+=vec3(1.,.86,.55)*pow(s,220.)*1.5;c+=vec3(1.,.95,.82)*smoothstep(.9993,.9998,s)*2.2;gl_FragColor=vec4(c,1.);}',
     }),
   );
   // gl_Position.z = w prende o dome no plano distante (nunca é cortado
@@ -206,8 +213,8 @@ export function buildWorld(scene, seed = 20261206) {
   skyDome.renderOrder = -1;
   skyDome.frustumCulled = false;
   scene.add(skyDome);
-  scene.add(new THREE.HemisphereLight(0xd8f0ff, 0x7fae52, 1.15));
-  const sun = new THREE.DirectionalLight(0xffdfae, 2.9);
+  scene.add(new THREE.HemisphereLight(desert ? 0xffe3b8 : 0xd8f0ff, desert ? 0xc98d4e : 0x7fae52, 1.15));
+  const sun = new THREE.DirectionalLight(desert ? 0xffc98a : 0xffdfae, desert ? 3.1 : 2.9);
   sun.position.set(120, 180, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -221,7 +228,7 @@ export function buildWorld(scene, seed = 20261206) {
 
   // Água, areia e grama
   const water = new THREE.Mesh(new THREE.PlaneGeometry(5800, 5800),
-    new THREE.MeshStandardMaterial({ color: 0x0d8fc0, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.96, emissive: 0x074a66, emissiveIntensity: 0.5 }));
+    desert ? mat(0xe3b878, { map: TEX.sand }) : new THREE.MeshStandardMaterial({ color: 0x0d8fc0, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.96, emissive: 0x074a66, emissiveIntensity: 0.5 }));
   water.rotation.x = -Math.PI / 2;
   water.position.y = -1.4;
   scene.add(water);
@@ -236,8 +243,8 @@ export function buildWorld(scene, seed = 20261206) {
   const grassGeo = (() => {
     const R = 812, STEP = 34, N = Math.ceil((R * 2) / STEP);
     const pos = [], col = [], uv = [], idx = [], grid = new Map();
-    const cA = new THREE.Color(0x4da838), cB = new THREE.Color(0x74c94e);
-    const cDry = new THREE.Color(0xa8c45a), cSand = new THREE.Color(0xe8d29a);
+    const cA = new THREE.Color(desert ? 0xe8bd7c : 0x4da838), cB = new THREE.Color(desert ? 0xf2d194 : 0x74c94e);
+    const cDry = new THREE.Color(desert ? 0xd99e58 : 0xa8c45a), cSand = new THREE.Color(desert ? 0xc98a4e : 0xe8d29a);
     const tmp = new THREE.Color();
     const noise = (x, z) => Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2.1) * 0.5
       + Math.sin(z * 0.017 + Math.sin(x * 0.005) * 1.7) * 0.35
@@ -267,7 +274,7 @@ export function buildWorld(scene, seed = 20261206) {
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   })();
-  const grass = new THREE.Mesh(grassGeo, mat(0xffffff, { map: TEX.grass, vertexColors: true }));
+  const grass = new THREE.Mesh(grassGeo, mat(0xffffff, { map: desert ? TEX.sand : TEX.grass, vertexColors: true }));
   grass.position.y = 0.02;
   grass.receiveShadow = true;
   scene.add(grass);
@@ -276,12 +283,12 @@ export function buildWorld(scene, seed = 20261206) {
   const shallow = new THREE.Mesh(new THREE.RingGeometry(826, 902, 72),
     new THREE.MeshBasicMaterial({ color: 0x2fe0d8, transparent: true, opacity: 0.5, depthWrite: false }));
   shallow.rotation.x = -Math.PI / 2;
-  shallow.position.y = -0.72;
+  shallow.position.y = -0.72; shallow.visible = !desert;
   scene.add(shallow);
   const foam = new THREE.Mesh(new THREE.RingGeometry(832, 846, 72),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }));
   foam.rotation.x = -Math.PI / 2;
-  foam.position.y = -0.18;
+  foam.position.y = -0.18; foam.visible = !desert;
   scene.add(foam);
 
   // 2.5: montanhas/colinas ao fundo, fora da ilha (instanciadas, sem
@@ -294,13 +301,13 @@ export function buildWorld(scene, seed = 20261206) {
     const w = 150 + rng() * 190;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     hills.push({ x, y: h / 2 - 8, z, ry: rng() * Math.PI, sx: w, sy: h, sz: w * (0.72 + rng() * 0.4) });
-    hillColors.push([0x6d9db0, 0x74a894, 0x84aeb8, 0x6d9a84][Math.floor(rng() * 4)]);
+    hillColors.push((desert ? [0xb85c33, 0xc46a3a, 0xa84e2c, 0xd07a44] : [0x6d9db0, 0x74a894, 0x84aeb8, 0x6d9a84])[Math.floor(rng() * 4)]);
     if (h > 128) snowCaps.push({ x, y: h - 18, z, ry: rng() * Math.PI, sx: w * 0.24, sy: 34, sz: w * 0.2 });
   }
   const hillMesh = instanced(new THREE.ConeGeometry(1, 1, 7), mat(0xffffff, { map: TEX.stone }), hills, hillColors);
   hillMesh.castShadow = false; hillMesh.receiveShadow = false;
   scene.add(hillMesh);
-  const snowMesh = instanced(new THREE.ConeGeometry(1, 1, 7), mat(0xf7fbff), snowCaps);
+  const snowMesh = instanced(new THREE.ConeGeometry(1, 1, 7), mat(desert ? 0xe8a468 : 0xf7fbff), snowCaps);
   snowMesh.castShadow = false; snowMesh.receiveShadow = false;
   scene.add(snowMesh);
 
@@ -311,7 +318,7 @@ export function buildWorld(scene, seed = 20261206) {
     patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 5 + rng() * 13 });
   }
   const patchMesh = instanced(new THREE.CircleGeometry(1, 10), groundMat(0xffffff, 1),
-    patches, patches.map((_, i) => [0x4da838, 0x68bd46, 0x8fc94e, 0x3f9e34][i % 4]));
+    patches, patches.map((_, i) => (desert ? [0xdfae6e, 0xecc284, 0xd69c54, 0xf2d194] : [0x4da838, 0x68bd46, 0x8fc94e, 0x3f9e34])[i % 4]));
   patchMesh.castShadow = false;
   scene.add(patchMesh);
 
@@ -321,7 +328,7 @@ export function buildWorld(scene, seed = 20261206) {
   const avenueT = [], dirtT = [];
   [[1480, 12, 0, 0], [12, 1480, 0, 0], [1165, 10, -126, 367], [10, 1165, 391, -104], [1030, 10, 104, -444], [10, 1030, -444, 79], [885, 9, -394, -394], [9, 885, 473, 379], [850, 9, -522, 522], [9, 850, 570, -364], [760, 8, -610, 120], [8, 760, 610, -120]]
     .forEach(([w, d, x, z], i) => (i < 2 ? avenueT : dirtT).push({ x, y: 0.035, z, sx: w, sy: 0.07, sz: d }));
-  const avenueMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: TEX.asphalt }), avenueT);
+  const avenueMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: desert ? TEX.road : TEX.asphalt }), avenueT);
   avenueMesh.castShadow = false;
   scene.add(avenueMesh);
   const dirtMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: TEX.road }), dirtT);
@@ -335,7 +342,7 @@ export function buildWorld(scene, seed = 20261206) {
     sidewalks.push({ x: 0, y: 0.075, z: side * 7.4, sx: 1480, sy: 0.05, sz: 2.6 });
     sidewalks.push({ x: side * 7.4, y: 0.075, z: 0, sx: 2.6, sy: 0.05, sz: 1480 });
   }
-  const sidewalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 3, { map: TEX.concrete }), sidewalks);
+  const sidewalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(desert ? 0xd8b083 : 0xffffff, 3, { map: TEX.concrete }), sidewalks);
   sidewalkMesh.castShadow = false;
   scene.add(sidewalkMesh);
   const crosswalks = [];
@@ -371,7 +378,7 @@ export function buildWorld(scene, seed = 20261206) {
   // 4.0: nuvem em 2 camadas (base quente + topo branco menor) = volume falso.
   const clouds = new THREE.Group();
   const cloudBase = instanced(new THREE.SphereGeometry(1, 7, 5),
-    new THREE.MeshBasicMaterial({ color: 0xffe9d2, transparent: true, opacity: 0.75, fog: false }), cloudTransforms);
+    new THREE.MeshBasicMaterial({ color: desert ? 0xfff0d8 : 0xffe9d2, transparent: true, opacity: desert ? 0.5 : 0.75, fog: false }), cloudTransforms);
   cloudBase.castShadow = false; cloudBase.receiveShadow = false;
   clouds.add(cloudBase);
   const cloudTops = cloudTransforms.map((t) => ({ ...t, x: t.x + t.sx * 0.28, y: t.y + t.sy * 0.85, sx: t.sx * 0.62, sy: t.sy * 0.9, sz: t.sz * 0.7 }));
@@ -410,7 +417,10 @@ export function buildWorld(scene, seed = 20261206) {
   const doorColors = [], houseAwnings = [], houseAwningColors = [], houseLamps = []; // 4.0
   const houseRugs = [], rugColors = [], wreaths = [], wreathBerries = [];
   const houseDoors = []; // {x,z} da porta de cada casa (bots usam p/ entrar)
-  const palettes = [ // 4.0: pastel vivo estilo mobile (laranja/teal/coral)
+  const palettes = desert ? [ // 5.9 adobe: areia/terracota/ocre
+    [0xf2d8ae, 0xe8c491, 0xf7e3bc], [0xe8b07d, 0xdda06b, 0xf2cfa0],
+    [0xf7e3bc, 0xe8c491, 0xeab98a], [0xdfa06e, 0xf2d8ae, 0xe8b07d],
+  ] : [ // 4.0: pastel vivo estilo mobile (laranja/teal/coral)
     [0xffe3b3, 0xffc46b, 0xfff0b8], [0xbfe3f7, 0x8fc7ee, 0xe2f2e4],
     [0xffd2b8, 0xff9e57, 0xffc09a], [0xcdf0c0, 0x93d98a, 0xffe3b3],
     [0xffe3b3, 0xff9e57, 0xfff0b8], [0xe6d2f7, 0xbb93e6, 0xffd2b8],
@@ -418,7 +428,9 @@ export function buildWorld(scene, seed = 20261206) {
     [0xffd2b8, 0xf2a0b5, 0xffe3b3], [0xe2f2e4, 0xa8d8b8, 0xbfe3f7],
     [0xfff0b8, 0xffc46b, 0xff9e57], [0xbfe3f7, 0xcdf0c0, 0xe2f2e4],
   ];
-  const roofPalettes = [ // 4.0: telhado colorido de verdade
+  const roofPalettes = desert ? [ // 5.9 telha de barro / teto plano ocre
+    [0xb85c33, 0xa84e2c], [0xc46a3a, 0xb85c33], [0x9a5a30, 0xb85c33], [0xd07a44, 0xc46a3a],
+  ] : [ // 4.0: telhado colorido de verdade
     [0xe0522e, 0xc23b22], [0x1f6f8b, 0x2e9e5b], [0xc23b22, 0x9a5a30],
     [0x2e9e5b, 0x1f7a46], [0xe0522e, 0xff7b1c], [0x7b3fa0, 0x552a75],
     [0x0e9bb5, 0x1f6f8b], [0xe0522e, 0xc23b22], [0xc23b6b, 0xc23b22],
@@ -594,7 +606,7 @@ export function buildWorld(scene, seed = 20261206) {
   const bWalls = [], bColors = [], bSlabs = [], bGlass = [], bStairs = [];
   const bTrim = [], bFurniture = [], bFurnitureColors = []; // 2.5 acabamento/interior
   let buildingCount = 0;
-  const buildingPalette = [0xe8eef4, 0xbcd9ee, 0xf2ddba, 0xc2e6c8, 0xf7cdb8, 0xbfe0e2];
+  const buildingPalette = desert ? [0xf2ddba, 0xe8c491, 0xdfa06e, 0xf7e3bc, 0xe8b07d, 0xd99e58] : [0xe8eef4, 0xbcd9ee, 0xf2ddba, 0xc2e6c8, 0xf7cdb8, 0xbfe0e2];
   for (const [bx, bz] of buildingSpots) {
     if (tooClose(bx, bz, 28) || Math.hypot(bx, bz) > 752) continue;
     placed.push({ x: bx, z: bz });
@@ -745,7 +757,7 @@ export function buildWorld(scene, seed = 20261206) {
   const towerC = { baixa: [], media: [], alta: [] };
   const cityTrim = [], cityGlass = [], cityAwnings = [], cityAwningColors = [];
   const cityRoof = [], cityTanks = [];
-  const towerPalette = [0xfff0d8, 0xd6ecfa, 0xffd9b8, 0xcdf0c8, 0xeccdf7, 0xffe9a8, 0xbfe6f2, 0xffc9ae];
+  const towerPalette = desert ? [0xe8dcc4, 0xd8c8a8, 0xcbb894, 0xe8c491, 0xb8a888, 0xf2ddba, 0xc8b898, 0xdfa06e] : [0xfff0d8, 0xd6ecfa, 0xffd9b8, 0xcdf0c8, 0xeccdf7, 0xffe9a8, 0xbfe6f2, 0xffc9ae];
   const cityAwningPalette = [0xff7b1c, 0x00838f, 0xc62828, 0x2e7d32, 0x6a1b9a, 0x1565c0];
   const addTower = (cx, cz, w, d, h, baseY = 0) => {
     const cls = h < 24 ? 'baixa' : h < 40 ? 'media' : 'alta';
@@ -950,7 +962,11 @@ export function buildWorld(scene, seed = 20261206) {
     }
   }
   // Letreiros neon nas fachadas (canvas, sem asset externo)
-  const citySignDefs = [
+  const citySignDefs = desert ? [
+    ['REFINARIA', '#8e3b12'], ['PETRÓLEO', '#37474f'], ['MERCADO', '#2e7d32'],
+    ['HOTEL OÁSIS', '#ad5a12'], ['BANCO', '#4e342e'], ['OFICINA', '#6a1b9a'],
+    ['PIZZA', '#c62828'], ['ACADEMIA', '#00838f'], ['FARMÁCIA', '#2e7d6b'], ['BAR DO DESERTO', '#4e342e'],
+  ] : [
     ['NOVA LARANJA', '#e65100'], ['HOTEL SOL', '#1565c0'], ['MERCADO', '#2e7d32'],
     ['CINEMA', '#6a1b9a'], ['BANCO ILHA', '#37474f'], ['LOJA NEON', '#ad1457'],
     ['PIZZA', '#c62828'], ['ACADEMIA', '#00838f'], ['FARMÁCIA', '#2e7d6b'], ['BAR DO PORTO', '#4e342e'],
@@ -964,7 +980,7 @@ export function buildWorld(scene, seed = 20261206) {
     scene.add(sign);
   });
   // Meshes instanciadas da cidade (poucos draw calls p/ um bairro inteiro)
-  const cityAsphaltMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: TEX.asphalt }), cityAsphalt);
+  const cityAsphaltMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: desert ? TEX.road : TEX.asphalt }), cityAsphalt);
   cityAsphaltMesh.castShadow = false;
   scene.add(cityAsphaltMesh);
   const citySideMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xd9d2c2, 3, { map: TEX.concrete }), citySidewalk);
@@ -1057,13 +1073,13 @@ export function buildWorld(scene, seed = 20261206) {
     const s = 1.1 + rng() * 0.92; // 2.3: árvores maiores
     trunks.push({ x, y: 1.25 * s, z, sx: 0.5 * s, sy: 2.5 * s, sz: 0.5 * s });
     // 4.0: copa em 3 camadas achatadas (escura embaixo, clara no topo)
-    const baseCol = [0x1f7a34, 0x278a3a, 0x2e9e46, 0x3f8a2e][Math.floor(rng() * 4)];
+    const baseCol = (desert ? [0x8a7a3a, 0x9a8a44, 0x7a6a34, 0xa89a52] : [0x1f7a34, 0x278a3a, 0x2e9e46, 0x3f8a2e])[Math.floor(rng() * 4)];
     canopies.push({ x, y: 3.1 * s, z, sx: 2.25 * s, sy: 2.5 * s, sz: 2.25 * s });
     canopyColors.push(baseCol);
     canopies2.push({ x: x + 0.35 * s, y: 4.15 * s, z: z - 0.2 * s, sx: 1.7 * s, sy: 2.1 * s, sz: 1.7 * s });
-    canopyColors2.push([0x2e9e46, 0x37b24d, 0x43c04f, 0x57a83a][Math.floor(rng() * 4)]);
+    canopyColors2.push((desert ? [0xa89a52, 0xb8a85e, 0x9a8a44, 0xc2b06a] : [0x2e9e46, 0x37b24d, 0x43c04f, 0x57a83a])[Math.floor(rng() * 4)]);
     canopies3.push({ x: x - 0.25 * s, y: 5.05 * s, z: z + 0.25 * s, sx: 1.15 * s, sy: 1.7 * s, sz: 1.15 * s });
-    canopyColors3.push([0x57c84e, 0x6ed957, 0x84dc5e, 0x74c94e][Math.floor(rng() * 4)]);
+    canopyColors3.push((desert ? [0xc2b06a, 0xd0be78, 0xb8a85e, 0xcab86e] : [0x57c84e, 0x6ed957, 0x84dc5e, 0x74c94e])[Math.floor(rng() * 4)]);
     colliders.push({ minX: x - 0.42, maxX: x + 0.42, minZ: z - 0.42, maxZ: z + 0.42, top: 2.7 * s });
   }
   scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.65, 1, 6), mat(0xffffff, { map: TEX.wood }), trunks));
@@ -1105,7 +1121,7 @@ export function buildWorld(scene, seed = 20261206) {
     rocks.push({ x, y: s * 0.42, z, ry: rng() * Math.PI, sx: s, sy: s * 0.85, sz: s });
     colliders.push({ minX: x - s * 0.62, maxX: x + s * 0.62, minZ: z - s * 0.62, maxZ: z + s * 0.62, top: s * 0.85 });
   }
-  scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(0xffffff, { map: TEX.stone }), rocks));
+  scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(desert ? 0xc47a4a : 0xffffff, { map: TEX.stone }), rocks));
 
   // Pontos de loot espalhados pelo campo
   for (let i = 0; i < 310; i++) {
@@ -1266,7 +1282,7 @@ export function buildWorld(scene, seed = 20261206) {
     if (Math.abs(x) < 7 || Math.abs(z) < 7 || blocksHouseOrDoor(x, z, 0.4) || inCity(x, z, 1)) continue;
     const s = 0.92 + rng() * 1.5;
     bushes.push({ x, y: s * 0.45, z, sx: s, sy: s * 0.75, sz: s });
-    bushColors.push([0x1f8a3a, 0x2eaa4a, 0x57c84e, 0x3f9e34][Math.floor(rng() * 4)]);
+    bushColors.push((desert ? [0x9a8a44, 0xa89a52, 0x8a7a3a, 0xb8a85e] : [0x1f8a3a, 0x2eaa4a, 0x57c84e, 0x3f9e34])[Math.floor(rng() * 4)]);
   }
   const bushMesh = instanced(new THREE.IcosahedronGeometry(1, 0), mat(0xffffff, { map: TEX.leaf }), bushes, bushColors);
   bushMesh.castShadow = false; // 3.2: sombra seletiva
@@ -1277,7 +1293,7 @@ export function buildWorld(scene, seed = 20261206) {
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 6 || Math.abs(z) < 6 || inCity(x, z, 1)) continue;
     flowers.push({ x, y: 0.4, z, s: 0.36 + rng() * 0.26 });
-    flowerColors.push([0xff4081, 0xffd23f, 0xffffff, 0xff7b1c, 0xba68c8][Math.floor(rng() * 5)]);
+    flowerColors.push((desert ? [0xd8c8a8, 0xcbb894, 0xe8dcc4, 0xb8a888, 0xd0be78] : [0xff4081, 0xffd23f, 0xffffff, 0xff7b1c, 0xba68c8])[Math.floor(rng() * 5)]);
   }
   // 2.3: tufos de grama instanciados (detalhe perto do chão = escala).
   const tufts = [], tuftColors = [];
@@ -1287,7 +1303,7 @@ export function buildWorld(scene, seed = 20261206) {
     if (Math.abs(x) < 6 || Math.abs(z) < 6 || inCity(x, z, 1)) continue;
     const s = 0.42 + rng() * 0.55;
     tufts.push({ x, y: s * 0.55, z, sx: s, sy: s * 1.35, sz: s });
-    tuftColors.push([0x3f9e34, 0x57c84e, 0x84dc5e][Math.floor(rng() * 3)]);
+    tuftColors.push((desert ? [0xc2a85e, 0xd0be78, 0xb89a4e] : [0x3f9e34, 0x57c84e, 0x84dc5e])[Math.floor(rng() * 3)]);
   }
   const tuftMesh = instanced(new THREE.ConeGeometry(1, 1, 6), mat(0xffffff, { map: TEX.leaf }), tufts, tuftColors);
   tuftMesh.castShadow = false;
@@ -1494,7 +1510,92 @@ export function buildWorld(scene, seed = 20261206) {
     colliders.push({ minX: 68.2, maxX: 71.8, minZ: 14.6, maxZ: 17.4, top: 1.6 });
   }
 
-  return { colliders, lootPoints, sun, clouds, waterFx: { foam, shallow, water }, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length,
+
+  // ---- 5.9 extras do DESERTO (rng próprio: não mexe no layout da ilha) ----
+  let desertDetail = [];
+  if (desert) {
+    const drng = seededRng(seed ^ 0x9e3779b9);
+    // Cactos saguaro: corpo + braços instanciados, com colisor no tronco.
+    const cactusBody = [], cactusArms = [];
+    for (let i = 0; i < 340; i++) {
+      const a = drng() * Math.PI * 2, r = 30 + Math.sqrt(drng()) * 720;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) < 10 || Math.abs(z) < 10 || blocksHouseOrDoor(x, z, 1.2) || inCity(x, z, 2)) continue;
+      const h = 2.6 + drng() * 2.4;
+      cactusBody.push({ x, y: h / 2, z, sx: 0.85, sy: h, sz: 0.85 });
+      for (const side of [-1, 1]) {
+        if (drng() < 0.35) continue;
+        const ay = h * (0.45 + drng() * 0.25);
+        cactusArms.push({ x: x + side * 0.75, y: ay, z, rz: Math.PI / 2, sx: 0.5, sy: 1.1, sz: 0.5 });
+        cactusArms.push({ x: x + side * 1.25, y: ay + 0.65, z, sx: 0.5, sy: 1.5, sz: 0.5 });
+      }
+      colliders.push({ minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5, top: h });
+    }
+    scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.58, 1, 8), mat(0x2e7d46), cactusBody));
+    scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 1, 7), mat(0x35914f), cactusArms));
+    // Cânion: mesas de pedra vermelha em anel nas bordas (sem colisão,
+    // fora da área jogável) + pedras grandes espalhadas.
+    const mesas = [], mesaColors = [];
+    for (let i = 0; i < 46; i++) {
+      const a = (i / 46) * Math.PI * 2 + drng() * 0.1;
+      const r = 872 + drng() * 130;
+      const h = 42 + drng() * 55, w = 90 + drng() * 130;
+      mesas.push({ x: Math.cos(a) * r, y: h / 2 - 4, z: Math.sin(a) * r, ry: drng() * Math.PI, sx: w, sy: h, sz: w * (0.6 + drng() * 0.4) });
+      mesaColors.push([0xb85c33, 0xc46a3a, 0xa84e2c, 0xd07a44][Math.floor(drng() * 4)]);
+    }
+    const mesaMesh = instanced(new THREE.CylinderGeometry(0.72, 1, 1, 7), mat(0xffffff, { map: TEX.stone }), mesas, mesaColors);
+    mesaMesh.castShadow = false; mesaMesh.receiveShadow = false;
+    scene.add(mesaMesh);
+    // Oásis na praça (36,36): lago maior + anel de palmeiras em volta da fonte.
+    const oasis = new THREE.Mesh(new THREE.CircleGeometry(15.5, 28),
+      new THREE.MeshStandardMaterial({ color: 0x18b8c8, roughness: 0.15, metalness: 0.1, emissive: 0x0a5a6a, emissiveIntensity: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+    oasis.rotation.x = -Math.PI / 2;
+    oasis.position.set(36, 0.09, 36);
+    oasis.receiveShadow = true;
+    scene.add(oasis);
+    const oasisPalms = [], oasisTops = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.26;
+      const x = 36 + Math.cos(a) * 18.5, z = 36 + Math.sin(a) * 18.5;
+      oasisPalms.push({ x, y: 3.4, z, rz: (drng() - 0.5) * 0.24, sx: 0.55, sy: 6.8, sz: 0.55 });
+      oasisTops.push({ x, y: 7.1, z, sx: 3.2, sy: 1.5, sz: 3.2 });
+      colliders.push({ minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5, top: 6.8 });
+    }
+    scene.add(instanced(new THREE.CylinderGeometry(0.42, 0.62, 1, 7), mat(0xffffff, { map: TEX.wood }), oasisPalms));
+    scene.add(instanced(new THREE.ConeGeometry(1, 1, 9), mat(0x2eaa4a, { map: TEX.leaf }), oasisTops));
+    // Refinaria (hot drop, no lugar de Nova Laranja): tanques cilíndricos,
+    // chaminés com faixa laranja e tubos ligando, no estacionamento e nas
+    // bordas das avenidas da "cidade" — loot raro já vem dos pontos cidade.
+    const tanks = [], chimneys = [], chimneyBands = [], pipes = [];
+    const tankSpots = [[322, -60], [338, -82], [314, -84], [120, -88], [310, -88], [120, -242], [310, -242], [215, -52]];
+    for (const [x, z] of tankSpots) {
+      const h = 7 + drng() * 4;
+      tanks.push({ x, y: h / 2, z, sx: 1, sy: h, sz: 1 });
+      colliders.push({ minX: x - 4.4, maxX: x + 4.4, minZ: z - 4.4, maxZ: z + 4.4, top: h });
+    }
+    for (const [x, z] of [[330, -71], [112, -165], [318, -165], [215, -272]]) {
+      const h = 26 + drng() * 10;
+      chimneys.push({ x, y: h / 2, z, sx: 1, sy: h, sz: 1 });
+      chimneyBands.push({ x, y: h - 2.2, z, sx: 1, sy: 3.4, sz: 1 });
+      colliders.push({ minX: x - 2.2, maxX: x + 2.2, minZ: z - 2.2, maxZ: z + 2.2, top: h });
+    }
+    for (let i = 0; i < tankSpots.length - 1; i++) {
+      const [x1, z1] = tankSpots[i], [x2, z2] = tankSpots[i + 1];
+      if (Math.hypot(x2 - x1, z2 - z1) > 60) continue;
+      pipes.push({ x: (x1 + x2) / 2, y: 5.4, z: (z1 + z2) / 2, ry: -Math.atan2(z2 - z1, x2 - x1), sx: Math.hypot(x2 - x1, z2 - z1), sy: 0.85, sz: 0.85 });
+    }
+    scene.add(instanced(new THREE.CylinderGeometry(4.4, 4.4, 1, 16), mat(0xd8dde2, { map: TEX.metal }), tanks));
+    scene.add(instanced(new THREE.CylinderGeometry(1.7, 2.3, 1, 12), mat(0xb8a898, { map: TEX.concrete }), chimneys));
+    const bandMesh = instanced(new THREE.CylinderGeometry(1.78, 1.95, 1, 12), mat(0xff7b1c, { emissive: 0x8a3c00, emissiveIntensity: 0.4 }), chimneyBands);
+    bandMesh.castShadow = false;
+    scene.add(bandMesh);
+    const pipeMesh = instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x8a939c, { map: TEX.metal }), pipes);
+    pipeMesh.castShadow = false;
+    scene.add(pipeMesh);
+    desertDetail = [mesaMesh];
+  }
+
+  return { colliders, lootPoints, mapId, sun, clouds, waterFx: { foam, shallow, water }, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length,
     // 3.2 LOD: detalhe pequeno some em qualidade leve (main.applyQuality)
     detailMeshes: [flowerMesh, tuftMesh, bushMesh, patchMesh, berryMesh, decalMesh, contactMesh, ...cityDetail], // 4.2 LOD
     city: { ...CITY, buildings: cityBuildings, loot: cityLoot } };
