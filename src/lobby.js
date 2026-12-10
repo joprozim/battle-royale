@@ -2,8 +2,8 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter, applySkinToCharacter, enableDetailed, disableDetailed, updateDetailed } from './character.js?v=5.9.2';
-import { makeBuggyMesh } from './vehicles.js?v=5.9.2';
+import { makeCharacter, applySkinToCharacter, enableDetailed, disableDetailed, updateDetailed } from './character.js?v=6.0';
+import { makeBuggyMesh } from './vehicles.js?v=6.0';
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05, ...opts });
 export const LOBBY_POS = { x: 0, z: 742 }; // praia sul do mapa 1700 (2.5)
@@ -90,6 +90,7 @@ export function buildLobby(scene, skin = null) {
   }
   xmas.position.set(8.6, 0, -1.2);
   g.add(xmas);
+  const ilhaOnly = [xmas];
 
   // 3.1: lobby estilizado — arco neon atrás da plataforma, pilares de
   // luz, partículas flutuantes e troféu (poucos draw calls, sem assets).
@@ -137,7 +138,7 @@ export function buildLobby(scene, skin = null) {
 
   // Personagem do jogador em destaque (idle: balança e acena)
   const hero = makeCharacter(skin ? skin.camisa : 0xff7b1c, true, '', 1, skin);
-  hero.group.scale.setScalar(1.8); // 5.8.1: vitrine maior (~3,6 m), presença no lobby
+  hero.group.scale.setScalar(2.25); // 6.0: personagem GRANDE em destaque no lobby
   hero.group.position.y = 0.5;
   hero.group.rotation.y = Math.PI; // de frente para a câmera (+Z)
   g.add(hero.group);
@@ -178,6 +179,7 @@ export function buildLobby(scene, skin = null) {
   }
 
   // Palmeiras simples
+  const palmGroups = [];
   for (const [x, z, lean] of [[-9.5, -4, 0.16], [9.8, -3, -0.13], [-12, 3, 0.1]]) {
     const palm = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 5.6, 7), mat(0x8a6a42));
@@ -194,7 +196,7 @@ export function buildLobby(scene, skin = null) {
       palm.add(leaf);
     }
     palm.position.set(x, 0, z);
-    g.add(palm);
+    g.add(palm); palmGroups.push(palm);
   }
 
   // Paraquedas decorativo aberto atrás da plataforma
@@ -204,6 +206,7 @@ export function buildLobby(scene, skin = null) {
   );
   chute.position.set(3.8, 6.4, -6.5);
   g.add(chute);
+  ilhaOnly.push(chute, ...palmGroups);
 
   // Aviãozinho voando em círculo ao fundo
   const plane = new THREE.Group();
@@ -218,6 +221,7 @@ export function buildLobby(scene, skin = null) {
   g.add(plane);
 
   // 4.0: fundo caprichado — silhuetas de cidade/montanhas + rim light
+  const cityBg = [];
   for (let i = 0; i < 14; i++) {
     const bx = -78 + i * 12 + (i % 3) * 2.5;
     const bh = 9 + ((i * 37) % 17);
@@ -228,13 +232,13 @@ export function buildLobby(scene, skin = null) {
     const win = new THREE.Mesh(new THREE.BoxGeometry(5.6, bh * 0.72, 0.2),
       new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.32 }));
     win.position.set(bx, bh * 0.42, tower.position.z + 3.85);
-    g.add(win);
+    g.add(win); cityBg.push(tower, win);
   }
   for (const [mx, mz, ms] of [[-95, -55, 34], [98, -60, 40], [-70, -95, 46], [75, -100, 52]]) {
     const hill = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), mat(0x3f7d8c, { roughness: 1 }));
     hill.scale.set(ms, ms * 0.62, ms * 0.8);
     hill.position.set(mx, ms * 0.26, mz);
-    g.add(hill);
+    g.add(hill); cityBg.push(hill);
   }
   const rim = new THREE.PointLight(0x53d8ff, 500, 45, 1.8); // contorno frio atrás
   rim.position.set(-7, 6, -9);
@@ -249,6 +253,62 @@ export function buildLobby(scene, skin = null) {
   const warm = new THREE.PointLight(0xffb36b, 1300, 70, 1.8);
   warm.position.set(6, 9, 10);
   g.add(warm);
+
+
+  // 6.0: fundo do Deserto Laranja (troca com o mapa selecionado):
+  // mesas de cânion, cactos, pirâmide e saloon western ao fundo.
+  const desertoBg = new THREE.Group();
+  desertoBg.visible = false;
+  g.add(desertoBg);
+  for (const [mx, mz, ms, mh] of [[-70, -80, 42, 20], [72, -88, 50, 26], [-105, -40, 36, 16], [108, -46, 40, 18]]) {
+    const mesa = new THREE.Mesh(new THREE.CylinderGeometry(ms * 0.62, ms, mh, 9), mat(0xa85a38, { roughness: 1 }));
+    mesa.position.set(mx, mh / 2 - 0.5, mz);
+    desertoBg.add(mesa);
+    const mesaTop = new THREE.Mesh(new THREE.CylinderGeometry(ms * 0.64, ms * 0.64, 1.2, 9), mat(0xc97a4a, { roughness: 1 }));
+    mesaTop.position.set(mx, mh - 0.4, mz);
+    desertoBg.add(mesaTop);
+  }
+  const pyramid = new THREE.Mesh(new THREE.ConeGeometry(17, 15, 4), mat(0xd9a860, { roughness: 0.95 }));
+  pyramid.position.set(-38, 7, -62); pyramid.rotation.y = Math.PI / 4;
+  desertoBg.add(pyramid);
+  for (const [cx, cz, cs] of [[-10.5, -5, 1], [11, -4.5, 1.25], [-13, 2.5, 0.85], [13.5, 3, 0.95], [8.8, -8, 0.8]]) {
+    const cactus = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 3.4, 9), mat(0x2e7d46));
+    trunk.position.y = 1.7; trunk.castShadow = true; cactus.add(trunk);
+    for (const s of [-1, 1]) {
+      const armH = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.9, 8), mat(0x2e7d46));
+      armH.rotation.z = Math.PI / 2; armH.position.set(s * 0.62, 2.0, 0); cactus.add(armH);
+      const armV = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 1.15, 8), mat(0x35914f));
+      armV.position.set(s * 1.02, 2.5, 0); cactus.add(armV);
+    }
+    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff5a8a }));
+    flower.position.y = 3.5; cactus.add(flower);
+    cactus.position.set(cx, 0, cz); cactus.scale.setScalar(cs);
+    desertoBg.add(cactus);
+  }
+  // Saloon western à direita da plataforma
+  const saloon = new THREE.Group();
+  const salBody = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.2, 5.5), mat(0x9a6a42));
+  salBody.position.y = 2.1; salBody.castShadow = true; saloon.add(salBody);
+  const salFront = new THREE.Mesh(new THREE.BoxGeometry(7.9, 1.7, 0.35), mat(0x7a4f2c));
+  salFront.position.set(0, 4.9, 2.7); saloon.add(salFront);
+  const salRoof = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.35, 6.1), mat(0x6b4226));
+  salRoof.position.y = 4.35; saloon.add(salRoof);
+  const salSign = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.85, 0.18),
+    new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+  salSign.position.set(0, 4.9, 2.95); saloon.add(salSign);
+  for (const px of [-3.4, -1.15, 1.15, 3.4]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 3.1, 7), mat(0x7a4f2c));
+    post.position.set(px, 1.55, 3.6); saloon.add(post);
+  }
+  const salPorch = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.28, 2.1), mat(0x8a5a34));
+  salPorch.position.set(0, 3.15, 3.6); saloon.add(salPorch);
+  saloon.position.set(17, 0, -13); saloon.rotation.y = -0.42;
+  desertoBg.add(saloon);
+  const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(9, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffc46b, fog: false }));
+  sunDisc.position.set(38, 17, -118);
+  desertoBg.add(sunDisc);
 
   let t = 0;
   let emote = 'aceno'; // emote do passe de batalha
@@ -265,6 +325,14 @@ export function buildLobby(scene, skin = null) {
       else disableDetailed(hero);
     },
     setVisible(v) { g.visible = v; },
+    // 6.0: fundo do lobby acompanha o mapa selecionado.
+    setMapTheme(id) {
+      const desert = id === 'deserto';
+      desertoBg.visible = desert;
+      for (const o of ilhaOnly) o.visible = !desert;
+      for (const o of cityBg) o.visible = !desert;
+      ring.material.color.setHex(desert ? 0xffb02e : 0xff8c2e);
+    },
     update(dt) {
       t += dt;
       // 5.7: herói detalhado idle no lobby (liga quando o asset chega;
@@ -295,6 +363,9 @@ export function buildLobby(scene, skin = null) {
         hero.armR.rotation.z = 0;
       }
       ring.rotation.z = t * 0.4;
+      const pulse = 1 + Math.sin(t * 2.6) * 0.035; // 6.0 anel neon pulsando
+      ring.scale.set(pulse, pulse, 1);
+      glowRing.material.opacity = 0.13 + Math.abs(Math.sin(t * 2.6)) * 0.1;
       arch.rotation.z = Math.sin(t * 0.6) * 0.03;
       trophy.rotation.y = t * 0.9;
       trophy.position.y = Math.abs(Math.sin(t * 1.7)) * 0.14;

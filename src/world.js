@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=5.9.2';
-import { MAP_SIZE, CITY, inCity } from './config.js?v=5.9.2';
+import { seededRng } from './utils.js?v=6.0';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=6.0';
 
 // 4.0: Standard (rugosidade alta) = luz quente com brilho suave do sol.
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.03, ...opts });

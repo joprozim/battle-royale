@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.9.2';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.9.2';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.9.2';
-import { OnlineClient } from './online.js?v=5.9.2';
-import { AdminPanel } from './admin.js?v=5.9.2';
-import { WaitIsland } from './waitisland.js?v=5.9.2';
-import { getTexture } from './textures.js?v=5.9.2';
-import { buildWorld } from './world.js?v=5.9.2';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.9.2';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.9.2';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.9.2';
-import { Input } from './input.js?v=5.9.2';
-import { Hud } from './hud.js?v=5.9.2';
-import { unlockAudio, sfx } from './audio.js?v=5.9.2';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.9.2';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.9.2';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.9.2';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.9.2';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.9.2';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.9.2';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=6.0';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=6.0';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=6.0';
+import { OnlineClient } from './online.js?v=6.0';
+import { AdminPanel } from './admin.js?v=6.0';
+import { WaitIsland } from './waitisland.js?v=6.0';
+import { getTexture } from './textures.js?v=6.0';
+import { buildWorld } from './world.js?v=6.0';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=6.0';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=6.0';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=6.0';
+import { Input } from './input.js?v=6.0';
+import { Hud } from './hud.js?v=6.0';
+import { unlockAudio, sfx } from './audio.js?v=6.0';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=6.0';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=6.0';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=6.0';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=6.0';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=6.0';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=6.0';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -145,7 +145,7 @@ function loadDesertKits() {
       const templates = {};
       // 5.9.1: dois assets (kits CC0 + Shuriken), carregados em paralelo.
       await Promise.all(['deserto-kits', 'deserto-shuriken'].map(async (asset) => {
-        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=5.9.2`, import.meta.url));
+        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=6.0`, import.meta.url));
         if (!res.ok) throw new Error('asset ' + res.status);
         const bin = atob((await res.text()).replace(/\s+/g, ''));
         const bytes = new Uint8Array(bin.length);
@@ -178,6 +178,7 @@ function setMap(id, save = true) {
     try { localStorage.setItem('ilha-mapa', id); } catch { /* sem salvar */ }
   }
   for (const k of Object.keys(worlds)) worlds[k].group.visible = k === id;
+  try { lobby.setMapTheme(id); } catch { /* boot: lobby ainda montando */ } // 6.0
   world = worlds[id];
   applyMapSky();
   if (id === 'deserto') loadDesertKits();
@@ -428,6 +429,25 @@ let airdropPoints = []; // 3.0: pontos semeados do airdrop online
 let camYaw = 0, camPitch = 0.14; // 5.9: pitch inicial leve (horizonte reto)
 let prevFiring = false;
 let menuAngle = 0;
+let lobbyDragYaw = 0; // 6.0: arrastar no lobby gira a câmera do herói
+{
+  let dragId = null, dragX = 0;
+  const menuEl = () => document.getElementById('menu');
+  window.addEventListener('pointerdown', (e) => {
+    if (gameState !== 'menu') return;
+    if (e.target.closest('button, input, select, #lobby-panel, #admin-panel')) return;
+    if (menuEl()?.classList.contains('hidden')) return;
+    dragId = e.pointerId; dragX = e.clientX;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (dragId !== e.pointerId || gameState !== 'menu') return;
+    lobbyDragYaw = Math.max(-1.15, Math.min(1.15, lobbyDragYaw - (e.clientX - dragX) * 0.006));
+    dragX = e.clientX;
+  });
+  const endDrag = (e) => { if (dragId === e.pointerId) dragId = null; };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+}
 let plane = null; // rota/estado do avião da abertura
 let vehicles = [];      // buggies estacionados nas estradas
 let drivingCar = null;  // veículo que o jogador está dirigindo (ou null)
@@ -4739,13 +4759,16 @@ function animate() {
     world.sun.target.position.set(LOBBY_POS.x, 0, LOBBY_POS.z);
     lobby.update(dt);
     const portrait = camera.aspect < 0.9;
-    const dist = portrait ? 16.5 : 12;
+    // 6.0: câmera bem mais perto (personagem grande) + arrastar gira
+    // em volta dele; parallax leve quando ninguém arrasta.
+    const dist = portrait ? 10.2 : 8.4;
+    const orbit = lobbyDragYaw + Math.sin(menuAngle * 0.22) * 0.14;
     camera.position.set(
-      LOBBY_POS.x + Math.sin(menuAngle * 0.16) * 2.4,
-      portrait ? 3.6 : 3.1,
-      LOBBY_POS.z + dist,
+      LOBBY_POS.x + Math.sin(orbit) * dist,
+      portrait ? 3.0 : 2.7,
+      LOBBY_POS.z + Math.cos(orbit) * dist,
     );
-    camera.lookAt(LOBBY_POS.x, 1.9, LOBBY_POS.z);
+    camera.lookAt(LOBBY_POS.x, 2.15, LOBBY_POS.z);
   } else if (gameState === 'playing' || gameState === 'ended' || gameState === 'spectate') {
     if (gameState === 'playing' || gameState === 'spectate') {
       updatePlane(dt);
