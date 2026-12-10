@@ -86,8 +86,9 @@ O workflow [`.github/workflows/ios-ipa.yml`](.github/workflows/ios-ipa.yml) empa
 - Modelos/animação mais caprichados
 - Multiplayer real (exige servidor; hoje é solo contra bots)
 
-## Créditos de assets (mapa Deserto Laranja, 5.9)
+## Créditos de assets (mapa Deserto Laranja, 5.9/5.9.1)
 
 - **KayKit: City Builder Bits** — Kay Lousberg (kaylousberg.com), licença CC0.
 - **Low Poly City Kit** — github.com/kayquer/kit-cidade-lowpoly, licença CC0.
+- **Shuriken World Kits** (Wild West + Desert Ruins) — Shuriken Studio (shuriken.studio), licença gratuita própria: uso em jogos permitido (inclusive comercial, sem crédito obrigatório), sem redistribuir os arquivos dos modelos soltos; peças mescladas/decimadas no asset do jogo (Vila Western e Ruínas do Deserto Laranja, 5.9.1).
 - Personagem detalhado: gerado via Triverse (CC BY) + animações Mixamo.

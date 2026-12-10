@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.9';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.9';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.9';
-import { OnlineClient } from './online.js?v=5.9';
-import { AdminPanel } from './admin.js?v=5.9';
-import { WaitIsland } from './waitisland.js?v=5.9';
-import { getTexture } from './textures.js?v=5.9';
-import { buildWorld } from './world.js?v=5.9';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.9';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.9';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=5.9';
-import { Input } from './input.js?v=5.9';
-import { Hud } from './hud.js?v=5.9';
-import { unlockAudio, sfx } from './audio.js?v=5.9';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.9';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.9';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.9';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.9';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.9';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.9';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=5.9.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=5.9.1';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=5.9.1';
+import { OnlineClient } from './online.js?v=5.9.1';
+import { AdminPanel } from './admin.js?v=5.9.1';
+import { WaitIsland } from './waitisland.js?v=5.9.1';
+import { getTexture } from './textures.js?v=5.9.1';
+import { buildWorld } from './world.js?v=5.9.1';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=5.9.1';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=5.9.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=5.9.1';
+import { Input } from './input.js?v=5.9.1';
+import { Hud } from './hud.js?v=5.9.1';
+import { unlockAudio, sfx } from './audio.js?v=5.9.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=5.9.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=5.9.1';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=5.9.1';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=5.9.1';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=5.9.1';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=5.9.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -60,8 +60,11 @@ function applyMapSky() {
 applyMapSky();
 // 5.9 peças baixadas (CC0): KayKit City Builder Bits (Kay Lousberg) +
 // Low Poly City Kit (kayquer/kit-cidade-lowpoly), mescladas num GLB leve
-// (assets/deserto-kits.glb.b64, ~1,4 MB). Visual carrega sob demanda ao
-// escolher o deserto; colisores/loot entram já (online igual p/ todos).
+// (assets/deserto-kits.glb.b64, ~1,4 MB). 5.9.1: Shuriken World Kits
+// (Wild West + Desert Ruins, licença própria: uso em jogo ok, sem
+// redistribuir os arquivos soltos) mesclado/decimado em
+// assets/deserto-shuriken.glb.b64 (~1,2 MB). Visual carrega sob demanda
+// ao escolher o deserto; colisores/loot entram já (online igual p/ todos).
 const KIT_PLACEMENTS = [
   // Vila Adobe (-140,140): prédios KayKit em volta da praça seca
   ['kaykit_building_A_withoutBase', -162, 122, 0.4, 6], ['kaykit_building_B_withoutBase', -140, 116, 0, 6],
@@ -104,6 +107,33 @@ for (const [id, x, z, , sc] of KIT_PLACEMENTS) {
   if (fh * sc > 1.2) worlds.deserto.colliders.push({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, top: fh * sc });
   worlds.deserto.lootPoints.push({ x: x + half + 2.2, z, cidade: id.startsWith('kaykit_building') });
 }
+// 5.9.1 Shuriken: Vila Western (-170,440) + Ruínas (-80,-300).
+// [id, x, z, ry, lootRaro] — escala já em metros no asset (personagem 1,94 m).
+const SHURIKEN_PLACEMENTS = [
+  ['shuriken_saloon', -196, 424, 0, true], ['shuriken_sheriff', -178, 424, 0, false],
+  ['shuriken_store', -158, 424, 0, true], ['shuriken_blacksmith', -196, 456, Math.PI, false],
+  ['shuriken_station', -172, 458, Math.PI, false], ['shuriken_watertower', -150, 456, 0, false],
+  ['shuriken_wagon', -178, 442, 0.4, false], ['shuriken_mine', -222, 452, 0.6, true],
+  ['shuriken_pyramid', -112, -318, 0, true], ['shuriken_sphinx', -38, -292, 0, true],
+  ['shuriken_colossi', -82, -262, 0, true], ['shuriken_mudhouse', -142, -272, 0.3, false],
+  ['shuriken_bazaar', -28, -332, -0.4, false], ['shuriken_well', -72, -288, 0, false],
+];
+const SHURIKEN_SIZE = { // [largura, profundidade, altura] em metros (medido)
+  shuriken_saloon: [10, 19, 8.5], shuriken_sheriff: [8.3, 8.2, 5.6],
+  shuriken_store: [12, 11.8, 6.3], shuriken_blacksmith: [9.3, 3.8, 4.3],
+  shuriken_station: [11.9, 8.7, 4.9], shuriken_watertower: [5.6, 8.4, 9.1],
+  shuriken_wagon: [2.4, 5.4, 2.7], shuriken_mine: [11.2, 12.3, 4.8],
+  shuriken_pyramid: [41.3, 44.7, 16.9], shuriken_sphinx: [19.2, 35.5, 11.6],
+  shuriken_colossi: [27.6, 18.8, 11.3], shuriken_mudhouse: [13.8, 10.1, 7],
+  shuriken_bazaar: [8.4, 6.7, 3.7], shuriken_well: [7.6, 7.2, 3.7],
+};
+for (const [id, x, z, , raro] of SHURIKEN_PLACEMENTS) {
+  const [w, d, h] = SHURIKEN_SIZE[id];
+  // Colisor AABB um pouco menor que o footprint (props nas bordas não travam).
+  worlds.deserto.colliders.push({ minX: x - w * 0.42, maxX: x + w * 0.42, minZ: z - d * 0.42, maxZ: z + d * 0.42, top: h });
+  worlds.deserto.lootPoints.push({ x: x + w * 0.42 + 2.4, z, cidade: raro });
+  if (raro) worlds.deserto.lootPoints.push({ x: x - w * 0.42 - 2.4, z: z + 3, cidade: true });
+}
 let kitsState = 'idle';
 function loadDesertKits() {
   if (kitsState !== 'idle') return;
@@ -111,24 +141,30 @@ function loadDesertKits() {
   (async () => {
     try {
       const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-      const res = await fetch(new URL('../assets/deserto-kits.glb.b64?v=5.9', import.meta.url));
-      if (!res.ok) throw new Error('asset ' + res.status);
-      const bin = atob((await res.text()).replace(/\s+/g, ''));
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const gltf = await new Promise((resolve, reject) => new GLTFLoader().parse(bytes.buffer, '', resolve, reject));
+      const loader = new GLTFLoader();
       const templates = {};
-      gltf.scene.traverse((o) => { if (o.isMesh) templates[o.name] = o; });
-      for (const [id, x, z, ry, sc] of KIT_PLACEMENTS) {
+      // 5.9.1: dois assets (kits CC0 + Shuriken), carregados em paralelo.
+      await Promise.all(['deserto-kits', 'deserto-shuriken'].map(async (asset) => {
+        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=5.9.1`, import.meta.url));
+        if (!res.ok) throw new Error('asset ' + res.status);
+        const bin = atob((await res.text()).replace(/\s+/g, ''));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const gltf = await new Promise((resolve, reject) => loader.parse(bytes.buffer, '', resolve, reject));
+        gltf.scene.traverse((o) => { if (o.isMesh) templates[o.name] = o; });
+      }));
+      const place = (id, x, z, ry, sc) => {
         const t = templates[id];
-        if (!t) continue;
+        if (!t) return;
         const mesh = new THREE.Mesh(t.geometry, t.material);
         mesh.position.set(x, id.startsWith('kaykit_building') ? -0.55 : 0, z);
         mesh.rotation.y = ry;
         mesh.scale.setScalar(sc);
         mesh.castShadow = true; mesh.receiveShadow = true;
         worlds.deserto.group.add(mesh);
-      }
+      };
+      for (const [id, x, z, ry, sc] of KIT_PLACEMENTS) place(id, x, z, ry, sc);
+      for (const [id, x, z, ry] of SHURIKEN_PLACEMENTS) place(id, x, z, ry, 1);
       kitsState = 'ready';
     } catch (e) { kitsState = 'failed'; console.warn('kits do deserto não carregaram', e); }
   })();
@@ -149,13 +185,13 @@ function setMap(id, save = true) {
   document.querySelectorAll('.map-btn').forEach((b) => b.classList.toggle('active', b.dataset.map === id));
   const detail = document.getElementById('mode-detail');
   if (detail) detail.textContent = id === 'deserto'
-    ? 'Deserto 1700×1700 · refinaria, oásis e cânion · 100 jogadores 🤖'
+    ? 'Deserto 1700×1700 · refinaria, vila western e ruínas · 100 jogadores 🤖'
     : 'Ilha 1700×1700 · 100 jogadores · bots pros 🤖';
   const title = document.getElementById('big-map-head')?.querySelector('b');
   if (title) title.textContent = id === 'deserto' ? '🗺️ Mapa do Deserto Laranja' : '🗺️ Mapa da Ilha Laranja';
   const legend = document.getElementById('big-map-legend');
   if (legend) legend.textContent = id === 'deserto'
-    ? '🟧 você · ⚪ zona · 🟡 próxima zona · 🏭 Refinaria · 🌴 Oásis · 📍 marcadores · 👑 boss'
+    ? '🟧 você · ⚪ zona · 🟡 próxima zona · 🏭 Refinaria · 🤠 Vila Western · 🔺 Ruínas · 👑 boss'
     : '🟧 você · ⚪ zona · 🟡 próxima zona · 🏙️ Nova Laranja · 📍 marcadores · 👑 boss';
   try { refreshColliders(); } catch { /* boot: colisores ainda montando */ }
 }
@@ -4984,7 +5020,7 @@ function drawBigMap() {
   ctx.fillText(desertMap ? '🏭 REFINARIA' : '🏙️ NOVA LARANJA', (cx0 + cx1) / 2, (cy0 + cy1) / 2 + 7);
   ctx.font = '900 20px system-ui, sans-serif';
   ctx.fillText(desertMap ? '🌴 Oásis' : '🎄 Praça', ...toMap(0, 120));
-  if (desertMap) { ctx.fillText('🏜️ Cânion', ...toMap(-560, -560)); ctx.fillText('🏠 Vila Adobe', ...toMap(-372, -296)); ctx.fillText('🌵 Dunas', ...toMap(430, 470)); }
+  if (desertMap) { ctx.fillText('🏜️ Cânion', ...toMap(-560, -560)); ctx.fillText('🏠 Vila Adobe', ...toMap(-140, 140)); ctx.fillText('🌵 Dunas', ...toMap(430, 470)); ctx.fillText('🤠 Vila Western', ...toMap(-170, 440)); ctx.fillText('🔺 Ruínas', ...toMap(-80, -300)); }
   const [zx, zy] = toMap(zone.x, zone.z);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(zx, zy, zone.r * scale, 0, Math.PI * 2); ctx.stroke();

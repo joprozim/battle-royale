@@ -2,8 +2,8 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter, applySkinToCharacter, enableDetailed, disableDetailed, updateDetailed } from './character.js?v=5.9';
-import { makeBuggyMesh } from './vehicles.js?v=5.9';
+import { makeCharacter, applySkinToCharacter, enableDetailed, disableDetailed, updateDetailed } from './character.js?v=5.9.1';
+import { makeBuggyMesh } from './vehicles.js?v=5.9.1';
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05, ...opts });
 export const LOBBY_POS = { x: 0, z: 742 }; // praia sul do mapa 1700 (2.5)
