@@ -92,3 +92,8 @@ O workflow [`.github/workflows/ios-ipa.yml`](.github/workflows/ios-ipa.yml) empa
 - **Low Poly City Kit** — github.com/kayquer/kit-cidade-lowpoly, licença CC0.
 - **Shuriken World Kits** (Wild West + Desert Ruins) — Shuriken Studio (shuriken.studio), licença gratuita própria: uso em jogos permitido (inclusive comercial, sem crédito obrigatório), sem redistribuir os arquivos dos modelos soltos; peças mescladas/decimadas no asset do jogo (Vila Western e Ruínas do Deserto Laranja, 5.9.1).
 - Personagem detalhado: gerado via Triverse (CC BY) + animações Mixamo.
+
+## Créditos de assets (mapa Cidade Neon, 7.0)
+
+- **GameShipKit Neon City Kit (free sample)** — gameshipkit.com/cyber-city-pack, licença própria: uso comercial liberado, crédito bem-vindo (não exigido), proibido revender/compartilhar os arquivos como pack; peças mescladas no asset do jogo.
+- **Kenney City Kit (Industrial), City Kit (Roads), Train Kit e Modular Space Kit** — Kenney (kenney.nl), licença CC0.

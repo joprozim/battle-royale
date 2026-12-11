@@ -2,8 +2,8 @@
 // praia, buggy ao lado, bandeiras, paraquedas decorativo e avião ao fundo.
 // Visual próprio, montado com primitivas (sem assets externos).
 import * as THREE from 'three';
-import { makeCharacter, applySkinToCharacter, enableDetailed, disableDetailed, updateDetailed } from './character.js?v=6.0';
-import { makeBuggyMesh } from './vehicles.js?v=6.0';
+import { makeCharacter, applySkinToCharacter, enableDetailed, disableDetailed, updateDetailed } from './character.js?v=7.0';
+import { makeBuggyMesh } from './vehicles.js?v=7.0';
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05, ...opts });
 export const LOBBY_POS = { x: 0, z: 742 }; // praia sul do mapa 1700 (2.5)
@@ -310,6 +310,42 @@ export function buildLobby(scene, skin = null) {
   sunDisc.position.set(38, 17, -118);
   desertoBg.add(sunDisc);
 
+  // 7.0: fundo da Cidade Neon — torres escuras com janelas neon,
+  // roda-gigante e lua, troca com o mapa selecionado.
+  const neonBg = new THREE.Group();
+  neonBg.visible = false;
+  g.add(neonBg);
+  const neonCols = [0x21e6ff, 0xff2bd6, 0xff7b1c, 0x37ff9a, 0x8a2bff];
+  for (const [tx, tz, tw, th] of [[-62, -78, 20, 44], [-34, -88, 16, 58], [40, -84, 18, 52], [68, -72, 22, 38], [-88, -44, 16, 30], [94, -40, 15, 34]]) {
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), mat(0x1c1c38, { roughness: 0.8 }));
+    tower.position.set(tx, th / 2 - 1, tz);
+    neonBg.add(tower);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(tw + 0.4, 1.1, tw + 0.4),
+      new THREE.MeshBasicMaterial({ color: neonCols[Math.abs(tx) % neonCols.length] }));
+    strip.position.set(tx, th - 2.5, tz);
+    neonBg.add(strip);
+    for (let wy = 5; wy < th - 6; wy += 5.5) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(tw * 0.7, 1.6, 0.3),
+        new THREE.MeshBasicMaterial({ color: neonCols[(wy | 0) % neonCols.length] }));
+      win.position.set(tx, wy, tz + tw / 2 + 0.2);
+      neonBg.add(win);
+    }
+  }
+  const lobbyWheel = new THREE.Group();
+  lobbyWheel.add(new THREE.Mesh(new THREE.TorusGeometry(13, 0.45, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff2bd6 })));
+  lobbyWheel.add(new THREE.Mesh(new THREE.TorusGeometry(10, 0.3, 8, 32), new THREE.MeshBasicMaterial({ color: 0x21e6ff })));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.1, 2), new THREE.MeshBasicMaterial({ color: neonCols[i % neonCols.length] }));
+    cab.position.set(Math.cos(a) * 13, Math.sin(a) * 13, 0);
+    lobbyWheel.add(cab);
+  }
+  lobbyWheel.position.set(-26, 15, -58);
+  neonBg.add(lobbyWheel);
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(6.5, 32), new THREE.MeshBasicMaterial({ color: 0xeaf4ff, fog: false }));
+  moon.position.set(46, 34, -118);
+  neonBg.add(moon);
+
   let t = 0;
   let emote = 'aceno'; // emote do passe de batalha
   return {
@@ -328,10 +364,12 @@ export function buildLobby(scene, skin = null) {
     // 6.0: fundo do lobby acompanha o mapa selecionado.
     setMapTheme(id) {
       const desert = id === 'deserto';
+      const neon = id === 'neon';
       desertoBg.visible = desert;
-      for (const o of ilhaOnly) o.visible = !desert;
-      for (const o of cityBg) o.visible = !desert;
-      ring.material.color.setHex(desert ? 0xffb02e : 0xff8c2e);
+      neonBg.visible = neon;
+      for (const o of ilhaOnly) o.visible = !desert && !neon;
+      for (const o of cityBg) o.visible = !desert && !neon;
+      ring.material.color.setHex(neon ? 0xff2bd6 : desert ? 0xffb02e : 0xff8c2e);
     },
     update(dt) {
       t += dt;
@@ -363,6 +401,7 @@ export function buildLobby(scene, skin = null) {
         hero.armR.rotation.z = 0;
       }
       ring.rotation.z = t * 0.4;
+      lobbyWheel.rotation.z = t * 0.12; // 7.0 roda-gigante do lobby neon
       const pulse = 1 + Math.sin(t * 2.6) * 0.035; // 6.0 anel neon pulsando
       ring.scale.set(pulse, pulse, 1);
       glowRing.material.opacity = 0.13 + Math.abs(Math.sin(t * 2.6)) * 0.1;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3a">
 <title>Ilha Laranja — Battle Royale</title>
-<link rel="stylesheet" href="styles.css?v=6.0">
+<link rel="stylesheet" href="styles.css?v=7.0">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
@@ -31,10 +31,12 @@
     <div id="feed"></div>
   </div>
 
+  <div id="compass" aria-hidden="true"><span id="compass-strip">N</span></div>
   <canvas id="minimap" width="150" height="150"></canvas>
   <div id="boss-bar" class="hidden"><div id="boss-name">👑 BOSS</div><div id="boss-track"><div id="boss-fill"></div></div></div>
 
   <div id="bottom-left">
+    <div id="heal-wrap" class="hidden"><div id="heal-bar"></div></div>
     <div id="shield-wrap"><div id="shield-bar"></div></div>
     <div id="hp-wrap"><div id="hp-bar"></div><span id="hp-text">100</span></div>
     <div id="items-line" aria-label="Itens"><span class="item-stat" title="Curas">🧰<b id="heals">1</b></span><span class="item-stat" title="Kit médico">🩺<b id="big-heals">0</b></span><span class="item-stat" title="Placas">🟧<b id="barriers">2</b></span><span class="item-stat" title="Fumaça">💨<b id="smokes">1</b></span><span class="item-stat" title="Energético">⚡<b id="energy">0</b></span><span class="item-stat" title="Granada selecionada (B joga, N troca)">💣<b id="grenades">0</b></span><span class="item-stat" title="Trampolim (L coloca)">🌀<b id="launchpads">0</b></span><span class="item-stat" title="Célula de escudo (U usa)">🔋<b id="cells">0</b></span></div>
@@ -44,6 +46,7 @@
     <div id="weapon-name">Pistola</div>
     <div id="ammo"><b id="mag">12</b> <span id="reserve">/ 48</span></div>
     <div id="reload-text" class="hidden">Recarregando…</div>
+    <div id="reload-wrap" class="hidden"><div id="reload-bar"></div></div>
   </div>
 
   <div id="drop-box" class="hidden"></div>
@@ -231,6 +234,7 @@
     <div id="map-select" role="group" aria-label="Escolher mapa">
       <button type="button" class="map-btn" data-map="ilha">🏝️ Ilha Laranja</button>
       <button type="button" class="map-btn" data-map="deserto">🏜️ Deserto Laranja</button>
+      <button type="button" class="map-btn" data-map="neon">🌆 Cidade Neon</button>
     </div>
     <div id="mode-card">
       <div id="mode-name">🏆 BATTLE ROYALE</div>
@@ -241,7 +245,7 @@
     <button id="btn-online">🌐 ONLINE</button>
   </div>
   <div id="lobby-hint">↔️ arraste pra girar o personagem</div>
-  <div id="lobby-version">Versão 6.0 · lobby novo</div>
+  <div id="lobby-version">Versão 7.0 · Cidade Neon + melhoria gigante</div>
 </div>
 
 
@@ -298,6 +302,6 @@
 <div id="loading" class="hidden">Carregando a ilha…</div>
 <div id="fade" aria-hidden="true"></div>
 
-<script type="module" src="src/main.js?v=6.0"></script>
+<script type="module" src="src/main.js?v=7.0"></script>
 </body>
 </html>

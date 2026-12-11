@@ -11,7 +11,7 @@
 export const CHAR_SCALE = 0.97; // 5.8.1: 2,00 m x 0,97 = 1,94 m — presença maior na tela (porta de 2,05 m ainda passa)
 export const CHAR_HEIGHT = 2.0 * CHAR_SCALE;
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=6.0';
+import { getTexture } from './textures.js?v=7.0';
 
 // Geometrias compartilhadas (não alocar por personagem).
 const torsoGeo = new THREE.BoxGeometry(0.68, 0.78, 0.38); // 4.0 ombros heroicos
@@ -759,7 +759,7 @@ export function preloadDetailedCharacter() {
         import('three/addons/utils/SkeletonUtils.js'),
       ]);
       skeletonClone = skel.clone;
-      const url = new URL('../assets/personagem.glb.b64?v=6.0', import.meta.url);
+      const url = new URL('../assets/personagem.glb.b64?v=7.0', import.meta.url);
       const res = await fetch(url);
       if (!res.ok) throw new Error('asset ' + res.status);
       const b64 = (await res.text()).replace(/\s+/g, '');

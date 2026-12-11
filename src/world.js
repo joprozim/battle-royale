@@ -1,7 +1,7 @@
 // Mapa low-poly próprio: ilha com vilarejos, árvores, caixas e um farol.
 import * as THREE from 'three';
-import { seededRng } from './utils.js?v=6.0';
-import { MAP_SIZE, CITY, inCity } from './config.js?v=6.0';
+import { seededRng } from './utils.js?v=7.0';
+import { MAP_SIZE, CITY, inCity } from './config.js?v=7.0';
 
 // 4.0: Standard (rugosidade alta) = luz quente com brilho suave do sol.
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.03, ...opts });
@@ -187,6 +187,7 @@ function instanced(geo, material, transforms, colors = null) {
 // Branches de tema NÃO mudam a sequência do rng (paridade total).
 export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   const desert = mapId === 'deserto';
+  const neon = mapId === 'neon'; // 7.0 Cidade Neon: mesmo layout, tema noturno
   const rng = seededRng(seed);
   const colliders = [];
   const lootPoints = [];
@@ -195,15 +196,17 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   // Céu, névoa e luzes (3.0: dome com degradê + brilho do sol, névoa
   // combinando com o horizonte e luz um pouco mais quente/viva).
   // Fundo = cor do horizonte, para casar com a névoa se o dome sair de vista.
-  scene.background = new THREE.Color(desert ? 0xf7d9a8 : 0xcfe9f4);
-  scene.fog = new THREE.Fog(desert ? 0xf2cf9e : 0xcfe9f4, desert ? 420 : 460, 1650); // 4.0.1: névoa azul-clara natural, mais longe
+  scene.background = new THREE.Color(neon ? 0x141038 : desert ? 0xf7d9a8 : 0xcfe9f4);
+  scene.fog = new THREE.Fog(neon ? 0x1b1440 : desert ? 0xf2cf9e : 0xcfe9f4, neon ? 380 : desert ? 420 : 460, 1650); // 4.0.1: névoa azul-clara natural, mais longe
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(1200, 24, 14),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       depthFunc: THREE.LessEqualDepth,
       vertexShader: 'varying vec3 vP;void main(){vP=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
-      fragmentShader: desert
+      fragmentShader: neon
+        ? 'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.5+.10,0.,1.);vec3 c=mix(vec3(.16,.10,.38),vec3(.10,.16,.48),smoothstep(0.,.35,h));c=mix(c,vec3(.03,.03,.16),smoothstep(.35,1.,h));vec3 sd=normalize(vec3(-.45,.62,-.35));float s=max(dot(d,sd),0.);c+=vec3(.55,.75,1.)*pow(s,240.)*1.6;c+=vec3(.9,.95,1.)*smoothstep(.9990,.9996,s)*2.4;float st=step(.9985,fract(sin(dot(floor(d.xz/max(.02,1.-abs(d.y))*90.),vec2(12.9898,78.233)))*43758.5453));c+=vec3(st)*smoothstep(.15,.6,h)*.55;gl_FragColor=vec4(c,1.);}'
+        : desert
         ? 'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.5+.10,0.,1.);vec3 c=mix(vec3(.99,.83,.58),vec3(.98,.66,.38),smoothstep(0.,.30,h));c=mix(c,vec3(.55,.62,.92),smoothstep(.3,1.,h));vec3 sd=normalize(vec3(.55,.58,.36));float s=max(dot(d,sd),0.);c+=vec3(1.,.55,.22)*pow(s,18.)*.5;c+=vec3(1.,.80,.45)*pow(s,180.)*1.8;c+=vec3(1.,.95,.82)*smoothstep(.9993,.9998,s)*2.2;gl_FragColor=vec4(c,1.);}'
         : 'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.5+.10,0.,1.);vec3 c=mix(vec3(.82,.90,.94),vec3(.45,.80,.97),smoothstep(0.,.30,h));c=mix(c,vec3(.13,.45,.86),smoothstep(.3,1.,h));vec3 sd=normalize(vec3(.55,.58,.36));float s=max(dot(d,sd),0.);c+=vec3(1.,.66,.30)*pow(s,26.)*.34;c+=vec3(1.,.86,.55)*pow(s,220.)*1.5;c+=vec3(1.,.95,.82)*smoothstep(.9993,.9998,s)*2.2;gl_FragColor=vec4(c,1.);}',
     }),
@@ -213,8 +216,8 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   skyDome.renderOrder = -1;
   skyDome.frustumCulled = false;
   scene.add(skyDome);
-  scene.add(new THREE.HemisphereLight(desert ? 0xffe3b8 : 0xd8f0ff, desert ? 0xc98d4e : 0x7fae52, 1.15));
-  const sun = new THREE.DirectionalLight(desert ? 0xffc98a : 0xffdfae, desert ? 3.1 : 2.9);
+  scene.add(new THREE.HemisphereLight(neon ? 0x8fb8ff : desert ? 0xffe3b8 : 0xd8f0ff, neon ? 0x2a1850 : desert ? 0xc98d4e : 0x7fae52, neon ? 1.95 : 1.15));
+  const sun = new THREE.DirectionalLight(neon ? 0xaac8ff : desert ? 0xffc98a : 0xffdfae, neon ? 2.75 : desert ? 3.1 : 2.9);
   sun.position.set(120, 180, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -228,12 +231,12 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
 
   // Água, areia e grama
   const water = new THREE.Mesh(new THREE.PlaneGeometry(5800, 5800),
-    desert ? mat(0xe3b878, { map: TEX.sand }) : new THREE.MeshStandardMaterial({ color: 0x0d8fc0, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.96, emissive: 0x074a66, emissiveIntensity: 0.5 }));
+    desert ? mat(0xe3b878, { map: TEX.sand }) : new THREE.MeshStandardMaterial({ color: neon ? 0x0a1e5e : 0x0d8fc0, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.96, emissive: neon ? 0x123a8a : 0x074a66, emissiveIntensity: neon ? 0.85 : 0.5 }));
   water.rotation.x = -Math.PI / 2;
   water.position.y = -1.4;
   scene.add(water);
 
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(836, 856, 2.4, 72), mat(0xffffff, { map: TEX.sand }));
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(836, 856, 2.4, 72), mat(neon ? 0x44446e : 0xffffff, { map: neon ? TEX.concrete : TEX.sand }));
   sand.position.y = -1.2;
   sand.receiveShadow = true;
   scene.add(sand);
@@ -243,8 +246,8 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   const grassGeo = (() => {
     const R = 812, STEP = 34, N = Math.ceil((R * 2) / STEP);
     const pos = [], col = [], uv = [], idx = [], grid = new Map();
-    const cA = new THREE.Color(desert ? 0xe8bd7c : 0x4da838), cB = new THREE.Color(desert ? 0xf2d194 : 0x74c94e);
-    const cDry = new THREE.Color(desert ? 0xd99e58 : 0xa8c45a), cSand = new THREE.Color(desert ? 0xc98a4e : 0xe8d29a);
+    const cA = new THREE.Color(neon ? 0x3d3d66 : desert ? 0xe8bd7c : 0x4da838), cB = new THREE.Color(neon ? 0x4c4c7c : desert ? 0xf2d194 : 0x74c94e);
+    const cDry = new THREE.Color(neon ? 0x5a4490 : desert ? 0xd99e58 : 0xa8c45a), cSand = new THREE.Color(neon ? 0x2e4478 : desert ? 0xc98a4e : 0xe8d29a);
     const tmp = new THREE.Color();
     const noise = (x, z) => Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2.1) * 0.5
       + Math.sin(z * 0.017 + Math.sin(x * 0.005) * 1.7) * 0.35
@@ -274,7 +277,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   })();
-  const grass = new THREE.Mesh(grassGeo, mat(0xffffff, { map: desert ? TEX.sand : TEX.grass, vertexColors: true }));
+  const grass = new THREE.Mesh(grassGeo, mat(0xffffff, { map: neon ? TEX.concrete : desert ? TEX.sand : TEX.grass, vertexColors: true }));
   grass.position.y = 0.02;
   grass.receiveShadow = true;
   scene.add(grass);
@@ -283,12 +286,12 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   const shallow = new THREE.Mesh(new THREE.RingGeometry(826, 902, 72),
     new THREE.MeshBasicMaterial({ color: 0x2fe0d8, transparent: true, opacity: 0.5, depthWrite: false }));
   shallow.rotation.x = -Math.PI / 2;
-  shallow.position.y = -0.72; shallow.visible = !desert;
+  shallow.position.y = -0.72; shallow.visible = !desert; if (neon) shallow.material.color.set(0x21e6ff);
   scene.add(shallow);
   const foam = new THREE.Mesh(new THREE.RingGeometry(832, 846, 72),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }));
   foam.rotation.x = -Math.PI / 2;
-  foam.position.y = -0.18; foam.visible = !desert;
+  foam.position.y = -0.18; foam.visible = !desert; if (neon) foam.material.color.set(0xff2bd6);
   scene.add(foam);
 
   // 2.5: montanhas/colinas ao fundo, fora da ilha (instanciadas, sem
@@ -301,13 +304,13 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     const w = 150 + rng() * 190;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     hills.push({ x, y: h / 2 - 8, z, ry: rng() * Math.PI, sx: w, sy: h, sz: w * (0.72 + rng() * 0.4) });
-    hillColors.push((desert ? [0xb85c33, 0xc46a3a, 0xa84e2c, 0xd07a44] : [0x6d9db0, 0x74a894, 0x84aeb8, 0x6d9a84])[Math.floor(rng() * 4)]);
+    hillColors.push((neon ? [0x1c1c38, 0x241a44, 0x16264a, 0x2e1a52] : desert ? [0xb85c33, 0xc46a3a, 0xa84e2c, 0xd07a44] : [0x6d9db0, 0x74a894, 0x84aeb8, 0x6d9a84])[Math.floor(rng() * 4)]);
     if (h > 128) snowCaps.push({ x, y: h - 18, z, ry: rng() * Math.PI, sx: w * 0.24, sy: 34, sz: w * 0.2 });
   }
   const hillMesh = instanced(new THREE.ConeGeometry(1, 1, 7), mat(0xffffff, { map: TEX.stone }), hills, hillColors);
   hillMesh.castShadow = false; hillMesh.receiveShadow = false;
   scene.add(hillMesh);
-  const snowMesh = instanced(new THREE.ConeGeometry(1, 1, 7), mat(desert ? 0xe8a468 : 0xf7fbff), snowCaps);
+  const snowMesh = instanced(new THREE.ConeGeometry(1, 1, 7), mat(neon ? 0x8fd8ff : desert ? 0xe8a468 : 0xf7fbff), snowCaps);
   snowMesh.castShadow = false; snowMesh.receiveShadow = false;
   scene.add(snowMesh);
 
@@ -318,7 +321,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     patches.push({ x: Math.cos(a) * r, y: 0.045, z: Math.sin(a) * r, rx: -Math.PI / 2, s: 5 + rng() * 13 });
   }
   const patchMesh = instanced(new THREE.CircleGeometry(1, 10), groundMat(0xffffff, 1),
-    patches, patches.map((_, i) => (desert ? [0xdfae6e, 0xecc284, 0xd69c54, 0xf2d194] : [0x4da838, 0x68bd46, 0x8fc94e, 0x3f9e34])[i % 4]));
+    patches, patches.map((_, i) => (neon ? [0x26264a, 0x1e2a52, 0x322058, 0x1a3a4a] : desert ? [0xdfae6e, 0xecc284, 0xd69c54, 0xf2d194] : [0x4da838, 0x68bd46, 0x8fc94e, 0x3f9e34])[i % 4]));
   patchMesh.castShadow = false;
   scene.add(patchMesh);
 
@@ -328,7 +331,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   const avenueT = [], dirtT = [];
   [[1480, 12, 0, 0], [12, 1480, 0, 0], [1165, 10, -126, 367], [10, 1165, 391, -104], [1030, 10, 104, -444], [10, 1030, -444, 79], [885, 9, -394, -394], [9, 885, 473, 379], [850, 9, -522, 522], [9, 850, 570, -364], [760, 8, -610, 120], [8, 760, 610, -120]]
     .forEach(([w, d, x, z], i) => (i < 2 ? avenueT : dirtT).push({ x, y: 0.035, z, sx: w, sy: 0.07, sz: d }));
-  const avenueMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: desert ? TEX.road : TEX.asphalt }), avenueT);
+  const avenueMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(neon ? 0x9aa4c8 : 0xffffff, 2, { map: desert ? TEX.road : TEX.asphalt }), avenueT);
   avenueMesh.castShadow = false;
   scene.add(avenueMesh);
   const dirtMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: TEX.road }), dirtT);
@@ -342,7 +345,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     sidewalks.push({ x: 0, y: 0.075, z: side * 7.4, sx: 1480, sy: 0.05, sz: 2.6 });
     sidewalks.push({ x: side * 7.4, y: 0.075, z: 0, sx: 2.6, sy: 0.05, sz: 1480 });
   }
-  const sidewalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(desert ? 0xd8b083 : 0xffffff, 3, { map: TEX.concrete }), sidewalks);
+  const sidewalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(neon ? 0x4a4a72 : desert ? 0xd8b083 : 0xffffff, 3, { map: TEX.concrete }), sidewalks);
   sidewalkMesh.castShadow = false;
   scene.add(sidewalkMesh);
   const crosswalks = [];
@@ -352,7 +355,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   for (const cz of [-18, 18, 58]) {
     for (let i = -4; i <= 4; i++) crosswalks.push({ x: i * 1.25, y: 0.095, z: cz, sx: 0.62, sy: 0.035, sz: 3.2 });
   }
-  const crosswalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xf8f4e8, 4), crosswalks);
+  const crosswalkMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(neon ? 0xbfefff : 0xf8f4e8, 4), crosswalks);
   crosswalkMesh.castShadow = false;
   scene.add(crosswalkMesh);
 
@@ -364,7 +367,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
       dashes.push({ x: 0, y: 0.085, z: t, sx: 0.45, sy: 0.03, sz: 3.4 });
     }
   }
-  const dashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffd23f, 4, { emissive: 0x664d00, emissiveIntensity: 0.35 }), dashes);
+  const dashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(neon ? 0x21e6ff : 0xffd23f, 4, { emissive: neon ? 0x0a6a7a : 0x664d00, emissiveIntensity: neon ? 0.9 : 0.35 }), dashes);
   dashMesh.castShadow = false;
   scene.add(dashMesh);
 
@@ -378,12 +381,12 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   // 4.0: nuvem em 2 camadas (base quente + topo branco menor) = volume falso.
   const clouds = new THREE.Group();
   const cloudBase = instanced(new THREE.SphereGeometry(1, 7, 5),
-    new THREE.MeshBasicMaterial({ color: desert ? 0xfff0d8 : 0xffe9d2, transparent: true, opacity: desert ? 0.5 : 0.75, fog: false }), cloudTransforms);
+    new THREE.MeshBasicMaterial({ color: neon ? 0x4a3a7a : desert ? 0xfff0d8 : 0xffe9d2, transparent: true, opacity: neon ? 0.55 : desert ? 0.5 : 0.75, fog: false }), cloudTransforms);
   cloudBase.castShadow = false; cloudBase.receiveShadow = false;
   clouds.add(cloudBase);
   const cloudTops = cloudTransforms.map((t) => ({ ...t, x: t.x + t.sx * 0.28, y: t.y + t.sy * 0.85, sx: t.sx * 0.62, sy: t.sy * 0.9, sz: t.sz * 0.7 }));
   const cloudTop = instanced(new THREE.SphereGeometry(1, 7, 5),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, fog: false }), cloudTops);
+    new THREE.MeshBasicMaterial({ color: neon ? 0x6a5aa8 : 0xffffff, transparent: true, opacity: neon ? 0.6 : 0.92, fog: false }), cloudTops);
   cloudTop.castShadow = false; cloudTop.receiveShadow = false;
   clouds.add(cloudTop);
   scene.add(clouds);
@@ -417,7 +420,10 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   const doorColors = [], houseAwnings = [], houseAwningColors = [], houseLamps = []; // 4.0
   const houseRugs = [], rugColors = [], wreaths = [], wreathBerries = [];
   const houseDoors = []; // {x,z} da porta de cada casa (bots usam p/ entrar)
-  const palettes = desert ? [ // 5.9 adobe: areia/terracota/ocre
+  const palettes = neon ? [ // 7.0 casas escuras com toque neon
+    [0x2e3350, 0x232842, 0x3a2a5e], [0x1e3a4a, 0x2a2a52, 0x44265e],
+    [0x33264a, 0x26304e, 0x1e4450], [0x40264e, 0x2e3350, 0x243a5e],
+  ] : desert ? [ // 5.9 adobe: areia/terracota/ocre
     [0xf2d8ae, 0xe8c491, 0xf7e3bc], [0xe8b07d, 0xdda06b, 0xf2cfa0],
     [0xf7e3bc, 0xe8c491, 0xeab98a], [0xdfa06e, 0xf2d8ae, 0xe8b07d],
   ] : [ // 4.0: pastel vivo estilo mobile (laranja/teal/coral)
@@ -428,7 +434,9 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     [0xffd2b8, 0xf2a0b5, 0xffe3b3], [0xe2f2e4, 0xa8d8b8, 0xbfe3f7],
     [0xfff0b8, 0xffc46b, 0xff9e57], [0xbfe3f7, 0xcdf0c0, 0xe2f2e4],
   ];
-  const roofPalettes = desert ? [ // 5.9 telha de barro / teto plano ocre
+  const roofPalettes = neon ? [
+    [0x14142c, 0x1c1c3c], [0x2a1450, 0x1c2a52], [0x0e2a44, 0x241040], [0x38184a, 0x16264a],
+  ] : desert ? [ // 5.9 telha de barro / teto plano ocre
     [0xb85c33, 0xa84e2c], [0xc46a3a, 0xb85c33], [0x9a5a30, 0xb85c33], [0xd07a44, 0xc46a3a],
   ] : [ // 4.0: telhado colorido de verdade
     [0xe0522e, 0xc23b22], [0x1f6f8b, 0x2e9e5b], [0xc23b22, 0x9a5a30],
@@ -606,7 +614,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   const bWalls = [], bColors = [], bSlabs = [], bGlass = [], bStairs = [];
   const bTrim = [], bFurniture = [], bFurnitureColors = []; // 2.5 acabamento/interior
   let buildingCount = 0;
-  const buildingPalette = desert ? [0xf2ddba, 0xe8c491, 0xdfa06e, 0xf7e3bc, 0xe8b07d, 0xd99e58] : [0xe8eef4, 0xbcd9ee, 0xf2ddba, 0xc2e6c8, 0xf7cdb8, 0xbfe0e2];
+  const buildingPalette = neon ? [0x2e3350, 0x26304e, 0x3a2a5e, 0x1e3a4a, 0x33264a, 0x243a5e] : desert ? [0xf2ddba, 0xe8c491, 0xdfa06e, 0xf7e3bc, 0xe8b07d, 0xd99e58] : [0xe8eef4, 0xbcd9ee, 0xf2ddba, 0xc2e6c8, 0xf7cdb8, 0xbfe0e2];
   for (const [bx, bz] of buildingSpots) {
     if (tooClose(bx, bz, 28) || Math.hypot(bx, bz) > 752) continue;
     placed.push({ x: bx, z: bz });
@@ -757,8 +765,8 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
   const towerC = { baixa: [], media: [], alta: [] };
   const cityTrim = [], cityGlass = [], cityAwnings = [], cityAwningColors = [];
   const cityRoof = [], cityTanks = [];
-  const towerPalette = desert ? [0xe8dcc4, 0xd8c8a8, 0xcbb894, 0xe8c491, 0xb8a888, 0xf2ddba, 0xc8b898, 0xdfa06e] : [0xfff0d8, 0xd6ecfa, 0xffd9b8, 0xcdf0c8, 0xeccdf7, 0xffe9a8, 0xbfe6f2, 0xffc9ae];
-  const cityAwningPalette = [0xff7b1c, 0x00838f, 0xc62828, 0x2e7d32, 0x6a1b9a, 0x1565c0];
+  const towerPalette = neon ? [0x2a2f52, 0x1e2a4e, 0x38265c, 0x16384a, 0x2e1a52, 0x24365e, 0x40265e, 0x1a2a44] : desert ? [0xe8dcc4, 0xd8c8a8, 0xcbb894, 0xe8c491, 0xb8a888, 0xf2ddba, 0xc8b898, 0xdfa06e] : [0xfff0d8, 0xd6ecfa, 0xffd9b8, 0xcdf0c8, 0xeccdf7, 0xffe9a8, 0xbfe6f2, 0xffc9ae];
+  const cityAwningPalette = neon ? [0xff2bd6, 0x21e6ff, 0xff7b1c, 0x37ff9a, 0x8a2bff, 0xffd23f] : [0xff7b1c, 0x00838f, 0xc62828, 0x2e7d32, 0x6a1b9a, 0x1565c0];
   const addTower = (cx, cz, w, d, h, baseY = 0) => {
     const cls = h < 24 ? 'baixa' : h < 40 ? 'media' : 'alta';
     towerT[cls].push({ x: cx, y: baseY + h / 2, z: cz, sx: w, sy: h, sz: d });
@@ -962,7 +970,11 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     }
   }
   // Letreiros neon nas fachadas (canvas, sem asset externo)
-  const citySignDefs = desert ? [
+  const citySignDefs = neon ? [
+    ['LABORATÓRIO', '#12082e'], ['CIDADE NEON', '#2e0650'], ['HOTEL NEON', '#062a3a'],
+    ['ARCADE', '#3a0650'], ['BANCO NEON', '#0a1e3a'], ['LOJA CYBER', '#50063a'],
+    ['RAMEN 24H', '#3a0a06'], ['ACADEMIA X', '#063a3a'], ['FARMÁCIA+', '#063a2a'], ['BAR GALÁXIA', '#1c0650'],
+  ] : desert ? [
     ['REFINARIA', '#8e3b12'], ['PETRÓLEO', '#37474f'], ['MERCADO', '#2e7d32'],
     ['HOTEL OÁSIS', '#ad5a12'], ['BANCO', '#4e342e'], ['OFICINA', '#6a1b9a'],
     ['PIZZA', '#c62828'], ['ACADEMIA', '#00838f'], ['FARMÁCIA', '#2e7d6b'], ['BAR DO DESERTO', '#4e342e'],
@@ -980,13 +992,13 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     scene.add(sign);
   });
   // Meshes instanciadas da cidade (poucos draw calls p/ um bairro inteiro)
-  const cityAsphaltMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffffff, 2, { map: desert ? TEX.road : TEX.asphalt }), cityAsphalt);
+  const cityAsphaltMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(neon ? 0x9aa4c8 : 0xffffff, 2, { map: desert ? TEX.road : TEX.asphalt }), cityAsphalt);
   cityAsphaltMesh.castShadow = false;
   scene.add(cityAsphaltMesh);
-  const citySideMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xd9d2c2, 3, { map: TEX.concrete }), citySidewalk);
+  const citySideMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(neon ? 0x4a4a72 : 0xd9d2c2, 3, { map: TEX.concrete }), citySidewalk);
   citySideMesh.castShadow = false;
   scene.add(citySideMesh);
-  const cityDashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(0xffd23f, 4), [...cityDashes, ...cityCross]);
+  const cityDashMesh = instanced(new THREE.BoxGeometry(1, 1, 1), groundMat(neon ? 0xff2bd6 : 0xffd23f, 4), [...cityDashes, ...cityCross]);
   cityDashMesh.castShadow = false;
   scene.add(cityDashMesh);
   for (const [cls, rows] of [['baixa', 6], ['media', 10], ['alta', 16]]) {
@@ -1073,13 +1085,13 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     const s = 1.1 + rng() * 0.92; // 2.3: árvores maiores
     trunks.push({ x, y: 1.25 * s, z, sx: 0.5 * s, sy: 2.5 * s, sz: 0.5 * s });
     // 4.0: copa em 3 camadas achatadas (escura embaixo, clara no topo)
-    const baseCol = (desert ? [0x8a7a3a, 0x9a8a44, 0x7a6a34, 0xa89a52] : [0x1f7a34, 0x278a3a, 0x2e9e46, 0x3f8a2e])[Math.floor(rng() * 4)];
+    const baseCol = (neon ? [0x0e3a3a, 0x143a52, 0x2a1a52, 0x0e4a3a] : desert ? [0x8a7a3a, 0x9a8a44, 0x7a6a34, 0xa89a52] : [0x1f7a34, 0x278a3a, 0x2e9e46, 0x3f8a2e])[Math.floor(rng() * 4)];
     canopies.push({ x, y: 3.1 * s, z, sx: 2.25 * s, sy: 2.5 * s, sz: 2.25 * s });
     canopyColors.push(baseCol);
     canopies2.push({ x: x + 0.35 * s, y: 4.15 * s, z: z - 0.2 * s, sx: 1.7 * s, sy: 2.1 * s, sz: 1.7 * s });
-    canopyColors2.push((desert ? [0xa89a52, 0xb8a85e, 0x9a8a44, 0xc2b06a] : [0x2e9e46, 0x37b24d, 0x43c04f, 0x57a83a])[Math.floor(rng() * 4)]);
+    canopyColors2.push((neon ? [0x14505e, 0x1c4a6e, 0x3a2a6e, 0x14604a] : desert ? [0xa89a52, 0xb8a85e, 0x9a8a44, 0xc2b06a] : [0x2e9e46, 0x37b24d, 0x43c04f, 0x57a83a])[Math.floor(rng() * 4)]);
     canopies3.push({ x: x - 0.25 * s, y: 5.05 * s, z: z + 0.25 * s, sx: 1.15 * s, sy: 1.7 * s, sz: 1.15 * s });
-    canopyColors3.push((desert ? [0xc2b06a, 0xd0be78, 0xb8a85e, 0xcab86e] : [0x57c84e, 0x6ed957, 0x84dc5e, 0x74c94e])[Math.floor(rng() * 4)]);
+    canopyColors3.push((neon ? [0x1c7a8a, 0x2a5a9e, 0x5e3a9e, 0x1c8a6a] : desert ? [0xc2b06a, 0xd0be78, 0xb8a85e, 0xcab86e] : [0x57c84e, 0x6ed957, 0x84dc5e, 0x74c94e])[Math.floor(rng() * 4)]);
     colliders.push({ minX: x - 0.42, maxX: x + 0.42, minZ: z - 0.42, maxZ: z + 0.42, top: 2.7 * s });
   }
   scene.add(instanced(new THREE.CylinderGeometry(0.5, 0.65, 1, 6), mat(0xffffff, { map: TEX.wood }), trunks));
@@ -1121,7 +1133,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     rocks.push({ x, y: s * 0.42, z, ry: rng() * Math.PI, sx: s, sy: s * 0.85, sz: s });
     colliders.push({ minX: x - s * 0.62, maxX: x + s * 0.62, minZ: z - s * 0.62, maxZ: z + s * 0.62, top: s * 0.85 });
   }
-  scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(desert ? 0xc47a4a : 0xffffff, { map: TEX.stone }), rocks));
+  scene.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat(neon ? 0x3a3a5e : desert ? 0xc47a4a : 0xffffff, { map: TEX.stone }), rocks));
 
   // Pontos de loot espalhados pelo campo
   for (let i = 0; i < 310; i++) {
@@ -1282,7 +1294,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     if (Math.abs(x) < 7 || Math.abs(z) < 7 || blocksHouseOrDoor(x, z, 0.4) || inCity(x, z, 1)) continue;
     const s = 0.92 + rng() * 1.5;
     bushes.push({ x, y: s * 0.45, z, sx: s, sy: s * 0.75, sz: s });
-    bushColors.push((desert ? [0x9a8a44, 0xa89a52, 0x8a7a3a, 0xb8a85e] : [0x1f8a3a, 0x2eaa4a, 0x57c84e, 0x3f9e34])[Math.floor(rng() * 4)]);
+    bushColors.push((neon ? [0x0e4a4a, 0x1c3a5e, 0x3a2a6e, 0x0e5a44] : desert ? [0x9a8a44, 0xa89a52, 0x8a7a3a, 0xb8a85e] : [0x1f8a3a, 0x2eaa4a, 0x57c84e, 0x3f9e34])[Math.floor(rng() * 4)]);
   }
   const bushMesh = instanced(new THREE.IcosahedronGeometry(1, 0), mat(0xffffff, { map: TEX.leaf }), bushes, bushColors);
   bushMesh.castShadow = false; // 3.2: sombra seletiva
@@ -1303,7 +1315,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     if (Math.abs(x) < 6 || Math.abs(z) < 6 || inCity(x, z, 1)) continue;
     const s = 0.42 + rng() * 0.55;
     tufts.push({ x, y: s * 0.55, z, sx: s, sy: s * 1.35, sz: s });
-    tuftColors.push((desert ? [0xc2a85e, 0xd0be78, 0xb89a4e] : [0x3f9e34, 0x57c84e, 0x84dc5e])[Math.floor(rng() * 3)]);
+    tuftColors.push((neon ? [0x14505e, 0x3a2a6e, 0x0e5a5a] : desert ? [0xc2a85e, 0xd0be78, 0xb89a4e] : [0x3f9e34, 0x57c84e, 0x84dc5e])[Math.floor(rng() * 3)]);
   }
   const tuftMesh = instanced(new THREE.ConeGeometry(1, 1, 6), mat(0xffffff, { map: TEX.leaf }), tufts, tuftColors);
   tuftMesh.castShadow = false;
@@ -1483,7 +1495,7 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     snowAt(58, 16, 26, 46); snowAt(215, -165, 44, 120);
     for (const v of villages) snowAt(v.x, v.z, 7, 52);
     const snowMesh = instanced(new THREE.CircleGeometry(1, 12),
-      new THREE.MeshStandardMaterial({ color: 0xf4f9ff, roughness: 0.6, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), snowT);
+      new THREE.MeshStandardMaterial({ color: neon ? 0x1c2a66 : 0xf4f9ff, roughness: neon ? 0.15 : 0.6, emissive: neon ? 0x0a1e66 : 0x000000, emissiveIntensity: neon ? 0.7 : 0, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), snowT);
     snowMesh.castShadow = false; snowMesh.receiveShadow = true;
     scene.add(snowMesh);
     // Trenó decorativo na Praça (perto da árvore; Papai Noel fica aqui)
@@ -1595,7 +1607,96 @@ export function buildWorld(scene, seed = 20261206, mapId = 'ilha') {
     desertDetail = [mesaMesh];
   }
 
-  return { colliders, lootPoints, mapId, sun, clouds, waterFx: { foam, shallow, water }, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length,
+  // ---- 7.0 extras da CIDADE NEON (rng próprio, layout igual) ----
+  let neonFx = null;
+  if (neon) {
+    const nrng = seededRng(seed ^ 0x51ab3);
+    const neonCols = [0x21e6ff, 0xff2bd6, 0xff7b1c, 0x37ff9a, 0x8a2bff, 0xffd23f];
+    // Postes neon nas avenidas principais (instanciados, sem colisor)
+    const posts = [], bulbs = [], bulbCols = [];
+    for (let t = -700; t <= 700; t += 70) {
+      for (const [x, z] of [[t, 9], [t, -9], [9, t], [-9, t]]) {
+        posts.push({ x, y: 3.4, z, sx: 0.28, sy: 6.8, sz: 0.28 });
+        bulbs.push({ x, y: 7.0, z, s: 0.55 });
+        bulbCols.push(neonCols[Math.floor(nrng() * neonCols.length)]);
+      }
+    }
+    scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat(0x1c1c34, { map: TEX.metal }), posts));
+    const bulbMesh = instanced(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), bulbs, bulbCols);
+    bulbMesh.castShadow = false; bulbMesh.receiveShadow = false;
+    scene.add(bulbMesh);
+    // Arcos neon sobre as avenidas (marcos de rotação)
+    const archMat = new THREE.MeshBasicMaterial({ color: 0x21e6ff });
+    const archMat2 = new THREE.MeshBasicMaterial({ color: 0xff2bd6 });
+    for (const [x, z, ry, m] of [[0, -260, 0, archMat], [0, 260, 0, archMat2], [-260, 0, Math.PI / 2, archMat2], [260, 0, Math.PI / 2, archMat], [215, -40, 0, archMat]]) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(11, 0.42, 8, 28, Math.PI), m);
+      arch.position.set(x, 0.4, z); arch.rotation.y = ry;
+      scene.add(arch);
+    }
+    // Parque Neon (-170,440): roda-gigante procedural girando + barracas
+    const wheel = new THREE.Group();
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(17, 0.55, 8, 40), new THREE.MeshBasicMaterial({ color: 0xff2bd6 }));
+    wheel.add(rim);
+    const rim2 = new THREE.Mesh(new THREE.TorusGeometry(13.5, 0.35, 8, 36), new THREE.MeshBasicMaterial({ color: 0x21e6ff }));
+    wheel.add(rim2);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.4, 34, 0.4), mat(0x2a2a52, { map: TEX.metal }));
+      spoke.rotation.z = a; wheel.add(spoke);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 2.6),
+        new THREE.MeshBasicMaterial({ color: neonCols[i % neonCols.length] }));
+      cab.position.set(Math.cos(a) * 17, Math.sin(a) * 17, 0);
+      cab.name = 'cab' + i;
+      wheel.add(cab);
+    }
+    wheel.position.set(-170, 19, 440);
+    scene.add(wheel);
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(1.1, 21, 1.1), mat(0x23234a, { map: TEX.metal }));
+      leg.position.set(-170 + side * 6.5, 9.5, 440); leg.rotation.z = -side * 0.32;
+      leg.castShadow = true; scene.add(leg);
+    }
+    colliders.push({ minX: -178, maxX: -162, minZ: 436, maxZ: 444, top: 20 });
+    lootPoints.push({ x: -158, z: 440, cidade: true }, { x: -182, z: 448, cidade: true }, { x: -170, z: 456, cidade: false });
+    // Estação Neon (-80,-300): trilhos elevados + trem parado + plataforma
+    const railMat = mat(0x2a2a52, { map: TEX.metal });
+    for (const dz of [-2.2, 2.2]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(190, 0.5, 0.6), new THREE.MeshBasicMaterial({ color: 0x21e6ff }));
+      rail.position.set(-80, 7.2, -300 + dz); scene.add(rail);
+    }
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(190, 0.7, 7.5), railMat);
+    deck.position.set(-80, 6.7, -300); deck.castShadow = true; scene.add(deck);
+    const pillars = [];
+    for (let x = -165; x <= 5; x += 24) pillars.push({ x, y: 3.3, z: -300, sx: 1.6, sy: 6.6, sz: 5.5 });
+    scene.add(instanced(new THREE.BoxGeometry(1, 1, 1), railMat, pillars));
+    for (const px of pillars) colliders.push({ minX: px.x - 1, maxX: px.x + 1, minZ: -303, maxZ: -297, top: 6.6 });
+    const tram = new THREE.Group();
+    const tramBody = new THREE.Mesh(new THREE.BoxGeometry(34, 4.6, 5.6), mat(0x1c2a52, { map: TEX.metal }));
+    tramBody.position.y = 2.6; tramBody.castShadow = true; tram.add(tramBody);
+    const tramStripe = new THREE.Mesh(new THREE.BoxGeometry(34.3, 0.8, 5.9), new THREE.MeshBasicMaterial({ color: 0xff2bd6 }));
+    tramStripe.position.y = 3.9; tram.add(tramStripe);
+    const tramGlass = new THREE.Mesh(new THREE.BoxGeometry(33, 1.7, 5.8), new THREE.MeshBasicMaterial({ color: 0x9fefff }));
+    tramGlass.position.y = 4.9; tram.add(tramGlass);
+    tram.position.set(-80, 7.0, -300);
+    scene.add(tram);
+    lootPoints.push({ x: -80, z: -288, cidade: true }, { x: -52, z: -312, cidade: true }, { x: -112, z: -288, cidade: false });
+    // Laboratório (cidade): torres de antena com anéis holográficos
+    const rings = [];
+    for (const [x, z] of [[150, -80], [280, -80], [150, -250], [280, -250], [215, -165]]) {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 34, 8), railMat);
+      mast.position.set(x, 17, z); mast.castShadow = true; scene.add(mast);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.32, 8, 28),
+        new THREE.MeshBasicMaterial({ color: neonCols[Math.floor(nrng() * neonCols.length)] }));
+      ring.position.set(x, 30, z); ring.rotation.x = Math.PI / 2;
+      scene.add(ring); rings.push(ring);
+      colliders.push({ minX: x - 1.1, maxX: x + 1.1, minZ: z - 1.1, maxZ: z + 1.1, top: 34 });
+    }
+    lootPoints.push({ x: 215, z: -150, cidade: true }, { x: 200, z: -180, cidade: true });
+    neonFx = { wheel, tram, rings };
+  }
+
+
+  return { colliders, lootPoints, mapId, neonFx, sun, clouds, waterFx: { foam, shallow, water }, houseDoors, houseCount: placed.length - buildingCount, buildingCount, fenceCount: fencePanels.length, villageCount: villages.length,
     // 3.2 LOD: detalhe pequeno some em qualidade leve (main.applyQuality)
     detailMeshes: [flowerMesh, tuftMesh, bushMesh, patchMesh, berryMesh, decalMesh, contactMesh, ...cityDetail], // 4.2 LOD
     city: { ...CITY, buildings: cityBuildings, loot: cityLoot } };

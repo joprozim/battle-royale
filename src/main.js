@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=6.0';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=6.0';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=6.0';
-import { OnlineClient } from './online.js?v=6.0';
-import { AdminPanel } from './admin.js?v=6.0';
-import { WaitIsland } from './waitisland.js?v=6.0';
-import { getTexture } from './textures.js?v=6.0';
-import { buildWorld } from './world.js?v=6.0';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=6.0';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=6.0';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=6.0';
-import { Input } from './input.js?v=6.0';
-import { Hud } from './hud.js?v=6.0';
-import { unlockAudio, sfx } from './audio.js?v=6.0';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=6.0';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=6.0';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=6.0';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=6.0';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=6.0';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=6.0';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=7.0';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=7.0';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=7.0';
+import { OnlineClient } from './online.js?v=7.0';
+import { AdminPanel } from './admin.js?v=7.0';
+import { WaitIsland } from './waitisland.js?v=7.0';
+import { getTexture } from './textures.js?v=7.0';
+import { buildWorld } from './world.js?v=7.0';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=7.0';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=7.0';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=7.0';
+import { Input } from './input.js?v=7.0';
+import { Hud } from './hud.js?v=7.0';
+import { unlockAudio, sfx } from './audio.js?v=7.0';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=7.0';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=7.0';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=7.0';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=7.0';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=7.0';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=7.0';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -41,21 +41,27 @@ const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerH
 // 5.9: dois mapas em grupos — só o escolhido renderiza; layout/colisores
 // idênticos (mesma seed), então online sincroniza sem tocar no servidor.
 let selectedMap = 'ilha';
-try { if (localStorage.getItem('ilha-mapa') === 'deserto') selectedMap = 'deserto'; } catch { /* padrão ilha */ }
+try { const m = localStorage.getItem('ilha-mapa'); if (['deserto', 'neon'].includes(m)) selectedMap = m; } catch { /* padrão ilha */ }
 let currentMap = selectedMap;
 const worlds = {};
-for (const id of ['ilha', 'deserto']) {
+// 7.0 otimização: só o mapa escolhido monta no boot; os outros montam
+// sob demanda ao trocar (antes os 2 mundos inteiros iam pra memória).
+function ensureWorld(id) {
+  if (worlds[id]) return worlds[id];
   const group = new THREE.Group();
   group.visible = id === currentMap;
   scene.add(group);
   worlds[id] = buildWorld(group, undefined, id);
   worlds[id].group = group;
+  if (id === 'deserto') applyDesertPlacements(worlds[id]);
+  if (id === 'neon') applyNeonPlacements(worlds[id]);
+  return worlds[id];
 }
-let world = worlds[currentMap];
-const MAP_SKY = { ilha: 0xcfe9f4, deserto: 0xf2cf9e };
+let world = null; // montado abaixo, depois das tabelas de peças dos kits
+const MAP_SKY = { ilha: 0xcfe9f4, deserto: 0xf2cf9e, neon: 0x1b1440 };
 function applyMapSky() {
   scene.background = new THREE.Color(MAP_SKY[currentMap]);
-  scene.fog = new THREE.Fog(MAP_SKY[currentMap], currentMap === 'deserto' ? 420 : 460, 1650);
+  scene.fog = new THREE.Fog(MAP_SKY[currentMap], currentMap === 'neon' ? 380 : currentMap === 'deserto' ? 420 : 460, 1650);
 }
 applyMapSky();
 // 5.9 peças baixadas (CC0): KayKit City Builder Bits (Kay Lousberg) +
@@ -101,12 +107,6 @@ const KIT_SIZE = { // footprint x altura aprox. na escala 1 (medido nos kits)
   cidade_pedreira: [6, 2], cidade_usina_solar: [6, 1.5], cidade_igreja_matriz: [4, 2.64],
   cidade_cemiterio: [4, 1.37], cidade_olaria: [4, 2.17], cidade_hotel: [1.9, 3.48],
 };
-for (const [id, x, z, , sc] of KIT_PLACEMENTS) {
-  const [fw, fh] = KIT_SIZE[id] || [2, 2];
-  const half = fw * sc * 0.42;
-  if (fh * sc > 1.2) worlds.deserto.colliders.push({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, top: fh * sc });
-  worlds.deserto.lootPoints.push({ x: x + half + 2.2, z, cidade: id.startsWith('kaykit_building') });
-}
 // 5.9.1 Shuriken: Vila Western (-170,440) + Ruínas (-80,-300).
 // [id, x, z, ry, lootRaro] — escala já em metros no asset (personagem 1,94 m).
 const SHURIKEN_PLACEMENTS = [
@@ -127,25 +127,92 @@ const SHURIKEN_SIZE = { // [largura, profundidade, altura] em metros (medido)
   shuriken_colossi: [27.6, 18.8, 11.3], shuriken_mudhouse: [13.8, 10.1, 7],
   shuriken_bazaar: [8.4, 6.7, 3.7], shuriken_well: [7.6, 7.2, 3.7],
 };
-for (const [id, x, z, , raro] of SHURIKEN_PLACEMENTS) {
-  const [w, d, h] = SHURIKEN_SIZE[id];
-  // Colisor AABB um pouco menor que o footprint (props nas bordas não travam).
-  worlds.deserto.colliders.push({ minX: x - w * 0.42, maxX: x + w * 0.42, minZ: z - d * 0.42, maxZ: z + d * 0.42, top: h });
-  worlds.deserto.lootPoints.push({ x: x + w * 0.42 + 2.4, z, cidade: raro });
-  if (raro) worlds.deserto.lootPoints.push({ x: x - w * 0.42 - 2.4, z: z + 3, cidade: true });
+function applyDesertPlacements(w) {
+for (const [id, x, z, , sc] of KIT_PLACEMENTS) {
+  const [fw, fh] = KIT_SIZE[id] || [2, 2];
+  const half = fw * sc * 0.42;
+  if (fh * sc > 1.2) w.colliders.push({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, top: fh * sc });
+  w.lootPoints.push({ x: x + half + 2.2, z, cidade: id.startsWith('kaykit_building') });
 }
-let kitsState = 'idle';
-function loadDesertKits() {
-  if (kitsState !== 'idle') return;
-  kitsState = 'loading';
+for (const [id, x, z, , raro] of SHURIKEN_PLACEMENTS) {
+  const [sw, sd, sh] = SHURIKEN_SIZE[id];
+  w.colliders.push({ minX: x - sw * 0.42, maxX: x + sw * 0.42, minZ: z - sd * 0.42, maxZ: z + sd * 0.42, top: sh });
+  w.lootPoints.push({ x: x + sw * 0.42 + 2.4, z, cidade: raro });
+  if (raro) w.lootPoints.push({ x: x - sw * 0.42 - 2.4, z: z + 3, cidade: true });
+}
+}
+// 7.0 Cidade Neon: peças dos kits baixados (ver README/créditos).
+// [id, x, z, ry, escala, raro] — colisores/loot entram no boot do mapa.
+// 7.0 kits Cidade Neon: GameShipKit Neon City (sample grátis) + Kenney
+// City Industrial/Roads/Train/Modular Space (CC0), mesclados em
+// assets/cidade-neon-kits.glb.b64 (~1,4 MB, 55 peças). Créditos no README.
+const NEON_PLACEMENTS = [
+  ['gameship__Skyscraper_A', 405, -170, 0.3, 0.55, 1],
+  ['gameship__Apartment_A', 55, -330, 0.2, 0.7, 1],
+  ['gameship__ShopRow_A', 215, -345, 0, 0.8, 1],
+  ['gameship__Skyscraper_A', -285, 505, 0.5, 0.4, 0],
+  ['gameship__Apartment_A', -55, 520, -0.3, 0.55, 0],
+  ['gameship__ShopRow_A', -120, -375, 0.1, 0.7, 1],
+  ['kenney-lab__room-small', 150, -318, 0, 1, 1],
+  ['kenney-lab__gate-lasers', 168, -318, 1.57, 1, 1],
+  ['kenney-lab__corridor', 132, -318, 1.57, 1, 0],
+  ['kenney-lab__corridor-corner', 132, -306, 0, 1, 0],
+  ['kenney-lab__gate-door', 186, -318, 1.57, 1, 0],
+  ['kenney-lab__room-small', 255, -322, 0.4, 0.8, 1],
+  ['gameship__HoloPillar', -150, 425, 0, 1, 0],
+  ['gameship__HoloPillar', -190, 425, 0, 1, 0],
+  ['gameship__VendingMachine', -155, 455, 0.6, 1, 0],
+  ['gameship__VendingMachine', -185, 455, -0.6, 1, 0],
+  ['gameship__Barrier', -160, 432, 0.3, 1, 0],
+  ['gameship__Barrier', -180, 432, -0.3, 1, 0],
+  ['gameship__Taxi', -140, 465, 0.8, 1, 0],
+  ['gameship__SportsCar_Black', -202, 462, -0.5, 1, 0],
+  ['kenney-industrial__windmill', -215, 420, 0.4, 7, 0],
+  ['kenney-industrial__water-tower', -125, 420, 0, 6, 0],
+  ['kenney-train__train-tram-modern', -80, -282, 1.57, 3, 1],
+  ['kenney-train__train-electric-subway-a', -105, -318, 1.57, 3, 0],
+  ['kenney-train__train-carriage-container-blue', -52, -318, 1.57, 3, 0],
+  ['kenney-train__railroad-straight', -80, -292, 1.57, 6, 0],
+  ['kenney-train__railroad-straight', -56, -292, 1.57, 6, 0],
+  ['kenney-train__railroad-straight', -104, -292, 1.57, 6, 0],
+  ['kenney-industrial__building-a', 30, -140, 0.3, 11, 1],
+  ['kenney-industrial__building-c', 28, -190, -0.2, 11, 0],
+  ['kenney-industrial__building-e', 32, -240, 0.5, 11, 0],
+  ['kenney-industrial__chimney-large', 8, -165, 0, 10, 0],
+  ['kenney-industrial__detail-tank-large', 12, -215, 0.4, 8, 0],
+  ['kenney-industrial__shipping-container-a', 45, -120, 0.2, 6, 0],
+  ['kenney-industrial__shipping-container-b', 45, -132, -0.1, 6, 0],
+  ['kenney-industrial__shipping-container-a', 45, -144, 0.5, 6, 0],
+  ['gameship__StreetLight', 100, -40, 0, 0.8, 0],
+  ['gameship__StreetLight', 330, -40, 0, 0.8, 0],
+  ['gameship__HoloPillar', 215, -35, 0, 1.2, 0],
+  ['gameship__Taxi', 120, -28, 1.2, 1, 0],
+  ['gameship__SportsCar_Black', 310, -30, -1.1, 1, 0],
+  ['gameship__VendingMachine', 240, -38, 0, 1, 0],
+];
+const NEON_SIZE = {"gameship__Apartment_A": [35.031, 40.822, 33.909], "gameship__Barrier": [2.4, 0.85, 0.52], "gameship__HoloPillar": [1.4, 3.775, 1.4], "gameship__ShopRow_A": [26.2, 17.762, 22.648], "gameship__Skyscraper_A": [29.102, 114.736, 29.102], "gameship__SportsCar_Black": [2.48, 1.23, 4.707], "gameship__StreetLight": [8.0, 8.1, 8.0], "gameship__Taxi": [2.34, 1.8, 4.809], "gameship__VendingMachine": [1.1, 2.0, 0.87], "kenney-industrial__building-a": [2.084, 1.47, 1.242], "kenney-industrial__building-c": [1.876, 1.25, 2.108], "kenney-industrial__building-e": [1.684, 1.65, 1.29], "kenney-industrial__chimney-large": [1.08, 1.7, 1.08], "kenney-industrial__detail-tank-large": [1.508, 0.962, 1.648], "kenney-industrial__shipping-container-a": [0.373, 0.348, 0.823], "kenney-industrial__shipping-container-b": [0.373, 0.348, 0.823], "kenney-industrial__water-tower": [0.852, 2.142, 0.832], "kenney-industrial__windmill": [0.605, 2.314, 1.127], "kenney-lab__corridor": [4.0, 4.25, 4.0], "kenney-lab__corridor-corner": [4.0, 4.25, 4.0], "kenney-lab__gate-door": [4.2, 4.621, 1.4], "kenney-lab__gate-lasers": [4.2, 4.621, 1.4], "kenney-lab__room-small": [12.0, 4.25, 12.0], "kenney-train__railroad-straight": [1.0, 0.1, 4.0], "kenney-train__train-carriage-container-blue": [1.0, 1.359, 2.7], "kenney-train__train-electric-subway-a": [1.35, 1.571, 2.6], "kenney-train__train-tram-modern": [1.128, 2.301, 2.687]}; // id -> [largura, altura, profundidade] (manifesto dos kits)
+function applyNeonPlacements(w) {
+  for (const [id, x, z, , sc, raro] of NEON_PLACEMENTS) {
+    const [fw, fh, fd] = NEON_SIZE[id] || [4, 6, 4];
+    const hw = fw * sc * 0.42, hd = fd * sc * 0.42;
+    if (fh * sc > 1.2) w.colliders.push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd, top: fh * sc });
+    w.lootPoints.push({ x: x + hw + 2.4, z, cidade: !!raro });
+    if (raro) w.lootPoints.push({ x: x - hw - 2.4, z: z + 3, cidade: true });
+  }
+}
+world = ensureWorld(currentMap);
+const kitsState = { deserto: 'idle', neon: 'idle' };
+function loadMapKits(mapId) {
+  if (kitsState[mapId] !== 'idle') return;
+  kitsState[mapId] = 'loading';
   (async () => {
     try {
       const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
       const loader = new GLTFLoader();
       const templates = {};
       // 5.9.1: dois assets (kits CC0 + Shuriken), carregados em paralelo.
-      await Promise.all(['deserto-kits', 'deserto-shuriken'].map(async (asset) => {
-        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=6.0`, import.meta.url));
+      await Promise.all((mapId === 'neon' ? ['cidade-neon-kits'] : ['deserto-kits', 'deserto-shuriken']).map(async (asset) => {
+        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=7.0`, import.meta.url));
         if (!res.ok) throw new Error('asset ' + res.status);
         const bin = atob((await res.text()).replace(/\s+/g, ''));
         const bytes = new Uint8Array(bin.length);
@@ -161,17 +228,22 @@ function loadDesertKits() {
         mesh.rotation.y = ry;
         mesh.scale.setScalar(sc);
         mesh.castShadow = true; mesh.receiveShadow = true;
-        worlds.deserto.group.add(mesh);
+        worlds[mapId].group.add(mesh);
       };
-      for (const [id, x, z, ry, sc] of KIT_PLACEMENTS) place(id, x, z, ry, sc);
-      for (const [id, x, z, ry] of SHURIKEN_PLACEMENTS) place(id, x, z, ry, 1);
-      kitsState = 'ready';
-    } catch (e) { kitsState = 'failed'; console.warn('kits do deserto não carregaram', e); }
+      if (mapId === 'neon') {
+        for (const [id, x, z, ry, sc] of NEON_PLACEMENTS) place(id, x, z, ry, sc);
+      } else {
+        for (const [id, x, z, ry, sc] of KIT_PLACEMENTS) place(id, x, z, ry, sc);
+        for (const [id, x, z, ry] of SHURIKEN_PLACEMENTS) place(id, x, z, ry, 1);
+      }
+      kitsState[mapId] = 'ready';
+    } catch (e) { kitsState[mapId] = 'failed'; console.warn('kits do mapa não carregaram', e); }
   })();
 }
-if (currentMap === 'deserto') loadDesertKits();
+if (currentMap !== 'ilha') loadMapKits(currentMap);
 function setMap(id, save = true) {
-  if (!worlds[id]) return;
+  if (!['ilha', 'deserto', 'neon'].includes(id)) return;
+  ensureWorld(id);
   currentMap = id;
   if (save) {
     selectedMap = id;
@@ -181,19 +253,23 @@ function setMap(id, save = true) {
   try { lobby.setMapTheme(id); } catch { /* boot: lobby ainda montando */ } // 6.0
   world = worlds[id];
   applyMapSky();
-  if (id === 'deserto') loadDesertKits();
+  if (id !== 'ilha') loadMapKits(id);
   if (typeof hud !== 'undefined') hud.mapId = id;
   document.querySelectorAll('.map-btn').forEach((b) => b.classList.toggle('active', b.dataset.map === id));
   const detail = document.getElementById('mode-detail');
-  if (detail) detail.textContent = id === 'deserto'
-    ? 'Deserto 1700×1700 · refinaria, vila western e ruínas · 100 jogadores 🤖'
-    : 'Ilha 1700×1700 · 100 jogadores · bots pros 🤖';
+  if (detail) detail.textContent = id === 'neon'
+    ? 'Cidade Neon 1700×1700 · laboratório, parque e estação · 100 jogadores 🤖'
+    : id === 'deserto'
+      ? 'Deserto 1700×1700 · refinaria, vila western e ruínas · 100 jogadores 🤖'
+      : 'Ilha 1700×1700 · 100 jogadores · bots pros 🤖';
   const title = document.getElementById('big-map-head')?.querySelector('b');
-  if (title) title.textContent = id === 'deserto' ? '🗺️ Mapa do Deserto Laranja' : '🗺️ Mapa da Ilha Laranja';
+  if (title) title.textContent = id === 'neon' ? '🗺️ Mapa da Cidade Neon' : id === 'deserto' ? '🗺️ Mapa do Deserto Laranja' : '🗺️ Mapa da Ilha Laranja';
   const legend = document.getElementById('big-map-legend');
-  if (legend) legend.textContent = id === 'deserto'
-    ? '🟧 você · ⚪ zona · 🟡 próxima zona · 🏭 Refinaria · 🤠 Vila Western · 🔺 Ruínas · 👑 boss'
-    : '🟧 você · ⚪ zona · 🟡 próxima zona · 🏙️ Nova Laranja · 📍 marcadores · 👑 boss';
+  if (legend) legend.textContent = id === 'neon'
+    ? '🟧 você · ⚪ zona · 🟡 próxima zona · 🧪 Laboratório · 🎡 Parque Neon · 🚈 Estação · 👑 boss'
+    : id === 'deserto'
+      ? '🟧 você · ⚪ zona · 🟡 próxima zona · 🏭 Refinaria · 🤠 Vila Western · 🔺 Ruínas · 👑 boss'
+      : '🟧 você · ⚪ zona · 🟡 próxima zona · 🏙️ Nova Laranja · 📍 marcadores · 👑 boss';
   try { refreshColliders(); } catch { /* boot: colisores ainda montando */ }
 }
 const shopState = loadShop(); // loja de skins (moedas salvas no aparelho)
@@ -218,7 +294,7 @@ const hud = new Hud();
 hud.mapId = currentMap;
 document.querySelectorAll('.map-btn').forEach((b) => {
   b.classList.toggle('active', b.dataset.map === currentMap);
-  b.addEventListener('click', () => { setMap(b.dataset.map); hud.toast(b.dataset.map === 'deserto' ? '🏜️ Mapa: Deserto Laranja' : '🏝️ Mapa: Ilha Laranja'); });
+  b.addEventListener('click', () => { setMap(b.dataset.map); hud.toast(b.dataset.map === 'neon' ? '🌆 Mapa: Cidade Neon' : b.dataset.map === 'deserto' ? '🏜️ Mapa: Deserto Laranja' : '🏝️ Mapa: Ilha Laranja'); });
 });
 setMap(currentMap); // sincroniza seletor/detalhe/legenda com o salvo
 
@@ -248,6 +324,7 @@ for (let i = 0; i < 52; i++) {
   const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
   const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   line.frustumCulled = false;
+  line.visible = false; // 7.0: tracer parado não desenha (52 draw calls a menos)
   scene.add(line);
   tracers.push({ line, life: 0 });
 }
@@ -261,8 +338,9 @@ const particleVel = new Float32Array(PARTICLE_MAX * 3);
 const particleLife = new Float32Array(PARTICLE_MAX);
 let particleIdx = 0;
 const particleGeo = new THREE.BufferGeometry();
-particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
-particleGeo.setAttribute('color', new THREE.BufferAttribute(particleCol, 3));
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3).setUsage(THREE.DynamicDrawUsage));
+particleGeo.setAttribute('color', new THREE.BufferAttribute(particleCol, 3).setUsage(THREE.DynamicDrawUsage));
+let particleColorDirty = false; // 7.0: cor só sobe pra GPU quando nasce partícula
 const particlePoints = new THREE.Points(particleGeo, new THREE.PointsMaterial({
   size: 0.22, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending,
 }));
@@ -278,6 +356,7 @@ function spawnParticles(at, color, n = 7, speed = 3.2, life = 0.42, up = 1.6) {
     particleVel.set([(Math.random() - 0.5) * speed, Math.random() * up, (Math.random() - 0.5) * speed], i * 3);
     particleLife[i] = life * (0.6 + Math.random() * 0.7);
   }
+  particleColorDirty = true;
 }
 // 5.2: explosão de partículas coloridas (confete/fogos/lendário/vitória).
 // Quantidade cai com a qualidade adaptativa pra não derrubar o FPS.
@@ -302,7 +381,7 @@ function updateParticles(dt) {
   }
   if (any) {
     particleGeo.attributes.position.needsUpdate = true;
-    particleGeo.attributes.color.needsUpdate = true;
+    if (particleColorDirty) { particleGeo.attributes.color.needsUpdate = true; particleColorDirty = false; }
   }
 }
 // Flash do cano (pool de 4 esferas aditivas) + cápsulas ejetadas (pool 20).
@@ -399,6 +478,7 @@ function spawnTracer(from, to, color = 0xffe28a) {
   pos.needsUpdate = true;
   t.line.material.color.setHex(color);
   t.line.material.opacity = 0.95;
+  t.line.visible = true;
   t.life = 0.11; // 5.2 tracer um tiquinho mais visível
 }
 
@@ -1660,7 +1740,7 @@ function resetMatch() {
   matchTrack = { lootRaro: 0, lootCidade: 0, dirigirSeg: 0, boss: 0 }; // 3.4
   natalStartPresentes = natalState.presentes; // 5.0 delta p/ servidor
   launchPads.length = 0;
-  for (const t of tracers) { t.life = 0; t.line.material.opacity = 0; }
+  for (const t of tracers) { t.life = 0; t.line.material.opacity = 0; t.line.visible = false; }
   for (const fx of explosions) { fx.life = 0; fx.mesh.visible = false; }
 
   if (plane && !plane.gone) { scene.remove(plane.group); disposeObject(plane.group); }
@@ -1925,6 +2005,7 @@ function startReload(c) {
   const def = effDef(c); // 3.3: carregador estendido/coronha contam
   if (c.reloadT > 0 || w.mag >= def.pente || c.reserve[w.id] <= 0) return;
   c.reloadT = def.recarga;
+  c.reloadTotal = def.recarga; // 7.0 barra de recarga
   if (c.isPlayer) sfx.reload();
 }
 
@@ -1936,7 +2017,10 @@ function onAction(action) {
   }
   if (player.dropState !== 'landed') return; // caindo: sem atirar/usar item
   if (action === 'vehicle') { toggleVehicle(); return; }
-  if (drivingCar) return; // dirigindo: sem atirar, curar, placa ou pular
+  if (drivingCar) { // 7.0 buzina no botão de ping enquanto dirige
+    if (action === 'ping') { sfx.horn(1, 0); pushSound(player.pos.x, player.pos.z, 'vehicle'); }
+    return;
+  }
   if (action === 'crouch') {
     // 3.2: agachar correndo = slide; parado/devagar = agachar normal.
     const mv = input.moveVector();
@@ -1984,7 +2068,11 @@ function startSlide(c, dirX, dirZ) {
 // direção do movimento vira vault — sobe e passa por cima correndo.
 function tryJump(c, dirX = null, dirZ = null) {
   const g = groundHeight(c.pos, c.pos.y, collidersNear(c.pos.x, c.pos.z, 2));
-  if (c.pos.y > g + 0.05) return;
+  if (c.pos.y > g + 0.05 && !(c.coyoteT > 0 && c.velY <= 1)) { // 7.0 coyote
+    if (c.isPlayer) { c.jumpBufferT = 0.12; c.jumpBufX = dirX; c.jumpBufZ = dirZ; } // 7.0 buffer
+    return;
+  }
+  c.coyoteT = 0; c.jumpBufferT = 0;
   let dx = dirX, dz = dirZ;
   if (dx === null || Math.hypot(dx, dz) < 0.1) { dx = -Math.sin(c.yaw); dz = -Math.cos(c.yaw); }
   const len = Math.hypot(dx, dz) || 1;
@@ -2017,7 +2105,7 @@ function startHeal(c) {
   if (c.healT > 0 || c.hp >= PLAYER_HP) return;
   // Kit médico grande cura tudo (prioriza se estiver bem machucado)
   if (c.bigHeals > 0 && (c.hp < 55 || c.heals <= 0)) {
-    c.bigHeals--; c.healT = 3.8; c.healAmount = 100; // buff 2.2: kit mais rápido
+    c.bigHeals--; c.healT = 3.8; c.healTotal = 3.8; c.healAmount = 100; // buff 2.2: kit mais rápido
     if (c.isPlayer) { sfx.heal(); hud.toast('🩺 Kit médico grande… curando tudo!'); }
     return;
   }
@@ -2026,7 +2114,7 @@ function startHeal(c) {
     return;
   }
   c.heals--;
-  c.healT = 2.4;
+  c.healT = 2.4; c.healTotal = 2.4;
   c.healAmount = 55; // buff 2.2: cura 45->55 e mais rápida
   if (c.isPlayer) { sfx.heal(); hud.toast('Curando…'); }
 }
@@ -2402,6 +2490,7 @@ function damage(target, amount, attacker, headshot = false) {
       if (amount <= 0) return;
     }
   }
+  const shieldBefore = target.shield;
   let rest = amount;
   if (target.shield > 0) {
     const absorbed = Math.min(target.shield, rest);
@@ -2409,6 +2498,11 @@ function damage(target, amount, attacker, headshot = false) {
     rest -= absorbed;
   }
   target.hp -= rest;
+  if (shieldBefore > 0 && target.shield <= 0 && target.alive) { // 7.0 quebra de escudo audível/visível
+    spawnBurst({ x: target.pos.x, y: target.pos.y + 1.25, z: target.pos.z }, [0x3fa7ff, 0xbfe3ff], 12, 3.4, 0.5, 2.2);
+    if (target.isPlayer) { sfx.shieldBreak(); hud.centerMessage('🛡️ Escudo quebrou!', 1.1); }
+    else if (attacker && attacker.isPlayer) sfx.shieldBreak();
+  }
   if (attacker) attacker.damageDealt += amount;
   target.damageTaken = (target.damageTaken || 0) + amount;
   const killed = target.hp <= 0;
@@ -2789,12 +2883,13 @@ function playerShoot() {
   const w = currentWeapon(player);
   const def = effDef(player); // 3.3: raridade/acessórios no dano/dispersão/silêncio
   if (player.reloadT > 0 || player.fireCd > 0) return;
-  if (w.mag <= 0) { startReload(player); player.fireCd = 0.3; return; }
+  if (w.mag <= 0) { sfx.dryFire(); startReload(player); player.fireCd = 0.3; return; } // 7.0 clique seco
   w.mag--;
   // Carrega o resto do cooldown: cadência real mesmo em FPS baixo.
   player.fireCd = Math.max(player.fireCd, -def.cadencia) + def.cadencia;
   player.healT = 0;
   player.recoilT = 0.14;
+  player.bloom = Math.min(1, (player.bloom || 0) + 0.16); // 7.0 dispersão dinâmica
   player.shotsFired++;
   // 3.2 juice: coice de câmera por arma, flash do cano e cápsula ejetada.
   recoilKick = Math.min(0.055, recoilKick + (def.dano >= 40 ? 0.045 : def.projeteis ? 0.04 : 0.016) * (w.att?.grip ? 0.65 : 1)); // grip = menos coice
@@ -2809,7 +2904,10 @@ function playerShoot() {
   for (let i = 0; i < pellets; i++) {
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
-    const disp = def.dispersao * (1 - 0.68 * adsT) * (player.crouchT > 0.5 ? CROUCH_SPREAD_MULT : 1) * (player.blindT > 0 ? 3.2 : 1); // mirando/agachado = mais preciso; flash = espalha
+    const moveSpread = 1 + clamp(Math.hypot(player.velX || 0, player.velZ || 0) / 7, 0, 1) * 0.55 * (1 - adsT)
+      + (player.pos.y > 0.4 ? 0.7 : 0);
+    const disp = def.dispersao * (1 - 0.68 * adsT) * (player.crouchT > 0.5 ? CROUCH_SPREAD_MULT : 1) * (player.blindT > 0 ? 3.2 : 1)
+      * (1 + (player.bloom || 0) * 1.5 * (1 - 0.72 * adsT)) * moveSpread; // 7.0 bloom/movimento/ar; ADS parado = precisão de antes
     dir.x += rand(-disp, disp);
     dir.y += rand(-disp, disp);
     dir.z += rand(-disp, disp);
@@ -3008,6 +3106,7 @@ function tryPickup(c, item) {
       c.weapons.push(gold);
       c.current = c.weapons.length - 1;
     } else {
+      if (!net.active) { const old = c.weapons[c.current]; spawnLootItem('arma', c.pos.x + 1.1, c.pos.y, c.pos.z + 0.6, { weaponId: old.id, rarity: rarityOf(old) }); }
       c.weapons[c.current] = gold;
     }
     c.reserve[id] += WEAPONS[id].pente;
@@ -3038,6 +3137,7 @@ function tryPickup(c, item) {
       // Substitui o slot mais fraco se a nova valer mais (tier+raridade).
       const weak = weaponValue(c.weapons[0]) <= weaponValue(c.weapons[1]) ? 0 : 1;
       if (weaponValue(fresh) > weaponValue(c.weapons[weak])) {
+        if (!net.active) { const old = c.weapons[weak]; spawnLootItem('arma', c.pos.x + 1.1, c.pos.y, c.pos.z + 0.6, { weaponId: old.id, rarity: rarityOf(old) }); } // 7.0 arma trocada cai no chão (solo)
         c.weapons[weak] = fresh;
         c.current = weak;
         c.weaponUpgrades = (c.weaponUpgrades || 0) + 1;
@@ -3359,7 +3459,10 @@ function updateZone(dt) {
     return;
   }
   const phase = ZONE_PHASES[zone.phase];
+  const prevTimer = zone.timer;
   zone.timer -= dt;
+  if (zone.mode === 'espera' && prevTimer > 10 && zone.timer <= 10 && zone.phase < ZONE_PHASES.length - 1
+      && player.dropState === 'landed') sfx.zoneWarn(); // 7.0 aviso 10 s antes
   if (zone.mode === 'espera' && zone.timer <= 0 && zone.phase < ZONE_PHASES.length - 1) {
     zone.mode = 'encolhendo';
     zone.timer = phase.encolhe;
@@ -3401,11 +3504,17 @@ function zoneHudText() {
   if (player.dropState !== 'landed') return { text: '🪂 Caindo… a zona espera você pousar', warn: false };
   const secs = Math.max(0, Math.ceil(zone.timer));
   const mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const playerOut = Math.hypot(player.pos.x - zone.x, player.pos.z - zone.z) > zone.r;
-  if (playerOut) return { text: '⚠️ FORA DA ZONA! Corra!', warn: true };
-  if (zone.mode === 'encolhendo') return { text: `Zona encolhendo… ${mm}`, warn: true };
+  const distC = Math.hypot(player.pos.x - zone.x, player.pos.z - zone.z);
+  const edge = Math.round(Math.abs(zone.r - distC));
+  // 7.0 seta pra borda segura mais próxima (relativa à câmera)
+  const angToCenter = Math.atan2(-(zone.x - player.pos.x), -(zone.z - player.pos.z));
+  let rel = angToCenter - camYaw;
+  rel = ((rel + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  const arrow = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][Math.round(((rel + Math.PI) / (Math.PI / 4))) % 8];
+  if (distC > zone.r) return { text: `⚠️ FORA DA ZONA! ${arrow} ${edge}m`, warn: true };
+  if (zone.mode === 'encolhendo') return { text: `Zona encolhendo… ${mm} · borda ${edge}m`, warn: true };
   if (zone.phase >= ZONE_PHASES.length - 1) return { text: 'Zona final!', warn: true };
-  return { text: `Zona encolhe em ${mm}`, warn: false };
+  return { text: `Zona encolhe em ${mm} · borda ${edge}m`, warn: zone.timer <= 10 };
 }
 
 // ---------- Movimento comum ----------
@@ -3424,10 +3533,23 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   }
   const len = Math.hypot(dirX, dirZ);
   let moving = 0;
-  if (len > 0.01) {
+  if (c.isPlayer && c.slideT <= 0 && c.vaultT <= 0) {
+    // 7.0 inércia leve: acelera/freia suave sem mudar a velocidade máxima
+    const wantX = len > 0.01 ? (dirX / len) * speed : 0;
+    const wantZ = len > 0.01 ? (dirZ / len) * speed : 0;
+    const groundedNow = c.pos.y <= groundHeight(c.pos, c.pos.y, collidersNear(c.pos.x, c.pos.z, 2)) + 0.08;
+    const k = 1 - Math.exp(-dt * (groundedNow ? 11 : 3.2));
+    c.velX = (c.velX || 0) + (wantX - (c.velX || 0)) * k;
+    c.velZ = (c.velZ || 0) + (wantZ - (c.velZ || 0)) * k;
+    c.pos.x += c.velX * dt;
+    c.pos.z += c.velZ * dt;
+    moving = Math.hypot(c.velX, c.velZ);
+    if (moving < 0.25 && len <= 0.01) moving = 0;
+  } else if (len > 0.01) {
     c.pos.x += (dirX / len) * speed * dt;
     c.pos.z += (dirZ / len) * speed * dt;
     moving = speed;
+    if (c.isPlayer) { c.velX = (dirX / len) * speed; c.velZ = (dirZ / len) * speed; }
   }
   // 3.2 vault: empurrão pra frente enquanto passa por cima do obstáculo.
   if (c.vaultT > 0) {
@@ -3457,9 +3579,28 @@ function moveCombatant(c, dirX, dirZ, speed, dt) {
   resolveCollisions(c.pos, 0.39, c.pos.y, nearColliders, bodyH - 0.2); // 5.8.1: raio de colisão
   // Gravidade / chão
   const g = groundHeight(c.pos, c.pos.y, nearColliders);
+  const fallSpeed = c.velY;
+  const wasAir = c.pos.y > g + 0.12;
   c.velY -= 23 * dt;
   c.pos.y += c.velY * dt;
-  if (c.pos.y <= g) { c.pos.y = g; c.velY = 0; }
+  if (c.pos.y <= g) {
+    c.pos.y = g; c.velY = 0;
+    if (c.isPlayer && wasAir && fallSpeed < -5.5) { // 7.0 pouso com dip + poeira
+      c.landDipT = 0.18;
+      spawnParticles({ x: c.pos.x, y: c.pos.y + 0.12, z: c.pos.z }, currentMap === 'neon' ? 0xff2fd6 : 0xcbb590, 8, 2.2, 0.45, 0.9);
+    }
+  }
+  // 7.0 coyote time: pular logo depois de sair da borda ainda vale
+  if (c.pos.y <= g + 0.08) c.coyoteT = 0.12;
+  else if (c.coyoteT > 0) c.coyoteT -= dt;
+  // 7.0 poeira de passo do jogador correndo
+  if (c.isPlayer && moving > 5.4 && c.pos.y <= g + 0.08) {
+    c.stepDustAcc = (c.stepDustAcc || 0) + moving * dt;
+    if (c.stepDustAcc > 3.1) {
+      c.stepDustAcc = 0;
+      spawnParticles({ x: c.pos.x, y: c.pos.y + 0.1, z: c.pos.z }, currentMap === 'neon' ? 0x22d3ee : 0xcbb590, 2, 0.9, 0.4, 0.7);
+    }
+  }
   // Visual
   c.walkPhase += dt * (moving > 0 ? moving * 1.7 : 0);
   const detailedOn = !!(c.parts.detailed && c.parts.detailed.active); // 5.7
@@ -3571,6 +3712,7 @@ function tickTimers(c, dt) {
   if (c.grenadeCd > 0) c.grenadeCd -= dt;
   if (c.slideCd > 0) c.slideCd -= dt;
   if (c.blindT > 0) c.blindT -= dt;
+  if (c.bloom > 0) c.bloom = Math.max(0, c.bloom - dt * 2.4); // 7.0
   if (c.healT > 0) {
     c.healT -= dt;
     if (c.healT <= 0) c.hp = Math.min(PLAYER_HP, c.hp + (c.healAmount || 45));
@@ -3655,6 +3797,7 @@ function botThink(bot) {
   else if (bot.enemy && (bot.hp < 68 || currentWeapon(bot).mag === 0)) bot.state = 'cover';
   else if (bot.enemy) bot.state = 'engage';
   else if (outsideZone || rotateEarly) bot.state = 'rotate';
+  else if (bot.hearTarget && matchTime < bot.hearUntil) bot.state = 'investigate'; // 7.0 ouviu tiro
   else if (needsLoot && matchTime < 240) bot.state = 'loot';
   else bot.state = 'rotate';
 
@@ -3699,8 +3842,29 @@ function botThink(bot) {
   bot.crouch = bot.state === 'cover' || (bot.state === 'heal' && !!bot.enemy);
   if (currentWeapon(bot).mag === 0) startReload(bot);
 
+  // 7.0: bot ouve tiro perto (<=58 m) e investiga o ponto com erro,
+  // sem mirar instantâneo; teto de tempo p/ não virar enxame.
+  if (!bot.enemy && !outsideZone && matchTime > (bot.nextHearAt || 0)) {
+    for (let i = shotsOnMap.length - 1; i >= 0; i--) {
+      const sh = shotsOnMap[i];
+      if (matchTime - sh.t > 2.5) break;
+      const dSh = Math.hypot(sh.x - bot.pos.x, sh.z - bot.pos.z);
+      if (dSh > 14 && dSh < 58) {
+        bot.hearTarget = { x: sh.x + rand(-9, 9), z: sh.z + rand(-9, 9) };
+        bot.hearUntil = matchTime + 7;
+        bot.nextHearAt = matchTime + 16;
+        if (bot.state === 'loot' || bot.state === 'rotate') bot.state = 'investigate';
+        break;
+      }
+    }
+  }
   // Destino conforme o estado
-  if (outsideZone || bot.state === 'rotate') {
+  if (bot.state === 'investigate' && bot.hearTarget && !outsideZone) {
+    bot.target = bot.hearTarget;
+    if (Math.hypot(bot.pos.x - bot.target.x, bot.pos.z - bot.target.z) < 7) {
+      bot.hearTarget = null; bot.state = 'rotate'; bot.target = null;
+    }
+  } else if (outsideZone || bot.state === 'rotate') {
     if (!bot.target || Math.hypot(bot.pos.x - bot.target.x, bot.pos.z - bot.target.z) < 6 || outsideZone) {
       // Posiciona perto da borda interna da zona (estratégia de rotação),
       // não no centro onde todo mundo se encontra.
@@ -4100,7 +4264,15 @@ function updateDriving(mv, dt) {
   resolveCollisions(_carPos, st.radius, 0, collidersNear(car.x, car.z, 5, car));
   if (_carPos.x !== car.x || _carPos.z !== car.z) {
     car.x = _carPos.x; car.z = _carPos.z;
-    car.speed *= 0.35; // bateu: perde velocidade
+    const impact = Math.abs(car.speed);
+    car.speed *= impact > 14 ? 0.22 : 0.35; // 7.0 batida proporcional
+    if (impact > 4 && matchTime - (car.lastCrashAt || -9) > 0.5) {
+      car.lastCrashAt = matchTime;
+      sfx.crash(clamp(impact / 22, 0.3, 1));
+      recoilKick = Math.min(0.06, recoilKick + impact * 0.0016); // tremida leve
+      spawnParticles({ x: car.x, y: 0.7, z: car.z }, 0xcbb590, 10, 3.2, 0.55, 1.8);
+      pushSound(car.x, car.z, 'vehicle');
+    }
   }
   syncVehicle(car);
   // Rodas giram com a velocidade; dianteiras viram com a direção
@@ -4193,7 +4365,7 @@ function updatePlayer(dt) {
   speed *= adminFx.speed; // 5.2 velocidade do dono
   speed *= 1 - 0.38 * adsT; // mirando anda mais devagar
   if (player.healT > 0) speed *= 0.4;
-  speed *= Math.max(mv.magnitude, mv.magnitude > 0 ? 0.45 : 0);
+  speed *= mv.magnitude > 0 ? 0.22 + 0.78 * mv.magnitude : 0; // 7.0 toque leve anda leve de verdade
 
   let firingNow = input.firing && player.alive;
   if (!firingNow && autoFireAim && adsT > 0.35 && !drivingCar && player.alive
@@ -4206,6 +4378,11 @@ function updatePlayer(dt) {
   } else {
     if (firingNow || mv.magnitude > 0.1) player.yaw = camYaw;
     moveCombatant(player, dirX, dirZ, speed, dt);
+    if (player.jumpBufferT > 0) { // 7.0 pulo apertado um pouquinho antes de pousar
+      player.jumpBufferT -= dt;
+      tryJump(player, player.jumpBufX, player.jumpBufZ);
+    }
+    if (player.landDipT > 0) player.landDipT -= dt;
     const def = weaponDef(player);
     const wantsFire = firingNow && (def.automatica || !prevFiring);
     if (wantsFire) playerShoot();
@@ -4213,7 +4390,7 @@ function updatePlayer(dt) {
   }
 
   // Câmera atrás do ombro, com colisão simples
-  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.60 - 0.45 * player.crouchT), player.pos.z); // 5.9: pivô na altura dos olhos/ombros
+  const head = new THREE.Vector3(player.pos.x, player.pos.y + (drivingCar ? drivingCar.stats.camH : 1.60 - 0.45 * player.crouchT - (player.landDipT > 0 ? Math.sin((player.landDipT / 0.18) * Math.PI) * 0.09 : 0)), player.pos.z); // 7.0 dip de pouso // 5.9: pivô na altura dos olhos/ombros
   const back = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
@@ -4233,7 +4410,8 @@ function updatePlayer(dt) {
   // Zoom da mira (luneta da sniper é a maior)
   const baseFov = camera.aspect < 0.8 ? 74 : 68; // 5.9: FOV TPS padrão
   const zoom = effDef(player).mira || 1.5; // 3.3: mira red dot/2x/4x
-  camera.fov = baseFov / (1 + (zoom - 1) * adsT);
+  const runFov = (!drivingCar && input.running && mv.y > 0.3 && adsT < 0.2) ? 3.5 : 0; // 7.0 sensação de velocidade
+  camera.fov = (baseFov + runFov) / (1 + (zoom - 1) * adsT);
   camera.updateProjectionMatrix();
   const toCam = desired.clone().sub(head);
   const camDist = toCam.length();
@@ -4253,9 +4431,12 @@ function updatePlayer(dt) {
   camera.lookAt(lookAt);
   if (leanT) camera.rotateZ(-leanT * 0.055);
 
-  // Sombra acompanha o jogador
-  world.sun.position.set(player.pos.x + 90, 140, player.pos.z + 60);
-  world.sun.target.position.set(player.pos.x, 0, player.pos.z);
+  // Sombra acompanha o jogador (7.0 snap na grade = sem tremida de sombra)
+  const snap = 190 / (world.sun.shadow.mapSize.x || 2048) * 4;
+  const sx = Math.round(player.pos.x / snap) * snap;
+  const sz = Math.round(player.pos.z / snap) * snap;
+  world.sun.position.set(sx + 90, 140, sz + 60);
+  world.sun.target.position.set(sx, 0, sz);
 }
 
 // ---------- Loop principal ----------
@@ -4669,7 +4850,8 @@ let fpsTime = 0, fpsFrames = 0;
 let qualityLevel = 0; // 0 = cheio … 3 = leve (FPS baixo)
 let goodFpsStreak = 0;
 let badFpsStreak = 0; // 3.2 histerese: não oscila a cada janela
-let hudAcc = 1, minimapAcc = 1, vehicleVisAcc = 1;
+let hudAcc = 1, minimapAcc = 1, vehicleVisAcc = 1, soundAcc = 1;
+const presentsCountEl = document.getElementById('presents-count');
 const fpsEl = document.getElementById('fps');
 const showFps = new URLSearchParams(window.location.search).has('fps');
 if (showFps && fpsEl) fpsEl.classList.remove('hidden');
@@ -4678,14 +4860,14 @@ function applyQuality() {
   pixelRatioCap = Math.max(1, maxPixelRatio - qualityLevel * 0.22);
   renderer.setPixelRatio(pixelRatioCap);
   const shadowSize = qualityLevel >= 2 ? 512 : qualityLevel === 1 ? 1024 : 2048; // 4.0
-  if (world.sun.shadow.mapSize.x !== shadowSize) {
-    world.sun.shadow.mapSize.set(shadowSize, shadowSize);
-    if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
-  }
-  world.sun.castShadow = qualityLevel < 3;
-  // 3.2 LOD: detalhe pequeno (flor/tufo/frutinha/decalque) some no leve.
-  if (world.detailMeshes) {
-    for (const m of world.detailMeshes) m.visible = qualityLevel < 2;
+  for (const w of Object.values(worlds)) { // 7.0 qualidade vale p/ todos os mapas construídos
+    if (!w) continue;
+    if (w.sun.shadow.mapSize.x !== shadowSize) {
+      w.sun.shadow.mapSize.set(shadowSize, shadowSize);
+      if (w.sun.shadow.map) { w.sun.shadow.map.dispose(); w.sun.shadow.map = null; }
+    }
+    w.sun.castShadow = qualityLevel < 3;
+    if (w.detailMeshes) for (const m of w.detailMeshes) m.visible = qualityLevel < 2;
   }
 }
 
@@ -4723,7 +4905,7 @@ function animate() {
   for (const t of tracers) {
     if (t.life > 0) {
       t.life -= dt;
-      if (t.life <= 0) t.line.material.opacity = 0;
+      if (t.life <= 0) { t.line.material.opacity = 0; t.line.visible = false; }
     }
   }
   for (const fx of explosions) {
@@ -4858,7 +5040,7 @@ function animate() {
       for (let i = barriers.length - 1; i >= 0; i--) {
         if (matchTime > barriers[i].expires) removeBarrier(barriers[i]);
       }
-      shotsOnMap = shotsOnMap.filter((s) => matchTime - s.t < 2.5);
+      { let wI = 0; for (let i = 0; i < shotsOnMap.length; i++) if (matchTime - shotsOnMap[i].t < 2.5) shotsOnMap[wI++] = shotsOnMap[i]; shotsOnMap.length = wI; } // 7.0 in-place
       updatePings(dt); // 3.3
       updateSanta(dt); // 3.5 Papai Noel bonzinho
       if (endTimer > 0 && gameState === 'playing') {
@@ -4888,7 +5070,7 @@ function animate() {
         }
       }
       if (hudAcc >= 0.05) {
-      const pc = document.getElementById('presents-count');
+      const pc = presentsCountEl; // 7.0 cacheado
       if (pc) pc.textContent = `${Math.min(natalState.presentes, PRESENT_GOAL)}/${PRESENT_GOAL}`;
       const zt = zoneHudText();
       const w = currentWeapon(player);
@@ -4900,6 +5082,11 @@ function animate() {
         weaponRarityCss: RARITIES[rarityOf(w)].corCss,
         mag: w.mag, reserve: player.reserve[w.id],
         reloading: player.reloadT > 0,
+        reloadFrac: player.reloadT > 0 && player.reloadTotal ? 1 - player.reloadT / player.reloadTotal : 0,
+        healFrac: player.healT > 0 && player.healTotal ? 1 - player.healT / player.healTotal : 0,
+        lowMag: w.mag <= Math.max(2, Math.ceil(effDef(player).pente * 0.22)),
+        spreadPx: 16 + (player.bloom || 0) * 22 * (1 - adsT * 0.7) + clamp(Math.hypot(player.velX || 0, player.velZ || 0) / 7, 0, 1) * 8 * (1 - adsT),
+        heading: camYaw,
         zoneText: zt.text, zoneWarn: zt.warn,
         firing: input.firing && player.alive && player.dropState === 'landed',
         ads: adsT > 0.4, target: adsT > 0.35 && player.dropState === 'landed' && enemyUnderCrosshair(), // 4.2 mira vermelha no inimigo scope: adsT > 0.75 && (currentWeapon(player).id === 'sniper' || currentWeapon(player).att?.mira === 'mira4x'),
@@ -4934,16 +5121,24 @@ function animate() {
         }
       }
       }
-      // 3.2: ícones de som recentes (tiro/passos/veículo/explosão).
-      soundEvents = soundEvents.filter((ev) => matchTime - ev.t < 1.15);
-      hud.soundIndicators(soundEvents
-        .map((ev) => {
+      // 7.0: ícones de som a ~20 Hz com compactação in-place (era 60 Hz
+      // alocando filter/map/sort por frame mesmo sem som nenhum).
+      soundAcc += dt;
+      if (soundAcc >= 0.05) {
+        soundAcc = 0;
+        let wIdx = 0;
+        for (let i = 0; i < soundEvents.length; i++) {
+          if (matchTime - soundEvents[i].t < 1.15) soundEvents[wIdx++] = soundEvents[i];
+        }
+        soundEvents.length = wIdx;
+        const inds = [];
+        for (const ev of soundEvents) {
           const ind = soundIndicator({ dx: ev.x - player.pos.x, dz: ev.z - player.pos.z, camYaw, kind: ev.kind });
-          return ind ? { angle: ind.angle, strength: ind.strength * (1 - (matchTime - ev.t) / 1.15), kind: ev.kind } : null;
-        })
-        .filter(Boolean)
-        .sort((a, b) => b.strength - a.strength)
-        .slice(0, 6));
+          if (ind) inds.push({ angle: ind.angle, strength: ind.strength * (1 - (matchTime - ev.t) / 1.15), kind: ev.kind });
+        }
+        inds.sort((a, b) => b.strength - a.strength);
+        hud.soundIndicators(inds.slice(0, 6));
+      }
       if (minimapAcc >= 0.085) {
       minimapAcc = 0;
       hud.drawMinimap(viewPos(), camYaw, {
@@ -4964,6 +5159,12 @@ function animate() {
 
   updateJuice(dt);
   if (world.clouds) world.clouds.position.x = Math.sin(performance.now() * 0.00002) * 20;
+  if (world.neonFx) { // 7.0 Cidade Neon viva: roda-gigante, trem e anéis
+    const nt = performance.now() * 0.001;
+    world.neonFx.wheel.rotation.z = nt * 0.14;
+    world.neonFx.tram.position.x = -80 + Math.sin(nt * 0.11) * 42;
+    world.neonFx.rings.forEach((r, i) => { r.rotation.z = nt * (0.5 + i * 0.13); r.position.y = 30 + Math.sin(nt * 1.3 + i * 1.7) * 0.9; });
+  }
   renderer.render(gameState === 'wait' && waitIsland ? waitIsland.scene : scene, camera);
 }
 
@@ -5050,16 +5251,18 @@ function drawBigMap() {
   const toMap = (x, z) => [S / 2 + x * scale, S / 2 + z * scale];
   ctx.clearRect(0, 0, S, S);
   const desertMap = currentMap === 'deserto';
-  ctx.fillStyle = desertMap ? '#c98a4e' : '#1d5f7a'; ctx.fillRect(0, 0, S, S); // mar / cânion
-  ctx.fillStyle = desertMap ? '#eec98e' : '#67b34d';
+  const neonMap = currentMap === 'neon';
+  ctx.fillStyle = neonMap ? '#0d0d2e' : desertMap ? '#c98a4e' : '#1d5f7a'; ctx.fillRect(0, 0, S, S); // mar / cânion / noite
+  ctx.fillStyle = neonMap ? '#23234a' : desertMap ? '#eec98e' : '#67b34d';
   ctx.beginPath(); ctx.arc(S / 2, S / 2, MAP_RADIUS * scale, 0, Math.PI * 2); ctx.fill();
   const [cx0, cy0] = toMap(CITY.minX, CITY.minZ);
   const [cx1, cy1] = toMap(CITY.maxX, CITY.maxZ);
-  ctx.fillStyle = desertMap ? 'rgba(150,110,80,.95)' : 'rgba(120,130,140,.9)'; ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+  ctx.fillStyle = neonMap ? 'rgba(70,40,120,.95)' : desertMap ? 'rgba(150,110,80,.95)' : 'rgba(120,130,140,.9)'; ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
   ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(desertMap ? '🏭 REFINARIA' : '🏙️ NOVA LARANJA', (cx0 + cx1) / 2, (cy0 + cy1) / 2 + 7);
+  ctx.fillText(neonMap ? '🧪 LABORATÓRIO' : desertMap ? '🏭 REFINARIA' : '🏙️ NOVA LARANJA', (cx0 + cx1) / 2, (cy0 + cy1) / 2 + 7);
   ctx.font = '900 20px system-ui, sans-serif';
-  ctx.fillText(desertMap ? '🌴 Oásis' : '🎄 Praça', ...toMap(0, 120));
+  ctx.fillText(neonMap ? '🌆 Centro Neon' : desertMap ? '🌴 Oásis' : '🎄 Praça', ...toMap(0, 120));
+  if (neonMap) { ctx.fillText('🎡 Parque Neon', ...toMap(-170, 440)); ctx.fillText('🚈 Estação Neon', ...toMap(-80, -300)); ctx.fillText('🏙️ Bairros Neon', ...toMap(-470, -610)); ctx.fillText('🌉 Ponte Neon', ...toMap(430, 470)); }
   if (desertMap) { ctx.fillText('🏜️ Cânion', ...toMap(-560, -560)); ctx.fillText('🏠 Vila Adobe', ...toMap(-140, 140)); ctx.fillText('🌵 Dunas', ...toMap(430, 470)); ctx.fillText('🤠 Vila Western', ...toMap(-170, 440)); ctx.fillText('🔺 Ruínas', ...toMap(-80, -300)); }
   const [zx, zy] = toMap(zone.x, zone.z);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
@@ -5774,6 +5977,7 @@ window.ILHA = {
   get firePools() { return firePools; },
   get leanT() { return leanT; },
   get world() { return world; },
+  get metrics() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, worldsBuilt: Object.keys(worlds), kitsState: { ...kitsState } }; },
   get weapons() { return WEAPONS; },
   get airdrops() { return airdrops; },
   get bosses() { return bosses; },

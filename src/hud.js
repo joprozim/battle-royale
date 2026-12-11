@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS, CITY } from './config.js?v=6.0';
+import { MAP_RADIUS, CITY } from './config.js?v=7.0';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -84,6 +84,8 @@ export class Hud {
       launchpads: $('launchpads'), cells: $('cells'), btnLaunch: $('btn-launch'),
       dmgArc: $('damage-arc'), killBanner: $('kill-banner'),
       soundLayer: $('sound-indicators'), flashFx: $('flash-fx'),
+      compass: $('compass-strip'), reloadWrap: $('reload-wrap'), reloadBar: $('reload-bar'),
+      healWrap: $('heal-wrap'), healBar: $('heal-bar'),
     };
     // 2.4: escala da HUD conforme a tela; recalcula ao girar/redimensionar.
     this.layout = applyHudLayout();
@@ -150,8 +152,36 @@ export class Hud {
       }
     }
     e.mag.textContent = state.mag;
+    e.mag.classList.toggle('low-mag', !!state.lowMag); // 7.0 pente baixo em vermelho
     e.reserve.textContent = `/ ${state.reserve}`;
     e.reloadText.classList.toggle('hidden', !state.reloading);
+    if (e.reloadWrap) { // 7.0 barra de recarga
+      e.reloadWrap.classList.toggle('hidden', !state.reloading);
+      if (state.reloading) e.reloadBar.style.width = `${Math.round((state.reloadFrac || 0) * 100)}%`;
+    }
+    if (e.healWrap) { // 7.0 barra de cura
+      const healing = (state.healFrac || 0) > 0;
+      e.healWrap.classList.toggle('hidden', !healing);
+      if (healing) e.healBar.style.width = `${Math.round(state.healFrac * 100)}%`;
+    }
+    e.hpBar.classList.toggle('critical', hp <= 22); // 7.0 pulso de HP crítico
+    if (state.spreadPx) { // 7.0 mira abre com a dispersão real
+      const px = `${Math.round(state.spreadPx)}px`;
+      if (this._spreadPx !== px) { this._spreadPx = px; e.crosshair.style.width = px; e.crosshair.style.height = px; }
+    }
+    if (e.compass && typeof state.heading === 'number') { // 7.0 bússola
+      const deg = Math.round(((-state.heading * 180 / Math.PI) % 360 + 360) % 360);
+      if (this._compassDeg !== deg) {
+        this._compassDeg = deg;
+        const names = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+        const parts = [];
+        for (let off = -45; off <= 45; off += 15) {
+          const d = ((deg + off) % 360 + 360) % 360;
+          parts.push(d % 45 === 0 ? names[d / 45] : '·');
+        }
+        e.compass.textContent = parts.join(' ');
+      }
+    }
     e.zoneText.textContent = state.zoneText;
     e.zoneBox.classList.toggle('warn', state.zoneWarn);
     e.crosshair.classList.toggle('firing', !!state.firing);
@@ -297,7 +327,8 @@ export class Hud {
     ctx.clearRect(0, 0, S, S);
     // Ilha / Deserto (5.9)
     const desertMap = this.mapId === 'deserto';
-    ctx.fillStyle = desertMap ? '#eec98e' : '#67b34d';
+    const neonMap = this.mapId === 'neon';
+    ctx.fillStyle = neonMap ? '#23234a' : desertMap ? '#eec98e' : '#67b34d';
     ctx.beginPath();
     ctx.arc(S / 2, S / 2, MAP_RADIUS * scale, 0, Math.PI * 2);
     ctx.fill();
@@ -305,7 +336,7 @@ export class Hud {
     {
       const [cx0, cy0] = toMap(CITY.minX, CITY.minZ);
       const [cx1, cy1] = toMap(CITY.maxX, CITY.maxZ);
-      ctx.fillStyle = desertMap ? 'rgba(150,110,80,.9)' : 'rgba(120,130,140,.85)';
+      ctx.fillStyle = neonMap ? 'rgba(70,40,120,.95)' : desertMap ? 'rgba(150,110,80,.9)' : 'rgba(120,130,140,.85)';
       ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
       ctx.strokeStyle = 'rgba(255,255,255,.35)';
       ctx.lineWidth = 1;
@@ -320,9 +351,10 @@ export class Hud {
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(desertMap ? '🏭 REFI-' : '🏙️ NOVA', (cx0 + cx1) / 2, cy0 + 11);
-      ctx.fillText(desertMap ? 'NARIA' : 'LARANJA', (cx0 + cx1) / 2, cy0 + 22);
+      ctx.fillText(neonMap ? '🧪 LABO-' : desertMap ? '🏭 REFI-' : '🏙️ NOVA', (cx0 + cx1) / 2, cy0 + 11);
+      ctx.fillText(neonMap ? 'RATÓRIO' : desertMap ? 'NARIA' : 'LARANJA', (cx0 + cx1) / 2, cy0 + 22);
       if (desertMap) { ctx.font = '900 9px system-ui, sans-serif'; const [ox, oy] = toMap(36, 36); ctx.fillText('🌴 OÁSIS', ox, oy); }
+      if (neonMap) { ctx.font = '900 9px system-ui, sans-serif'; const [px2, py2] = toMap(-170, 440); ctx.fillText('🎡 PARQUE', px2, py2); const [ex, ey] = toMap(-80, -300); ctx.fillText('🚈 ESTAÇÃO', ex, ey); }
     }
     // Zona atual
     const [zx, zy] = toMap(zone.x, zone.z);

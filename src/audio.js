@@ -1,20 +1,32 @@
 // Sons curtos sintetizados via WebAudio (nenhum arquivo externo).
 let ctx = null;
+let master = null; // 7.0: ganho master + compressor (tiro+explosão não clipam)
+let noiseBuffer = null; // 7.0: ruído pré-renderizado de 1 s (sem alocar por tiro)
 let lastFarShotAt = -1; // 3.1: teto global de tiros distantes audíveis
 
 export function unlockAudio() {
   if (!ctx) {
-    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; }
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.18;
+      master = ctx.createGain(); master.gain.value = 0.92;
+      master.connect(comp).connect(ctx.destination);
+      noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const nd = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    } catch { ctx = null; }
   }
   if (ctx && ctx.state === 'suspended') ctx.resume();
 }
 
 // 3.2: saída com pan estéreo (direção do som) quando o navegador suporta.
 function out(pan = 0) {
-  if (!ctx || !pan || !ctx.createStereoPanner) return ctx.destination;
+  const dest = master || ctx.destination;
+  if (!pan || !ctx.createStereoPanner) return dest;
   const p = ctx.createStereoPanner();
   p.pan.value = Math.max(-1, Math.min(1, pan));
-  p.connect(ctx.destination);
+  p.connect(dest);
   return p;
 }
 function tone(freq, dur, type = 'square', vol = 0.12, slideTo = null, pan = 0) {
@@ -32,20 +44,20 @@ function tone(freq, dur, type = 'square', vol = 0.12, slideTo = null, pan = 0) {
 }
 
 function noise(dur, vol = 0.18, freq = 1800, pan = 0) {
-  if (!ctx) return;
-  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  if (!ctx || !noiseBuffer) return;
   const src = ctx.createBufferSource();
-  src.buffer = buffer;
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  src.playbackRate.value = 0.85 + Math.random() * 0.3;
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
   filter.frequency.value = freq;
   const g = ctx.createGain();
-  g.gain.value = vol;
+  const t0 = ctx.currentTime;
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
   src.connect(filter).connect(g).connect(out(pan));
-  src.start();
+  src.start(t0, Math.random() * 0.8, dur + 0.05);
 }
 
 // Motor do veículo: oscilador contínuo com ganho baixo (começa/para fácil).
@@ -68,7 +80,7 @@ function engineStart(kind = 'buggy') {
   engineFilter.frequency.value = 320;
   engineGain = ctx.createGain();
   engineGain.gain.value = prof[2];
-  engineOsc.connect(engineFilter).connect(engineGain).connect(ctx.destination);
+  engineOsc.connect(engineFilter).connect(engineGain).connect(master || ctx.destination);
   engineOsc.start();
 }
 function engineSet(rpm) { // rpm 0..1 (já multiplicado pelo fator do tipo)
@@ -134,6 +146,10 @@ export const sfx = {
   flashBang: (gain = 1, pan = 0) => { noise(0.16, 0.20 * Math.min(1, gain), 5200, pan); tone(3200, 0.5, 'sine', 0.05 * Math.min(1, gain), 2600, pan); },
   fireNade: (gain = 1, pan = 0) => noise(0.5, 0.14 * Math.min(1, gain), 600, pan),
   hit: () => tone(880, 0.06, 'sine', 0.10),
+  shieldBreak: () => { noise(0.14, 0.16, 3400); tone(1568, 0.16, 'sine', 0.1, 620); }, // 7.0 escudo quebrou
+  dryFire: () => { tone(1900, 0.03, 'square', 0.05); noise(0.03, 0.05, 3000); }, // 7.0 clique seco sem munição
+  crash: (gain = 1) => { noise(0.28, 0.22 * Math.min(1, gain), 520); tone(64, 0.26, 'triangle', 0.16 * Math.min(1, gain), 40); }, // 7.0 batida de veículo
+  zoneWarn: () => { tone(660, 0.16, 'sine', 0.1); setTimeout(() => tone(660, 0.16, 'sine', 0.1), 200); }, // 7.0 zona vai encolher
   hurt: () => tone(160, 0.14, 'sawtooth', 0.12, 90),
   ping: () => { tone(1175, 0.09, 'sine', 0.12); setTimeout(() => tone(1568, 0.12, 'sine', 0.10), 70); },
   pickup: () => { tone(660, 0.07, 'sine', 0.10); setTimeout(() => tone(990, 0.09, 'sine', 0.10), 60); },
