@@ -1,5 +1,5 @@
 // HUD em DOM + minimapa 2D em canvas.
-import { MAP_RADIUS, CITY } from './config.js?v=7.0';
+import { MAP_RADIUS, CITY } from './config.js?v=7.0.1';
 
 const $ = (id) => document.getElementById(id);
 const clampHud = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -348,13 +348,21 @@ export class Hud {
         const [, ly] = toMap(0, sz);
         ctx.beginPath(); ctx.moveTo(cx0, ly); ctx.lineTo(cx1, ly); ctx.stroke();
       }
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 10px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(neonMap ? '🧪 LABO-' : desertMap ? '🏭 REFI-' : '🏙️ NOVA', (cx0 + cx1) / 2, cy0 + 11);
-      ctx.fillText(neonMap ? 'RATÓRIO' : desertMap ? 'NARIA' : 'LARANJA', (cx0 + cx1) / 2, cy0 + 22);
-      if (desertMap) { ctx.font = '900 9px system-ui, sans-serif'; const [ox, oy] = toMap(36, 36); ctx.fillText('🌴 OÁSIS', ox, oy); }
-      if (neonMap) { ctx.font = '900 9px system-ui, sans-serif'; const [px2, py2] = toMap(-170, 440); ctx.fillText('🎡 PARQUE', px2, py2); const [ex, ey] = toMap(-80, -300); ctx.fillText('🚈 ESTAÇÃO', ex, ey); }
+      // 7.0.1: rótulo curto numa só linha, dentro de pílula escura centrada
+      // no retângulo da cidade (24x20 px no minimapa de 150 px): o texto
+      // "LABORATÓRIO" em 2 linhas estourava o retângulo e se sobrepunha.
+      const mapLabel = (text, x, y, font = '900 8px system-ui, sans-serif') => {
+        ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(text).width + 8;
+        ctx.fillStyle = 'rgba(8,8,24,.72)';
+        ctx.fillRect(x - w / 2, y - 6, w, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, x, y + 0.5);
+        ctx.textBaseline = 'alphabetic';
+      };
+      mapLabel(neonMap ? '🧪 LAB' : desertMap ? '🏭 REF' : '🏙️ NOVA', (cx0 + cx1) / 2, (cy0 + cy1) / 2);
+      if (desertMap) { const [ox, oy] = toMap(36, 36); mapLabel('🌴 OÁSIS', ox, oy, '900 8px system-ui, sans-serif'); }
+      if (neonMap) { const [px2, py2] = toMap(-170, 440); mapLabel('🎡 PARQUE', px2, py2, '900 8px system-ui, sans-serif'); const [ex, ey] = toMap(-80, -300); mapLabel('🚈 ESTAÇÃO', ex, ey, '900 8px system-ui, sans-serif'); }
     }
     // Zona atual
     const [zx, zy] = toMap(zone.x, zone.z);

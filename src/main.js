@@ -1,25 +1,25 @@
 // Ilha Laranja — battle royale de navegador (protótipo contra bots).
 import * as THREE from 'three';
-import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=7.0';
-import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=7.0';
-import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=7.0';
-import { OnlineClient } from './online.js?v=7.0';
-import { AdminPanel } from './admin.js?v=7.0';
-import { WaitIsland } from './waitisland.js?v=7.0';
-import { getTexture } from './textures.js?v=7.0';
-import { buildWorld } from './world.js?v=7.0';
-import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=7.0';
-import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=7.0';
-import { buildLobby, LOBBY_POS } from './lobby.js?v=7.0';
-import { Input } from './input.js?v=7.0';
-import { Hud } from './hud.js?v=7.0';
-import { unlockAudio, sfx } from './audio.js?v=7.0';
-import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=7.0';
-import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=7.0';
-import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=7.0';
-import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=7.0';
-import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=7.0';
-import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=7.0';
+import { MAP_RADIUS, BOT_COUNT, PLAYER_HP, HEADSHOT_MULT, VEST_SHIELD, WEAPONS, ZONE_PHASES, BOT_NAMES, BOT_COLORS, CROUCH_HEIGHT, STAND_HEIGHT, CROUCH_SPEED_MULT, CROUCH_SPREAD_MULT, BOSS_COUNT, BOSS_HP, BOSS_HEIGHT, CITY, inCity } from './config.js?v=7.0.1';
+import { clamp, lerp, rand, choice, distXZ, resolveCollisions, groundHeight, rayVsAABB, distPointSegment, hasLineOfSight, segmentSegmentClosest, seededRng } from './utils.js?v=7.0.1';
+import { botVsBot, skillFromRoll, shouldEngage, firePlan, botFightCooldown, separationVector, detourPoint, isStuckProgress } from './pacing.js?v=7.0.1';
+import { OnlineClient } from './online.js?v=7.0.1';
+import { AdminPanel } from './admin.js?v=7.0.1';
+import { WaitIsland } from './waitisland.js?v=7.0.1';
+import { getTexture } from './textures.js?v=7.0.1';
+import { buildWorld } from './world.js?v=7.0.1';
+import { makeCharacter , setCharacterAdsFade, setWeaponModel, preloadDetailedCharacter, enableDetailed, disableDetailed, updateDetailed, detailedReady } from './character.js?v=7.0.1';
+import { createVehicles, syncVehicle, makeVehicleMesh, VEHICLE_TYPES } from './vehicles.js?v=7.0.1';
+import { buildLobby, LOBBY_POS } from './lobby.js?v=7.0.1';
+import { Input } from './input.js?v=7.0.1';
+import { Hud } from './hud.js?v=7.0.1';
+import { unlockAudio, sfx } from './audio.js?v=7.0.1';
+import { SKINS, getSkin, loadShop, saveShop, buyOrEquip, awardMatch } from './shop.js?v=7.0.1';
+import { PASS_PRICE, PASS_LEVELS, passReward, loadPass, savePass, passLevel, passProgress, buyPass, claimReward, recordMatch, addPassXp } from './pass.js?v=7.0.1';
+import { loadProgress, saveProgress, rollPeriods, missionsOf, recordMatchProgress, claimMission, kdOf, accuracyOf } from './progress.js?v=7.0.1';
+import { GRENADES, GRENADE_ORDER, grenadeDamage, flashStrength, flashDuration, barrierHit, barrierTint, BARRIER_HP, SLIDE, slideSpeed, canSlide, vaultable, soundIndicator, hitmarkerKind } from './combat.js?v=7.0.1';
+import { loadNatal, saveNatal, addPresents, claimEventSkin, canClaimEventSkin, rollSanta, santaGift, evilDrop, natalForced, isSantaDay, PRESENT_GOAL, PRESENTS_PER_MATCH, EVIL_HP, EVIL_DMG_PLAYER, EVIL_MELEE_PLAYER, SANTA_POS } from './natal.js?v=7.0.1';
+import { RARITIES, rollRarity, rarityOf, rarityScore, ATTACHMENTS, ATTACHMENT_IDS, attachmentFits, attachmentBetter, effWeapon, attachmentIcons, BACKPACKS, backpackCaps, roomFor, autoLootAccept, PING_KINDS, QUICK_CHAT, pingKindFor, PING_TTL } from './loot.js?v=7.0.1';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -58,12 +58,13 @@ function ensureWorld(id) {
   return worlds[id];
 }
 let world = null; // montado abaixo, depois das tabelas de peças dos kits
-const MAP_SKY = { ilha: 0xcfe9f4, deserto: 0xf2cf9e, neon: 0x1b1440 };
+const MAP_SKY = { ilha: 0xcfe9f4, deserto: 0xf2cf9e, neon: 0x332a6e }; // 7.0.1: céu neon mais claro
 function applyMapSky() {
   scene.background = new THREE.Color(MAP_SKY[currentMap]);
   scene.fog = new THREE.Fog(MAP_SKY[currentMap], currentMap === 'neon' ? 380 : currentMap === 'deserto' ? 420 : 460, 1650);
 }
 applyMapSky();
+renderer.toneMappingExposure = currentMap === 'neon' ? 1.38 : 1.12; // 7.0.1: boot direto na Cidade Neon também clareia
 // 5.9 peças baixadas (CC0): KayKit City Builder Bits (Kay Lousberg) +
 // Low Poly City Kit (kayquer/kit-cidade-lowpoly), mescladas num GLB leve
 // (assets/deserto-kits.glb.b64, ~1,4 MB). 5.9.1: Shuriken World Kits
@@ -212,7 +213,7 @@ function loadMapKits(mapId) {
       const templates = {};
       // 5.9.1: dois assets (kits CC0 + Shuriken), carregados em paralelo.
       await Promise.all((mapId === 'neon' ? ['cidade-neon-kits'] : ['deserto-kits', 'deserto-shuriken']).map(async (asset) => {
-        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=7.0`, import.meta.url));
+        const res = await fetch(new URL(`../assets/${asset}.glb.b64?v=7.0.1`, import.meta.url));
         if (!res.ok) throw new Error('asset ' + res.status);
         const bin = atob((await res.text()).replace(/\s+/g, ''));
         const bytes = new Uint8Array(bin.length);
@@ -253,6 +254,7 @@ function setMap(id, save = true) {
   try { lobby.setMapTheme(id); } catch { /* boot: lobby ainda montando */ } // 6.0
   world = worlds[id];
   applyMapSky();
+  renderer.toneMappingExposure = id === 'neon' ? 1.38 : 1.12; // 7.0.1: Cidade Neon mais clara sem estourar os outros mapas
   if (id !== 'ilha') loadMapKits(id);
   if (typeof hud !== 'undefined') hud.mapId = id;
   document.querySelectorAll('.map-btn').forEach((b) => b.classList.toggle('active', b.dataset.map === id));
@@ -5258,8 +5260,14 @@ function drawBigMap() {
   const [cx0, cy0] = toMap(CITY.minX, CITY.minZ);
   const [cx1, cy1] = toMap(CITY.maxX, CITY.maxZ);
   ctx.fillStyle = neonMap ? 'rgba(70,40,120,.95)' : desertMap ? 'rgba(150,110,80,.95)' : 'rgba(120,130,140,.9)'; ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
-  ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(neonMap ? '🧪 LABORATÓRIO' : desertMap ? '🏭 REFINARIA' : '🏙️ NOVA LARANJA', (cx0 + cx1) / 2, (cy0 + cy1) / 2 + 7);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+  { // 7.0.1: encolhe a fonte até o rótulo caber no retângulo da cidade
+    const label = neonMap ? '🧪 LABORATÓRIO' : desertMap ? '🏭 REFINARIA' : '🏙️ NOVA LARANJA';
+    let fs = 22;
+    ctx.font = `900 ${fs}px system-ui, sans-serif`;
+    while (fs > 11 && ctx.measureText(label).width > (cx1 - cx0) - 8) { fs -= 1; ctx.font = `900 ${fs}px system-ui, sans-serif`; }
+    ctx.fillText(label, (cx0 + cx1) / 2, (cy0 + cy1) / 2 + fs / 3);
+  }
   ctx.font = '900 20px system-ui, sans-serif';
   ctx.fillText(neonMap ? '🌆 Centro Neon' : desertMap ? '🌴 Oásis' : '🎄 Praça', ...toMap(0, 120));
   if (neonMap) { ctx.fillText('🎡 Parque Neon', ...toMap(-170, 440)); ctx.fillText('🚈 Estação Neon', ...toMap(-80, -300)); ctx.fillText('🏙️ Bairros Neon', ...toMap(-470, -610)); ctx.fillText('🌉 Ponte Neon', ...toMap(430, 470)); }
